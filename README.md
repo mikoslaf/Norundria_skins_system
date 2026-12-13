@@ -9,6 +9,7 @@ zasada **tylko dodawanie**: niczego nie da się podmienić, a usunięte pliki s�
 ## Co potrafi
 
 - **Konsola:** link albo plik → link z GitHuba w schowku; hurtowa zamiana starych linków w plikach klonów CustomNPC.
+- **Skrót klawiszowy (Windows):** skopiuj adres obrazka, naciśnij Ctrl+Alt+V → link w schowku. Także w tle, z ikonką przy zegarze.
 - **Pomocnik w przeglądarce** (tylko na tym komputerze): galeria, podgląd 3D, dodawanie, edytor skinów, narzędzia.
 - **Pilnowanie zasady „nic nie znika”:** strażnik w repozytorium, rejestr skinów, przywracanie, kopie zapasowe.
 
@@ -20,7 +21,8 @@ Pełna instrukcja: [PORADNIK.md](PORADNIK.md).
 ## Dla programisty
 
 ```
-uv run python -m norundria_skins             # konsola (i strona na localhost)
+uv run python -m norundria_skins             # konsola (i strona na localhost, ikonka, skrót)
+uv run python -m norundria_skins --w-tle     # to samo bez czarnego okna (Windows)
 uv run pytest                                # testy; logika edytora wymaga Node.js, bez niego jest pomijana
 uv run python tools/setup_skins_repo.py      # konfiguracja repo skinów (tylko właściciel)
 uv run python tools/test_guard_live.py       # testy na prawdziwym GitHubie, na gałęziach test-*

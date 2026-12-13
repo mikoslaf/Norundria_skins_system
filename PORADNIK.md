@@ -5,6 +5,7 @@ Z tego poradnika dowiesz się, jak uruchomić program **Norundria Skins** i jak 
 **Do czego służy program?**
 
 - **Konsola:** wklejasz link do skina z dowolnej strony, a po około 2 sekundach masz w schowku **trwały link z GitHuba**, który wklejasz NPC w CustomNPC. Taki link nie wygasa i zawsze pokazuje ten sam obrazek. Konsola potrafi też hurtowo zamienić stare linki w plikach NPC.
+- **Skrót klawiszowy:** kopiujesz adres obrazka w przeglądarce, naciskasz **Ctrl+Alt+V** i po 2 sekundach link z GitHuba jest w schowku. Bez przełączania okien, także gdy program działa w tle (sama ikonka przy zegarze).
 - **Pomocnik w przeglądarce:** galeria wszystkich skinów z podglądem 3D. Możesz w niej skopiować link jednym kliknięciem, dodać nowy skin albo sklonować istniejący i go zmienić.
 
 > **Najważniejsza zasada: skinów nie da się usunąć ani podmienić.**
@@ -53,7 +54,7 @@ Nie musisz instalować Pythona ani zakładać konta na GitHubie.
 6. **Trzy pytania.** Program zapyta w czarnym oknie:
    1. o **klucz** od administratora. Wklej go (**Ctrl+V** albo prawy przycisk myszy) i naciśnij **Enter**. Program od razu sprawdzi, czy klucz działa. Jeśli nie masz klucza, naciśnij sam **Enter**: będziesz mógł oglądać skiny i kopiować linki;
    2. o **pseudonim**, który będzie widoczny publicznie przy Twoich skinach. Możesz nacisnąć sam **Enter**;
-   3. czy utworzyć **skróty na pulpicie**. Naciśnij **Enter** (tak). Na pulpicie pojawią się „Norundria Skins” i „Norundria Galeria”.
+   3. czy utworzyć **skróty na pulpicie**. Naciśnij **Enter** (tak). Na pulpicie pojawią się „Norundria Skins”, „Norundria Galeria” i „Norundria w tle”.
 
 Gotowe. Od teraz uruchamiasz program skrótem z pulpitu.
 
@@ -70,6 +71,7 @@ Pozostałe ustawienia są w pliku `.env` w folderze programu. Otworzysz go polec
 | `SKIN_FOLDER=` | folder na Twoje skiny, np. `npc`, `npc/miasto` albo `gracze`. Tylko małe litery, cyfry, `-` i `_`. |
 | `UPLOADER_NAME=` | Twój pseudonim. Będzie widoczny publicznie przy skinach, które dodasz. Możesz zostawić puste. |
 | `NPC_FOLDER=` | (opcjonalnie) folder z plikami NPC do zamiany starych linków (rozdział 7). |
+| `HOTKEY=` | skrót klawiszowy, domyślnie `ctrl+alt+v`. Np. `ctrl+shift+f9`. Wpisz `brak`, żeby go wyłączyć (rozdział 5). |
 | `GITHUB_TOKEN=` | klucz. Wygodniej wpisać go poleceniem `:klucz`. |
 
 Po zmianach zapisz plik (**Ctrl+S**), zamknij Notatnik i uruchom program ponownie.
@@ -83,18 +85,19 @@ Jeśli masz stary plik `.env` z linią `API_KEY=…` (klucz imgbb), możesz ją 
 
 ## 4. Jak uruchamiać program
 
-Na pulpicie są dwa skróty (te same pliki znajdziesz w folderze programu):
+Na pulpicie są trzy skróty (te same pliki znajdziesz w folderze programu):
 
 | Skrót | Plik w folderze | Kiedy go użyć |
 |---|---|---|
 | **Norundria Skins** | `start.bat` | chcesz zamieniać linki: otwiera się konsola (czarne okno) |
 | **Norundria Galeria** | `galeria.bat` | chcesz przeglądać skiny: otwiera się konsola, a do tego strona w przeglądarce |
+| **Norundria w tle** | `w_tle.bat` | chcesz tylko wysyłać skiny skrótem klawiszowym: bez czarnego okna, zostaje ikonka przy zegarze |
 
 Jeśli skróty zniknęły z pulpitu, wpisz w czarnym oknie `:skroty`.
 
 Działają razem. Jeśli konsola jest już otwarta, możesz w niej wpisać `:g` i nacisnąć Enter, żeby otworzyć stronę. Kliknięcie `galeria.bat`, gdy program już działa, też po prostu otworzy stronę.
 
-> Strona działa tylko wtedy, gdy czarne okno programu jest otwarte. Zamknięcie okna wyłącza też stronę.
+> Strona działa tylko wtedy, gdy program działa: czarne okno jest otwarte albo przy zegarze jest ikonka programu w tle. Zamknięcie okna wyłącza też stronę.
 
 ---
 
@@ -116,6 +119,40 @@ Działają razem. Jeśli konsola jest już otwarta, możesz w niej wpisać `:g` 
 
 Możesz od razu wkleić kolejny link. Aby zakończyć, wpisz `:koniec` albo zamknij okno.
 
+### Najszybciej: skrót klawiszowy Ctrl+Alt+V
+
+Nie musisz przełączać się do czarnego okna. Gdy program działa, przy zegarze na pasku zadań jest jego ikonka: głowa w zielonym kapturze (czasem schowana pod strzałką **^**).
+
+1. W przeglądarce albo na Discordzie kliknij obrazek ze skinem prawym przyciskiem myszy i wybierz **Kopiuj adres obrazu**.
+2. Naciśnij **Ctrl+Alt+V**.
+3. Po około 2 sekundach usłyszysz dźwięk i zobaczysz powiadomienie „Skin wysłany”. Link z GitHuba jest już w schowku: wklej go w grze (**Ctrl+V**).
+
+Zamiast adresu obrazu możesz skopiować: link do strony z obrazkiem, sam obraz (**Kopiuj obraz**) albo plik PNG zaznaczony w Eksploratorze (**Ctrl+C**). Jeśli czarne okno jest otwarte, wynik pojawi się też w nim.
+
+- Skin trafia do folderu z ustawień (`SKIN_FOLDER`). Gdy działa czarne okno, do folderu ustawionego w nim poleceniem `:folder`.
+- Nazwę program bierze z linku albo z nazwy pliku. Jeśli chcesz nadać własną, użyj czarnego okna.
+- Program wysyła tylko to, co jest w schowku **w chwili naciśnięcia skrótu**, i tylko obrazek o wymiarach skina. Zwykły tekst, kilka plików naraz i zrzut ekranu zostaną odrzucone z wyjaśnieniem. Obrazek o nietypowych wymiarach wyślesz przez czarne okno albo stronę.
+- Program celowo nie pilnuje schowka sam z siebie: wysłanego skina nie da się usunąć, więc nic nie wysyła się bez Twojego polecenia.
+- Powiadomienie może być podpisane „Python”: to ten program. Kliknięcie powiadomienia otwiera skin w galerii.
+
+### Praca w tle (bez czarnego okna)
+
+Skrót **Norundria w tle** (plik `w_tle.bat`) uruchamia program bez czarnego okna. Zostaje tylko ikonka przy zegarze, a skrót klawiszowy i strona w przeglądarce działają. Kliknij ikonkę, żeby otworzyć menu:
+
+| Pozycja | Co robi |
+|---|---|
+| **Wyślij skin ze schowka** | to samo co skrót klawiszowy |
+| **Skopiuj ostatni link** | ponownie kopiuje link ostatnio wysłanego skina |
+| **Otwórz galerię** | otwiera pomocnika w przeglądarce |
+| **Uruchamiaj w tle razem z Windows** | po zaznaczeniu program sam uruchamia się w tle po włączeniu komputera. Kliknij jeszcze raz, żeby to wyłączyć |
+| **Zakończ** | wyłącza program w tle |
+
+Ikonka pojawia się także przy zwykłym czarnym oknie. Wtedy program kończysz jak zwykle, zamykając okno (w menu nie ma pozycji **Zakończ**).
+
+Ikonka i skrót należą zawsze do jednego uruchomienia programu. Jeśli program działa w tle, a otworzysz czarne okno, skrót dalej obsługuje program w tle (skiny trafiają wtedy do folderu z ustawień, nie z `:folder`), a okno o tym napisze.
+
+Wolisz inny skrót? Wpisz go w ustawieniach, np. `HOTKEY=ctrl+shift+f9` (rozdział 3). Program nie przyjmie skrótów typu **Ctrl+Alt+A**, **Ctrl+Alt+S** czy **Ctrl+Alt+L**, bo na polskiej klawiaturze to te same klawisze co prawy Alt, którym piszesz „ą”, „ś” czy „ł”.
+
 **Przydatne polecenia** (wpisz w oknie i naciśnij Enter):
 
 | Polecenie | Co robi |
@@ -124,7 +161,7 @@ Możesz od razu wkleić kolejny link. Aby zakończyć, wpisz `:koniec` albo zamk
 | `:g` | otwiera pomocnika w przeglądarce |
 | `:historia` | pokazuje ostatnio wysłane skiny i ich linki |
 | `:klucz` | wpisuje albo zmienia klucz dostępu (rozdział 3) |
-| `:skroty` | tworzy na pulpicie skróty do programu |
+| `:skroty` | tworzy na pulpicie skróty do programu (także „Norundria w tle”) |
 | `:migruj` | zamienia stare linki w plikach NPC (rozdział 7) |
 | `:sprawdz` | sprawdza, czy wszystkie skiny są na miejscu (rozdział 13) |
 | `:kopia` | robi kopię zapasową wszystkich skinów (rozdział 13) |
@@ -300,7 +337,7 @@ Skinów **nie da się usunąć ani podmienić** przez program, nawet jeśli masz
 
 Gdy wyjdzie nowa wersja, program sam o tym napisze przy starcie (i na stronie, z przyciskiem **Pobierz**).
 
-1. Zamknij czarne okno programu.
+1. Zamknij czarne okno programu. Jeśli program działa w tle, kliknij ikonkę przy zegarze i wybierz **Zakończ**.
 2. Pobierz nowy plik `Norundria_Skins.zip` (rozdział 2).
 3. Rozpakuj go **do tego samego folderu** co poprzednio (np. `C:\NorundriaSkins`). Gdy Windows zapyta o pliki o tych samych nazwach, wybierz **Zamień pliki w miejscu docelowym**.
 4. Uruchom program jak zwykle.
@@ -320,7 +357,12 @@ Twój klucz (plik `.env`), historia i kopie (folder `data`) nie są w paczce, wi
 | „Klucz wygasa za … dni” | Poproś administratora o nowy klucz, zanim stary przestanie działać. |
 | Wysyłanie trwa długo albo kończy się błędem połączenia | Sprawdź internet i spróbuj ponownie. Jeśli GitHub ma akurat problemy, poczekaj kilka minut. |
 | Skin nie pojawia się w grze | Wklej link do przeglądarki. Jeśli widać obrazek, link jest dobry: sprawdź w grze tryb skina (**Url** albo **Url 64x64**, rozdział 6) i to, czy na końcu linku nie ma spacji. |
-| Strona się nie otwiera | Upewnij się, że czarne okno programu jest otwarte, i wpisz w nim `:g`. Możesz też wpisać w przeglądarce adres `http://localhost:8765`. |
+| Strona się nie otwiera | Upewnij się, że program działa (czarne okno albo ikonka przy zegarze), i wpisz w oknie `:g` albo wybierz **Otwórz galerię** w menu ikonki. Możesz też wpisać w przeglądarce adres `http://localhost:8765`. |
+| „Skrót Ctrl+Alt+V jest już zajęty przez inny program” | Inny program używa tego skrótu. Wpisz inny w ustawieniach, np. `HOTKEY=ctrl+shift+f9` (rozdział 3), i uruchom program ponownie. |
+| Ctrl+Alt+V nic nie robi | Sprawdź, czy przy zegarze jest ikonka programu (także pod strzałką **^**). Jeśli jej nie ma, uruchom „Norundria w tle” albo „Norundria Skins”. |
+| Nie widać powiadomień | Windows wycisza je np. podczas gry na pełnym ekranie (**Asystent koncentracji** / **Nie przeszkadzać**). Dźwięk i link w schowku i tak będą. Ostatni link skopiujesz też z menu ikonki. |
+| „W schowku jest obrazek bez przezroczystości” | Skopiowano zrzut ekranu albo obraz bez przezroczystości (np. w aplikacji Discord). Wybierz **Kopiuj adres obrazu** albo zapisz plik i skopiuj go w Eksploratorze. |
+| „Norundria Skins już działa” | Program działa w tle. Kliknij ikonkę przy zegarze, żeby otworzyć menu. |
 | „Port 8765 jest zajęty przez inny program” | Zmień `WEB_PORT` w `.env`, np. na `8766`, i uruchom program ponownie. |
 | Ostrzeżenie o zniknięciu skinów | Wpisz `:sprawdz` (rozdział 13) i powiadom administratora. Skiny usunięte celowo przez administratora (rozdział 17) nie są zgłaszane. |
 | Migracja: „nie działa” przy wielu linkach | Te linki są martwe (np. obrazek usunięty z imgur). Pliki tych NPC zostały bez zmian. Wyślij skiny ręcznie (rozdział 5) i wklej nowe linki w grze. |
@@ -339,6 +381,7 @@ Twój klucz (plik `.env`), historia i kopie (folder `data`) nie są w paczce, wi
 | **Link raw** | bezpośredni link do pliku z obrazkiem. Taki link wkleja się w grze |
 | **Link stały** | dłuższy link przypięty do konkretnej wersji repozytorium. Działa zawsze, nawet gdyby ktoś usunął plik |
 | **Strażnik** | automat na GitHubie, który przywraca usunięte skiny |
+| **Ikonka przy zegarze** | mała ikonka programu w prawym dolnym rogu ekranu (obszar powiadomień paska zadań). Czasem jest schowana pod strzałką **^** |
 | **Mob Cloner** | narzędzie CustomNPC do zapisywania NPC jako „klonów” w plikach |
 | **Warstwa zewnętrzna** | druga warstwa skina: kaptur, kurtka, rękawy, nogawki |
 | **Model klasyczny / smukły** | szerokość rąk postaci: 4 piksele (Steve) albo 3 piksele (Alex) |

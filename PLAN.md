@@ -1,10 +1,23 @@
 # Norundria Skins — plan projektu
 
-> **Status:** Fazy 1–7 zbudowane; test w grze (Faza 0) i wydanie paczki czekają na właściciela · **Wersja planu:** 1.3 · **Data:** 2026-12-13
+> **Status:** Fazy 1–7 i skrót klawiszowy zbudowane; test w grze (Faza 0) i wydanie paczki czekają na właściciela · **Wersja planu:** 1.4 · **Data:** 2026-12-13
 > **Repozytorium skinów:** [mikoslaf/Norundria_skins](https://github.com/mikoslaf/Norundria_skins)
 > **Powiązane pliki:** [PORADNIK.md](PORADNIK.md) (dla użytkowników) · [.env.example](.env.example) (wzór ustawień)
 
 Ten dokument opisuje, **co** budujemy, **jak** to działa i **w jakiej kolejności** powstaje. Otwarte pytania są w [rozdziale 18](#18-decyzje-i-otwarte-pytania).
+
+## Co się zmieniło w wersji 1.4 (skrót klawiszowy i tryb w tle)
+
+| Temat | Jak jest zbudowane |
+|---|---|
+| Skrót klawiszowy | globalny (`RegisterHotKey`), domyślnie **Ctrl+Alt+V**, a nie Ctrl+Shift+V, bo to „wklej bez formatowania” w przeglądarkach i Discordzie. `HOTKEY` w `.env`; program odrzuca Ctrl+Alt+litera, gdy to polska litera z prawym Altem (ą, ć, ę, ł, ń, ó, ś, ź, ż, €) |
+| Co bierze ze schowka | po kolei: link w tekście, ścieżka pliku w tekście, plik skopiowany w Eksploratorze, a gdy nie ma tekstu: `<img src>` z „Kopiuj obraz” (z obrazkiem PNG ze schowka na wypadek, gdyby link nie działał), sam PNG. Zwykły tekst, kilka plików i bitmapa bez przezroczystości są odrzucane. Nietypowe wymiary tylko przez konsolę albo stronę |
+| Bez pilnowania schowka | wysyłka tylko po naciśnięciu skrótu: skina nie da się usunąć, więc nic nie dzieje się samo |
+| Ikonka przy zegarze | `Shell_NotifyIcon` przez ctypes, bez nowych bibliotek. Menu: wyślij ze schowka, skopiuj ostatni link, galeria, autostart, (w tle) zakończ. Powiadomienie z dźwiękiem; kliknięcie otwiera skin w galerii |
+| Tryb w tle | `w_tle.bat` → `--w-tle` (sprawdza ustawienia, ewentualnie zadaje pytania z pierwszego uruchomienia) → `python -m norundria_skins --tlo` z `CREATE_NO_WINDOW`. Nie `pythonw` ani `DETACHED_PROCESS`: pośrednik z `.venv` od uv uruchamia zwykły `python.exe`, który wtedy dostaje widoczne czarne okno |
+| Jedna ikonka | mutex `Local\NorundriaSkins.Tray`: ikonkę i skrót ma jeden proces; drugie okno konsoli o tym pisze, drugie `w_tle.bat` nic nie dubluje |
+| Autostart | skrót w folderze Autostart do `w_tle.bat --cicho` (okno zminimalizowane, bez powiadomienia na start), włączany z menu ikonki |
+| Moduły | `hotkey.py`, `clipboard.py`, `quick.py` (wysyłka ze schowka, zawsze zwraca wynik, nigdy wyjątek), `tray.py` (Win32), `background.py` |
 
 ## Co się zmieniło w wersji 1.3 (po zbudowaniu programu)
 
@@ -374,8 +387,9 @@ Norundria_skins_system/
 ├── .env.example                        # wzór ustawień; start.bat kopiuje go do .env
 ├── pyproject.toml · uv.lock · .python-version
 ├── start.bat · galeria.bat · start.sh  # uruchamianie dwuklikiem
+├── w_tle.bat                           # program w tle: ikonka przy zegarze i skrót klawiszowy
 ├── norundria_skins/
-│   ├── __main__.py                     # python -m norundria_skins [--galeria]
+│   ├── __main__.py                     # python -m norundria_skins [--galeria | --w-tle [--cicho]]
 │   ├── config.py                       # .env → Settings, walidacja, komunikaty po polsku
 │   ├── imaging.py                      # pobieranie, format, PNG RGBA, wymiary, model, hash
 │   ├── metadata.py                     # zapis i odczyt bloku iTXt „norundria”
@@ -388,6 +402,11 @@ Norundria_skins_system/
 │   ├── cli.py                          # funkcja A: konsola
 │   ├── wizard.py                       # pierwsze uruchomienie, :klucz, skróty na pulpicie
 │   ├── terminal.py · updates.py        # kolory w konsoli, informacja o nowej wersji
+│   ├── hotkey.py                       # HOTKEY z .env → klawisze dla Windows
+│   ├── clipboard.py                    # odczyt schowka (tekst, HTML, PNG, pliki) i rozpoznanie zawartości
+│   ├── quick.py                        # wysyłka ze schowka jednym skrótem
+│   ├── tray.py                         # ikonka przy zegarze, menu, powiadomienia, skrót (Win32, ctypes)
+│   ├── background.py                   # menu ikonki, autostart, tryb w tle
 │   └── web/                            # funkcja B: pomocnik
 │       ├── server.py                   # FastAPI: API + pliki statyczne, tylko 127.0.0.1
 │       ├── security.py                 # sprawdzanie Host/Origin, limit metod
@@ -644,7 +663,9 @@ Pełny, skomentowany wzór jest w [.env.example](.env.example). Program przy sta
 | `GITHUB_REPO` | `mikoslaf/Norundria_skins` | repozytorium skinów |
 | `GITHUB_BRANCH` | `main` | gałąź |
 | `LINK_STYLE` | `raw` | `raw`, `commit` albo `jsdelivr` (5.5) |
-| `COPY_TO_CLIPBOARD` | `true` | kopiowanie nowego linku do schowka |
+| `COPY_TO_CLIPBOARD` | `true` | kopiowanie nowego linku do schowka (w konsoli; skrót klawiszowy zawsze kopiuje) |
+| `CHECK_UPDATES` | `true` | sprawdzanie przy starcie, czy jest nowsza wersja programu |
+| `HOTKEY` | `ctrl+alt+v` | globalny skrót „wyślij skin ze schowka”; `brak` wyłącza |
 | `DATA_DIR` | `data` | folder na cache, historię, raporty i kopie |
 
 **Zgodność ze starym plikiem `.env`:** jeśli w `.env` jest stara zmienna `API_KEY` (klucz imgbb), program wypisze, że jest nieużywana i można ją usunąć. Jeśli `API_KEY` zawiera klucz GitHuba (`github_pat_…`), program go użyje i zaproponuje zmianę nazwy na `GITHUB_TOKEN` (pytanie Q2).
@@ -653,24 +674,25 @@ Pełny, skomentowany wzór jest w [.env.example](.env.example). Program przy sta
 
 ## 13. Uruchamianie i dystrybucja
 
-**Dwa pliki do dwukliku:**
+**Trzy pliki do dwukliku:**
 
 | Plik | Co robi |
 |---|---|
-| `start.bat` | otwiera konsolę (funkcja A); pomocnik działa w tle |
+| `start.bat` | otwiera konsolę (funkcja A); pomocnik, ikonka i skrót klawiszowy działają obok |
 | `galeria.bat` | to samo, a do tego od razu otwiera pomocnika w przeglądarce (funkcja B) |
+| `w_tle.bat` | program bez czarnego okna: ikonka przy zegarze, skrót klawiszowy i pomocnik |
 
 **Pierwsze uruchomienie** (każdego z tych plików):
 
 1. Ustawia w konsoli UTF-8.
 2. Sprawdza, czy jest `uv`. Jeśli go nie ma, pyta o zgodę i instaluje go oficjalnym instalatorem (`irm https://astral.sh/uv/install.ps1 | iex`).
 3. Uruchamia `uv sync`: `uv` sam pobiera Pythona i biblioteki do `.venv`. Nie trzeba ręcznie instalować Pythona ani zaznaczać „Add to PATH”.
-4. Jeśli nie ma `.env`, kopiuje `.env.example` do `.env` i otwiera go w Notatniku.
+4. Jeśli nie ma `.env`, kopiuje `.env.example` do `.env` i pyta w konsoli o klucz (od razu go sprawdza), pseudonim i skróty na pulpicie.
 
 Przy kolejnych uruchomieniach konsola jest gotowa po około sekundzie. Nie ma menu, od razu można wklejać link, tak jak w poprzedniej wersji.
 
 - **Dystrybucja:** po wypchnięciu tagu `v*` GitHub Actions w repo kodu buduje `Norundria_Skins.zip` i publikuje go w Releases.
-- **Aktualizacja:** użytkownik rozpakowuje nową paczkę i przenosi do niej `.env` oraz, opcjonalnie, folder `data/`.
+- **Aktualizacja:** użytkownik rozpakowuje nową paczkę w ten sam folder; `.env` i `data/` nie są w paczce, więc zostają.
 - **Później (Faza 8):** pojedynczy plik `.exe` (PyInstaller).
 - **Biblioteki:** `requests`, `Pillow`, `pyperclip`, `fastapi`, `uvicorn`, `python-multipart`. Python ≥ 3.12; `uv` przypina 3.13.
 
@@ -736,6 +758,7 @@ Przy kolejnych uruchomieniach konsola jest gotowa po około sekundzie. Nie ma me
 | **5. Pomocnik w przeglądarce** | serwer, galeria, szczegóły z 3D, dodawanie, `galeria.bat` | wszystko z rozdziału 10 działa | ✔ |
 | **6. Edytor** | klonowanie, edytor MVP, zapis jako nowy skin | zmieniony skin trafia do repo z polem `parent` | ✔ |
 | **7. Integralność i porządek** | rejestr, przywracanie, kopia zapasowa, alerty, ukrywanie znacznikiem | usunięcie zostaje wykryte i odwrócone | ✔ sprawdzone na gałęzi testowej |
+| **Dodatek: skrót klawiszowy** | `HOTKEY`, odczyt schowka, ikonka przy zegarze, tryb w tle, autostart | skopiowany adres obrazka + skrót = link w schowku, bez czarnego okna | ✔ prawdziwe naciśnięcie klawiszy: link po 1,8–2,0 s (gałąź testowa) |
 | **8. Opcje** | tryb pancerny, `.exe`, malowanie po modelu 3D, rozmiar pędzla | według potrzeb | — |
 
 - **MVP to Fazy 0–3.** Wersja 1.0 to Fazy 0–7.

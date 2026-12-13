@@ -1,4 +1,4 @@
-"""Uruchomienie: python -m norundria_skins [--galeria]"""
+"""Uruchomienie: python -m norundria_skins [--galeria | --w-tle [--cicho]]"""
 
 import argparse
 import sys
@@ -6,9 +6,9 @@ import threading
 import webbrowser
 from pathlib import Path
 
-from . import terminal, updates, wizard
-from .app import build_app
-from .cli import Console
+from . import background, terminal, tray, updates, wizard
+from .app import App, build_app
+from .cli import PROMPT, Console
 from .config import ConfigError
 from .web import runner
 from .web.server import create_app
@@ -16,10 +16,40 @@ from .web.server import create_app
 BASE_DIR = Path(__file__).resolve().parents[1]
 
 
+def start_tray(app: App, console: Console) -> background.TrayApp | None:
+    """Ikonka i skrót w trybie z oknem. Opis albo problem trafia do powitania."""
+    hotkey = app.settings.hotkey
+    if sys.platform != "win32" or hotkey is None:
+        return None
+    if not tray.claim_instance():
+        console.hotkey_note = f"Skrót {hotkey.label} obsługuje program uruchomiony wcześniej (ikonka przy zegarze)."
+        return None
+    controller = background.TrayApp(app, folder=lambda: console.folder, gallery_url=console.gallery_url,
+                                    on_outcome=console.report_quick)
+    try:
+        problem = controller.start()
+    except OSError as error:
+        console.hotkey_note = f"! {error}"
+        return None
+    console.hotkey_note = (f"! {problem}" if problem else
+                           f"Skrót: skopiuj adres obrazka w dowolnym programie i naciśnij {hotkey.label}")
+    return controller
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="norundria_skins")
     parser.add_argument("--galeria", action="store_true", help="od razu otwórz stronę w przeglądarce")
+    parser.add_argument("--w-tle", action="store_true", help="uruchom program w tle (ikonka przy zegarze)")
+    parser.add_argument("--cicho", action="store_true", help="w tle bez powiadomienia na start")
+    parser.add_argument("--tlo", action="store_true", help=argparse.SUPPRESS)  # sam proces w tle
     args = parser.parse_args(argv)
+    if args.tlo:
+        try:
+            return background.run(BASE_DIR, args.cicho)
+        except Exception as error:  # bez okna nikt by tego nie zobaczył
+            background.crashed(BASE_DIR, error)
+            return 1
+
     for stream in (sys.stdin, sys.stdout, sys.stderr):
         if hasattr(stream, "reconfigure"):
             stream.reconfigure(encoding="utf-8", errors="replace")
@@ -30,6 +60,9 @@ def main(argv: list[str] | None = None) -> int:
 
     def ask(question: str) -> str:
         return input(terminal.prompt(question) if colors else question)
+
+    if args.w_tle:
+        return background.launch(BASE_DIR, args.cicho, ask, say)
 
     if not (BASE_DIR / ".env").is_file():
         if sys.stdin.isatty():
@@ -61,6 +94,8 @@ def main(argv: list[str] | None = None) -> int:
         problem = runner.start(create_app(app), port)
 
     console = Console(app, ask=ask, say=say, gallery_url="" if problem else url)
+    console.reprompt = lambda: print(terminal.prompt(PROMPT) if colors else PROMPT, end="", flush=True)
+    controller = start_tray(app, console)
     if checking:
         checking.join(timeout=3)
     console.greet()
@@ -68,7 +103,11 @@ def main(argv: list[str] | None = None) -> int:
         say(f"  ! {problem}")
     elif args.galeria:
         webbrowser.open(url)
-    console.run()
+    try:
+        console.run()
+    finally:
+        if controller:
+            controller.stop()
     return 0
 
 

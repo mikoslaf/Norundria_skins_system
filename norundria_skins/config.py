@@ -10,6 +10,8 @@ from collections.abc import Mapping
 from dataclasses import dataclass, replace
 from pathlib import Path
 
+from .hotkey import DEFAULT as DEFAULT_HOTKEY
+from .hotkey import Hotkey, parse_hotkey
 from .naming import normalize_folder
 
 LINK_STYLES = ("raw", "commit", "jsdelivr")
@@ -33,6 +35,7 @@ class Settings:
     link_style: str = "raw"
     copy_to_clipboard: bool = True
     check_updates: bool = True
+    hotkey: Hotkey | None = parse_hotkey(DEFAULT_HOTKEY)
     data_dir: Path = Path("data")
     warnings: tuple[str, ...] = ()
 
@@ -120,6 +123,11 @@ def load_settings(base_dir: Path, environ: Mapping[str, str] | None = None) -> S
     if link_style not in LINK_STYLES:
         raise ConfigError(f"LINK_STYLE: wpisz raw, commit albo jsdelivr (jest „{link_style}”).")
 
+    try:
+        hotkey = parse_hotkey(values.get("HOTKEY", DEFAULT_HOTKEY))
+    except ValueError as error:
+        raise ConfigError(f"HOTKEY: {error}") from error
+
     npc_folder = values.get("NPC_FOLDER", "")
     data_dir = Path(values.get("DATA_DIR") or "data")
 
@@ -135,6 +143,7 @@ def load_settings(base_dir: Path, environ: Mapping[str, str] | None = None) -> S
         link_style=link_style,
         copy_to_clipboard=_flag(values, "COPY_TO_CLIPBOARD", True),
         check_updates=_flag(values, "CHECK_UPDATES", True),
+        hotkey=hotkey,
         data_dir=data_dir if data_dir.is_absolute() else base_dir / data_dir,
         warnings=tuple(warnings),
     )

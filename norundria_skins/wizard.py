@@ -13,7 +13,12 @@ from .github_store import GitHubError, GitHubStore
 Ask = Callable[[str], str]
 Say = Callable[[str], None]
 YES = ("t", "tak", "y", "yes")
-SHORTCUTS = (("Norundria Skins", "start.bat"), ("Norundria Galeria", "galeria.bat"))
+# (nazwa skrótu, plik w folderze programu, argumenty, okno: 1 zwykłe, 7 zminimalizowane)
+Shortcut = tuple[str, str, str, int]
+SHORTCUTS: tuple[Shortcut, ...] = (("Norundria Skins", "start.bat", "", 1),
+                                   ("Norundria Galeria", "galeria.bat", "", 1),
+                                   ("Norundria w tle", "w_tle.bat", "", 7))
+SHORTCUT_NAMES = "„Norundria Skins”, „Norundria Galeria” i „Norundria w tle”"
 ICON = Path(__file__).parent / "web" / "static" / "ikona.ico"
 
 
@@ -81,20 +86,22 @@ def clean_name(raw: str) -> str:
     return " ".join("".join(char for char in raw if char.isprintable() and char not in "\"'#").split())[:40]
 
 
-def create_shortcuts(base_dir: Path, folder: Path | None = None) -> list[Path]:
-    """Skróty do start.bat i galeria.bat (domyślnie na pulpicie). Tylko Windows."""
+def create_shortcuts(base_dir: Path, folder: Path | None = None,
+                     items: tuple[Shortcut, ...] = SHORTCUTS) -> list[Path]:
+    """Skróty do plików programu (domyślnie na pulpicie). Tylko Windows."""
     script = (
         "$shell = New-Object -ComObject WScript.Shell; "
         "$folder = if ($env:NS_FOLDER) { $env:NS_FOLDER } else { [Environment]::GetFolderPath('Desktop') }; "
         "foreach ($item in ($env:NS_ITEMS -split '\\|')) { "
-        "  $name, $target = $item -split '>'; "
+        "  $name, $target, $arguments, $style = $item -split '>'; "
         "  $link = $shell.CreateShortcut((Join-Path $folder ($name + '.lnk'))); "
         "  $link.TargetPath = (Join-Path $env:NS_BASE $target); $link.WorkingDirectory = $env:NS_BASE; "
+        "  $link.Arguments = $arguments; $link.WindowStyle = [int]$style; "
         "  if (Test-Path $env:NS_ICON) { $link.IconLocation = $env:NS_ICON }; "
         "  $link.Save(); Write-Output $link.FullName }"
     )
     environment = {**os.environ, "NS_BASE": str(base_dir), "NS_ICON": str(ICON), "NS_FOLDER": str(folder or ""),
-                   "NS_ITEMS": "|".join(f"{name}>{target}" for name, target in SHORTCUTS)}
+                   "NS_ITEMS": "|".join(">".join(map(str, item)) for item in items)}
     result = subprocess.run(["powershell", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass",
                              "-Command", "[Console]::OutputEncoding = [Text.Encoding]::UTF8; " + script],
                             env=environment, capture_output=True, timeout=60)
@@ -131,7 +138,7 @@ def first_run(base_dir: Path, ask: Ask, say: Say) -> None:
             set_env_value(env_file, "UPLOADER_NAME", name)
         if sys.platform == "win32":
             say("")
-            if confirm(ask, "3. Utworzyć na pulpicie skróty „Norundria Skins” i „Norundria Galeria”?", True):
+            if confirm(ask, f"3. Utworzyć na pulpicie skróty {SHORTCUT_NAMES}?", True):
                 try:
                     create_shortcuts(base_dir)
                     say("  √ Skróty są na pulpicie.")

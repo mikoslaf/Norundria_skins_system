@@ -3,7 +3,7 @@ import { get, postJson } from "./api.js";
 import { MODEL_NAMES, copyAndTell, formatDate, h, sizeLabel, toast, webUrl } from "./ui.js";
 import { viewerPanel } from "./viewer.js";
 
-const SOURCES = { url: "z linku", file: "z pliku", editor: "z edytora", migration: "migracja NPC" };
+const SOURCES = { url: "z linku", file: "z pliku", clipboard: "ze schowka", editor: "z edytora", migration: "migracja NPC" };
 
 export async function detailsView(root, skinId, status) {
   root.replaceChildren(h("p", { class: "muted" }, "Ładuję…"));

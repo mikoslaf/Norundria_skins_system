@@ -20,11 +20,13 @@ from .uploader import NO_KEY, Result, UnusualSize, UploadError
 
 MODEL_NAMES = {"classic": "klasyczny", "slim": "smukły", "unknown": "nieznany"}
 YES = ("t", "tak", "y", "yes")
+PROMPT = "\nLink do zamiany: "
 
 HELP = """
   Wklej link do skina (Ctrl+V) i naciśnij Enter. Po spacji można dopisać nazwę:
       https://strona.pl/kowal.png Kowal Józek
   Plik z dysku: przeciągnij go do tego okna i naciśnij Enter.
+  W innym programie: skopiuj adres obrazka i naciśnij skrót (zwykle Ctrl+Alt+V).
 
   Polecenia:
     :folder nazwa    zapisuj kolejne skiny w innym folderze
@@ -73,6 +75,8 @@ class Console:
         self.say = say
         self.folder = app.settings.skin_folder
         self.gallery_url = gallery_url
+        self.hotkey_note = ""  # opis skrótu klawiszowego do powitania
+        self.reprompt: Callable[[], None] = lambda: None  # ponownie pokazuje „Link do zamiany:”
 
     # ---------------------------------------------------------------- start
 
@@ -101,12 +105,14 @@ class Console:
                      f"    {self.app.update.url}")
         if self.gallery_url:
             self.say(f"  Galeria w przeglądarce: {self.gallery_url} (wpisz :g, żeby otworzyć)")
+        if self.hotkey_note:
+            self.say(f"  {self.hotkey_note}")
         self.say("  Wklej link albo przeciągnij plik PNG do okna. Pomoc: :pomoc")
 
     def run(self) -> None:
         while True:
             try:
-                line = self.ask("\nLink do zamiany: ")
+                line = self.ask(PROMPT)
                 if not self.handle(line):
                     return
             except (EOFError, KeyboardInterrupt):
@@ -163,6 +169,15 @@ class Console:
             self.say("  Nie wysłano.")
             return
         self.show(result)
+
+    def report_quick(self, outcome) -> None:
+        """Wynik skrótu klawiszowego. Przychodzi z innego wątku, gdy konsola czeka na link."""
+        self.say(f"\n  {'√' if outcome.ok else '×'} {outcome.title}. {outcome.text}")
+        for warning in outcome.warnings:
+            self.say(f"  ! {warning}")
+        if outcome.link:
+            self.say(f"  {outcome.link}")
+        self.reprompt()
 
     def copy(self, text: str) -> bool:
         if not self.app.settings.copy_to_clipboard:
@@ -316,7 +331,7 @@ class Console:
         except (OSError, subprocess.SubprocessError) as error:
             self.say(f"  × Nie udało się utworzyć skrótów: {error}")
             return
-        self.say("  √ Skróty „Norundria Skins” i „Norundria Galeria” są na pulpicie.")
+        self.say(f"  √ Skróty {wizard.SHORTCUT_NAMES} są na pulpicie.")
 
     def open_gallery(self) -> None:
         if not self.gallery_url:

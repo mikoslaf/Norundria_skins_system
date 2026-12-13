@@ -21,7 +21,7 @@ jobs:
       - name: Paczka dla użytkowników
         run: >-
           git archive --format=zip -o Norundria_Skins.zip HEAD
-          norundria_skins start.bat galeria.bat start.sh pyproject.toml uv.lock .python-version
+          norundria_skins start.bat galeria.bat w_tle.bat start.sh pyproject.toml uv.lock .python-version
           .env.example PORADNIK.md README.md
       - name: Paczka do sprawdzenia (bez publikacji)
         if: github.event_name == 'workflow_dispatch'
