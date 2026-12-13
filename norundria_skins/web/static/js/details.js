@@ -1,0 +1,50 @@
+// Szczegóły jednego skina z podglądem 3D.
+import { get } from "./api.js";
+import { MODEL_NAMES, copyAndTell, formatDate, h, sizeLabel, toast, webUrl } from "./ui.js";
+import { viewerPanel } from "./viewer.js";
+
+const SOURCES = { url: "z linku", file: "z pliku", editor: "z edytora", migration: "migracja NPC" };
+
+export async function detailsView(root, skinId) {
+  root.replaceChildren(h("p", { class: "muted" }, "Ładuję…"));
+  const skin = await get(`/api/skins/${skinId}`);
+  const viewer = viewerPanel();
+  const source = skin.source || {};
+
+  const permanent = async () => {
+    try {
+      await copyAndTell((await get(`/api/skins/${skin.id}/link?style=commit`)).link);
+    } catch (error) {
+      toast(error.message, true);
+    }
+  };
+
+  const rows = [
+    ["Folder", skin.folder || "—"],
+    ["Wymiary", sizeLabel(skin.width, skin.height)],
+    ["Model", MODEL_NAMES[skin.model] || skin.model],
+    ["Dodano", formatDate(skin.created_at) || "—"],
+    ["Autor", skin.uploaded_by || "—"],
+    ["Źródło", webUrl(source.url)
+      ? h("a", { href: source.url, target: "_blank", rel: "noopener noreferrer" }, source.url)
+      : SOURCES[source.type] || "—"],
+    source.parent && ["Sklonowany z", h("a", { href: `#/skin/${source.parent}` }, source.parent)],
+  ].filter(Boolean);
+
+  root.replaceChildren(
+    h("h1", {}, skin.name),
+    h("div", { class: "columns" },
+      h("div", { class: "panel" }, viewer.element),
+      h("div", {},
+        h("div", { class: "row" }, h("input", { readOnly: true, value: skin.link, onfocus: (event) => event.target.select() })),
+        h("div", { class: "actions" },
+          h("button", { type: "button", class: "primary", onclick: () => copyAndTell(skin.link) }, "Kopiuj link"),
+          h("button", { type: "button", onclick: permanent, title: "Działa nawet, gdyby ktoś usunął plik" }, "Kopiuj link stały"),
+          h("a", { class: "button", href: `/api/skins/${skin.id}/texture.png`, download: `${skin.name}.png` }, "Pobierz PNG"),
+          h("a", { class: "button", href: `#/edit/${skin.id}` }, "Klonuj i edytuj"),
+          h("a", { class: "button", href: skin.page, target: "_blank", rel: "noopener noreferrer" }, "Otwórz na GitHubie")),
+        h("dl", {}, rows.map(([label, value]) => [h("dt", {}, label), h("dd", {}, value)])))));
+
+  viewer.load(`/api/skins/${skin.id}/texture.png`, skin.model);
+  return () => viewer.dispose();
+}

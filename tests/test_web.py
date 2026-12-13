@@ -1,0 +1,132 @@
+"""Serwer strony."""
+
+import base64
+import io
+
+import pytest
+from conftest import make_image, make_skin
+from fastapi.testclient import TestClient
+from PIL import Image
+
+from norundria_skins import imaging
+from norundria_skins.app import App
+from norundria_skins.web.server import create_app
+from norundria_skins.web.thumbnails import front_view
+
+CLIENT = {"X-Requested-With": "norundria"}
+
+
+@pytest.fixture
+def client(settings, store, uploader):
+    app = App(settings, store, uploader.catalog, uploader)
+    return TestClient(create_app(app), base_url=f"http://localhost:{settings.web_port}",
+                      raise_server_exceptions=False)
+
+
+@pytest.fixture
+def one_skin(uploader):
+    return uploader.add(lambda: make_skin(1), name="Kowal Józek").skin
+
+
+def test_pages_and_assets(client):
+    assert "Norundria Skins" in client.get("/").text
+    for path in ("/static/app.css", "/static/js/app.js", "/static/vendor/skinview3d.bundle.js"):
+        assert client.get(path).status_code == 200, path
+    response = client.get("/api/status")
+    assert response.json()["can_write"] is True and response.json()["problems"] == []
+    assert "default-src 'self'" in response.headers["content-security-policy"]
+
+
+def test_listing_and_files(client, one_skin):
+    [skin] = client.get("/api/skins").json()["skins"]
+    assert skin["name"] == "Kowal Józek" and skin["link"].endswith(f"--{one_skin.id}.png")
+    base = f"/api/skins/{one_skin.id}"
+    assert client.get(f"{base}/texture.png").content[:4] == b"\x89PNG"
+    thumb = Image.open(io.BytesIO(client.get(f"{base}/thumb.png").content))
+    assert thumb.size == (160, 320)
+    pixels = client.get(f"{base}/pixels").json()
+    assert base64.b64decode(pixels["data"]) == make_image(seed=1).tobytes()
+    details = client.get(base).json()
+    assert details["page"].startswith("https://github.com/") and details["source"]["type"] == "file"
+    assert "0000000000000001" in client.get(f"{base}/link?style=commit").json()["link"]
+    assert client.get(f"{base}/link?style=zly").status_code == 400
+    assert client.get("/api/skins/000000000000").status_code == 404
+    assert client.get("/api/folders").json() == {"default": "npc", "folders": ["npc"]}
+    assert client.get("/api/history").json()["rows"][0]["nazwa"] == "Kowal Józek"
+
+
+@pytest.mark.parametrize("headers,status", [
+    ({"Host": "zla-strona.example"}, 403),
+    ({"Host": "localhost:9999"}, 403),
+])
+def test_foreign_host_is_rejected(client, headers, status):
+    assert client.get("/api/status", headers=headers).status_code == status
+
+
+def test_requests_from_other_sites_are_rejected(client, store):
+    body = {"url": "https://example.com/a.png"}
+    assert client.post("/api/import/url", json=body).status_code == 403
+    assert client.post("/api/import/url", json=body,
+                       headers={**CLIENT, "Origin": "https://zla-strona.example"}).status_code == 403
+    for method in ("delete", "put", "patch", "options"):
+        assert getattr(client, method)("/api/skins").status_code == 405
+    assert not store.files
+
+
+def test_import_file_and_url(client, store, monkeypatch):
+    monkeypatch.setattr(imaging, "fetch_url", lambda url, **_: make_skin(3))
+    sent = client.post("/api/import/file", headers=CLIENT, files={"file": ("straz.png", make_skin(2))},
+                       data={"folder": "gracze", "allow_unusual": "false"}).json()
+    assert sent["folder"] == "gracze" and sent["name"] == "straz" and not sent["duplicate"]
+    by_url = client.post("/api/import/url", headers=CLIENT, json={"url": "https://a.pl/x.png", "name": "X"}).json()
+    assert by_url["link"].endswith(".png") and len(store.files) == 2
+    preview = client.post("/api/preview", headers=CLIENT, json={"url": "https://a.pl/x.png"}).json()
+    assert preview["width"] == 64 and preview["data"].startswith("data:image/png;base64,")
+
+
+def test_unusual_size_is_a_question(client, store):
+    files = {"file": ("duzy.png", make_skin(1, width=100, height=50))}
+    first = client.post("/api/import/file", headers=CLIENT, files=files)
+    assert first.status_code == 409 and first.json()["unusual"] == [100, 50] and not store.files
+    again = client.post("/api/import/file", headers=CLIENT, files=files, data={"allow_unusual": "true"})
+    assert again.status_code == 200 and len(store.files) == 1
+
+
+def test_bad_inputs(client, store):
+    response = client.post("/api/import/file", headers=CLIENT, files={"file": ("a.png", b"<html>")})
+    assert response.status_code == 400 and "stronę" in response.json()["error"]
+    response = client.post("/api/import/url", headers=CLIENT, json={"url": "http://127.0.0.1/x.png"})
+    assert response.status_code == 400 and "lokalnej" in response.json()["error"]
+    store.can_write = False
+    response = client.post("/api/import/file", headers=CLIENT, files={"file": ("a.png", make_skin(5))})
+    assert response.status_code == 400 and "GITHUB_TOKEN" in response.json()["error"]
+
+
+def pixel_body(image, **extra):
+    return {"width": image.width, "height": image.height, "data": base64.b64encode(image.tobytes()).decode(), **extra}
+
+
+def test_editor_save_keeps_exact_pixels(client, store, one_skin):
+    image = make_image(seed=1)
+    unchanged = client.post("/api/import/pixels", headers=CLIENT, json=pixel_body(image, name="Kopia")).json()
+    assert unchanged["duplicate"] and unchanged["id"] == one_skin.id
+    image.putpixel((10, 10), (1, 2, 3, 0))  # kolor przezroczystego piksela też musi przetrwać
+    saved = client.post("/api/import/pixels", headers=CLIENT,
+                        json=pixel_body(image, name="Kowal Zielony", parent=one_skin.id)).json()
+    assert not saved["duplicate"]
+    assert base64.b64decode(client.get(f"/api/skins/{saved['id']}/pixels").json()["data"]) == image.tobytes()
+    assert client.get(f"/api/skins/{saved['id']}").json()["source"] == {
+        "type": "editor", "url": None, "parent": one_skin.id}
+
+
+def test_editor_save_validation(client):
+    image = make_image()
+    assert client.post("/api/import/pixels", headers=CLIENT, json=pixel_body(image, name=" ")).status_code == 400
+    broken = {**pixel_body(image, name="x"), "height": 32}
+    assert client.post("/api/import/pixels", headers=CLIENT, json=broken).status_code == 400
+
+
+@pytest.mark.parametrize("size", [(64, 64), (64, 32), (128, 128), (100, 40)])
+def test_thumbnails_for_all_formats(size):
+    image = Image.open(io.BytesIO(front_view(make_skin(1, width=size[0], height=size[1]), "classic")))
+    assert image.width <= 160 and image.height <= 320

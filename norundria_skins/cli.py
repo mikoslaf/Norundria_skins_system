@@ -2,15 +2,15 @@
 
 import os
 import re
-import traceback
+import sys
+import webbrowser
 from collections.abc import Callable
-from datetime import date, datetime
 from pathlib import Path
 
 import pyperclip
 
 from . import migrate
-from .app import App
+from .app import App, key_status, log_error
 from .github_store import GitHubError
 from .imaging import MAX_DOWNLOAD_BYTES, ImageError
 from .naming import normalize_folder
@@ -18,7 +18,6 @@ from .uploader import NO_KEY, Result, UnusualSize, UploadError
 
 MODEL_NAMES = {"classic": "klasyczny", "slim": "smukły", "unknown": "nieznany"}
 YES = ("t", "tak", "y", "yes")
-_EXPIRY_WARNING_DAYS = 14
 
 HELP = """
   Wklej link do skina (Ctrl+V) i naciśnij Enter. Po spacji można dopisać nazwę:
@@ -28,6 +27,7 @@ HELP = """
   Polecenia:
     :folder nazwa    zapisuj kolejne skiny w innym folderze
     :migruj folder   zamień stare linki w plikach NPC
+    :g               otwórz stronę z galerią w przeglądarce
     :ustawienia      otwórz plik ustawień (.env)
     :pomoc           ta lista
     :koniec          wyjście"""
@@ -58,24 +58,14 @@ def parse_line(line: str) -> tuple[str, str, str]:
     return "unknown", value, name.strip()
 
 
-def key_status(app: App, today: date | None = None) -> str:
-    if not app.store.can_write:
-        return "brak (tylko podgląd)"
-    expiration = app.store.token_expiration
-    if not expiration:
-        return "OK"
-    days = (datetime.strptime(expiration, "%Y-%m-%d").date() - (today or date.today())).days
-    if days <= _EXPIRY_WARNING_DAYS:
-        return f"UWAGA, wygasa za {max(days, 0)} dni ({expiration}) - poproś administratora o nowy"
-    return f"OK (ważny do {expiration})"
-
-
 class Console:
-    def __init__(self, app: App, ask: Callable[[str], str] = input, say: Callable[[str], None] = print):
+    def __init__(self, app: App, ask: Callable[[str], str] = input, say: Callable[[str], None] = print,
+                 gallery_url: str = ""):
         self.app = app
         self.ask = ask
         self.say = say
         self.folder = app.settings.skin_folder
+        self.gallery_url = gallery_url
 
     # ---------------------------------------------------------------- start
 
@@ -97,6 +87,8 @@ class Console:
             self.say(f"  ! {problem}")
         if not self.app.store.can_write:
             self.say(f"  ! {NO_KEY} Klucz wpisz poleceniem :ustawienia.")
+        if self.gallery_url:
+            self.say(f"  Galeria w przeglądarce: {self.gallery_url} (wpisz :g, żeby otworzyć)")
         self.say("  Wklej link albo przeciągnij plik PNG do okna. Pomoc: :pomoc")
 
     def run(self) -> None:
@@ -128,17 +120,9 @@ class Console:
         except OSError as error:
             self.say(f"  × Nie udało się odczytać lub zapisać pliku: {error.strerror or error}")
         except Exception:
-            self.log_error()
+            log_error(self.app.settings, sys.exception())
             self.say(f"  × Nieoczekiwany błąd. Szczegóły: {self.app.settings.data_dir / 'errors.log'}")
         return True
-
-    def log_error(self) -> None:
-        text = traceback.format_exc()
-        if self.app.settings.token:
-            text = text.replace(self.app.settings.token, "***")
-        self.app.settings.data_dir.mkdir(parents=True, exist_ok=True)
-        with (self.app.settings.data_dir / "errors.log").open("a", encoding="utf-8") as handle:
-            handle.write(f"--- {datetime.now():%Y-%m-%d %H:%M:%S}\n{text}\n")
 
     def confirm(self, question: str) -> bool:
         try:
@@ -200,6 +184,8 @@ class Console:
             self.say(HELP)
         elif name == "folder":
             self.set_folder(argument)
+        elif name in ("g", "galeria"):
+            self.open_gallery()
         elif name == "migruj":
             self.migrate_folder(argument)
         elif name == "ustawienia":
@@ -246,6 +232,13 @@ class Console:
         self.say(f"  √ Kopia folderu: {report.backup}")
         self.say(f"  √ Zamieniono linków: {report.moved}, zmienionych plików: {report.files_changed}")
         self.say(f"  √ Raport: {report.report}")
+
+    def open_gallery(self) -> None:
+        if not self.gallery_url:
+            self.say("  × Strona nie działa (patrz komunikat przy starcie).")
+            return
+        webbrowser.open(self.gallery_url)
+        self.say(f"  Otwieram {self.gallery_url}")
 
     def set_folder(self, argument: str) -> None:
         if argument:

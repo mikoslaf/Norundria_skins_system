@@ -1,0 +1,39 @@
+"""Serwer strony uruchamiany w tle, obok konsoli."""
+
+import socket
+import threading
+import time
+
+import requests
+import uvicorn
+
+from .server import APP_ID
+
+
+def url_for(port: int) -> str:
+    return f"http://localhost:{port}"
+
+
+def is_running(port: int) -> bool:
+    """Czy na tym porcie działa już ten program (np. otwarty w innym oknie)."""
+    try:
+        return requests.get(f"http://127.0.0.1:{port}/api/ping", timeout=1).json().get("app") == APP_ID
+    except (requests.RequestException, ValueError, AttributeError):
+        return False
+
+
+def start(api, port: int) -> str:
+    """Uruchamia serwer na 127.0.0.1. Zwraca pusty napis albo opis problemu."""
+    with socket.socket() as probe:
+        try:
+            probe.bind(("127.0.0.1", port))
+        except OSError:
+            return f"Port {port} jest zajęty przez inny program. Zmień WEB_PORT w pliku .env."
+    server = uvicorn.Server(uvicorn.Config(api, host="127.0.0.1", port=port, log_level="critical",
+                                           access_log=False))
+    threading.Thread(target=server.run, daemon=True).start()
+    for _ in range(100):
+        if server.started:
+            return ""
+        time.sleep(0.05)
+    return "Nie udało się uruchomić strony w przeglądarce."

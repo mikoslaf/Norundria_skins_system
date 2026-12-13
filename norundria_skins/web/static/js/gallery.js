@@ -1,0 +1,90 @@
+// Siatka wszystkich skinów z wyszukiwarką i folderami.
+import { get } from "./api.js";
+import { copyAndTell, h, sizeLabel, toast } from "./ui.js";
+
+const filters = { search: "", folder: "", sort: "newest", hidden: false };
+
+async function copySkin(skin) {
+  try {
+    const link = skin.link || (await get(`/api/skins/${skin.id}/link`)).link;
+    await copyAndTell(link);
+  } catch (error) {
+    toast(error.message, true);
+  }
+}
+
+function card(skin) {
+  return h("article", { class: skin.hidden ? "card hidden-skin" : "card" },
+    h("a", { class: "thumb", href: `#/skin/${skin.id}`, title: "Pokaż w 3D" },
+      h("img", { src: `/api/skins/${skin.id}/thumb.png`, alt: skin.name, loading: "lazy" })),
+    h("div", { class: "info" },
+      h("strong", { title: skin.name }, skin.name),
+      h("span", { class: "muted" }, `${skin.folder || "—"} · ${sizeLabel(skin.width, skin.height)}`)),
+    h("button", { type: "button", onclick: () => copySkin(skin) }, "Kopiuj link"));
+}
+
+export async function galleryView(root) {
+  root.replaceChildren(h("p", { class: "muted" }, "Ładuję skiny…"));
+  let skins = [];
+
+  const grid = h("div", { class: "grid" });
+  const chips = h("div", { class: "chips" });
+  const count = h("span", { class: "muted" });
+
+  function render() {
+    const needle = filters.search.trim().toLowerCase();
+    const folders = [...new Set(skins.map((skin) => skin.folder).filter(Boolean))].sort();
+    if (!folders.includes(filters.folder)) filters.folder = "";
+    chips.replaceChildren(...["", ...folders].map((folder) =>
+      h("button", {
+        type: "button",
+        class: filters.folder === folder ? "active" : "",
+        onclick: () => { filters.folder = folder; render(); },
+      }, folder || "wszystkie")));
+
+    const visible = skins
+      .filter((skin) => !filters.folder || skin.folder === filters.folder)
+      .filter((skin) => !needle || `${skin.name} ${skin.folder}`.toLowerCase().includes(needle));
+    if (filters.sort === "name") visible.sort((a, b) => a.name.localeCompare(b.name, "pl"));
+
+    count.textContent = `${visible.length} z ${skins.length}`;
+    grid.replaceChildren(...visible.map(card));
+    if (!visible.length) {
+      grid.replaceChildren(h("p", { class: "muted" },
+        skins.length ? "Nic nie pasuje do wyszukiwania." : "Nie ma jeszcze żadnych skinów. Kliknij „Dodaj skin” albo wklej link (Ctrl+V)."));
+    }
+  }
+
+  async function load() {
+    const data = await get(`/api/skins?hidden=${filters.hidden ? 1 : 0}`);
+    skins = data.skins;
+    if (data.warning) toast(data.warning, true);
+    render();
+  }
+
+  const search = h("input", {
+    type: "search", placeholder: "Szukaj po nazwie  ( / )", value: filters.search, id: "search",
+    oninput: (event) => { filters.search = event.target.value; render(); },
+  });
+  const sort = h("select", { onchange: (event) => { filters.sort = event.target.value; load(); } },
+    h("option", { value: "newest" }, "Najnowsze"), h("option", { value: "name" }, "Nazwa A–Z"));
+  sort.value = filters.sort;
+  const hidden = h("input", {
+    type: "checkbox", checked: filters.hidden,
+    onchange: (event) => { filters.hidden = event.target.checked; load(); },
+  });
+
+  await load();
+  root.replaceChildren(
+    h("div", { class: "toolbar" }, search, sort, h("label", {}, hidden, " Pokaż ukryte"), h("span", { class: "spacer" }), count),
+    chips, grid);
+
+  const onKey = (event) => {
+    if (event.key === "/" && !/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName)) {
+      event.preventDefault();
+      search.focus();
+    }
+  };
+  document.addEventListener("keydown", onKey);
+  return () => document.removeEventListener("keydown", onKey);
+}
