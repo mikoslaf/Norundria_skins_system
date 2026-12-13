@@ -109,3 +109,18 @@ def test_duplicate_of_fake_store_is_reported():
     store.create_file("skins/a.png", b"1", "m")
     with pytest.raises(Exception, match="istnieje"):
         store.create_file("skins/a.png", b"2", "m")
+
+
+def test_page_link_is_accepted_only_with_a_real_skin(uploader, store, monkeypatch):
+    from norundria_skins import imaging
+    from norundria_skins.uploader import UploadError
+
+    pages = {"https://imgur.com/abc": ("https://i.imgur.com/abc.png", make_skin(seed=31)),
+             "https://skiny.pl/abc": ("https://skiny.pl/render.png", make_skin(seed=32, width=300, height=300))}
+    monkeypatch.setattr(imaging, "fetch_image", lambda url, **_: pages[url][::-1])
+    result = uploader.add_url("https://imgur.com/abc", name="Ze strony")
+    assert any("użyto obrazka" in warning for warning in result.warnings)
+    assert result.skin.meta["source"]["url"] == "https://i.imgur.com/abc.png"
+    with pytest.raises(UploadError, match="nie jest plik skina"):
+        uploader.add_url("https://skiny.pl/abc", confirm=lambda *_: True)
+    assert len(store.files) == 1

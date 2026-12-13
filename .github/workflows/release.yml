@@ -1,9 +1,11 @@
 # Po wypchnięciu tagu v* sprawdza testy i publikuje paczkę dla użytkowników w Releases.
+# Uruchomienie ręczne (workflow_dispatch) tylko buduje paczkę do sprawdzenia, niczego nie publikuje.
 name: Wydanie
 
 on:
   push:
     tags: ["v*"]
+  workflow_dispatch:
 
 permissions:
   contents: write
@@ -21,7 +23,14 @@ jobs:
           git archive --format=zip -o Norundria_Skins.zip HEAD
           norundria_skins start.bat galeria.bat start.sh pyproject.toml uv.lock .python-version
           .env.example PORADNIK.md README.md
+      - name: Paczka do sprawdzenia (bez publikacji)
+        if: github.event_name == 'workflow_dispatch'
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: Norundria_Skins
+          path: Norundria_Skins.zip
       - name: Publikacja
+        if: startsWith(github.ref, 'refs/tags/v')
         env:
           GH_TOKEN: ${{ github.token }}
         run: >-

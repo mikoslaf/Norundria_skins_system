@@ -29,6 +29,7 @@ main { padding: 24px; max-width: 1280px; margin: 0 auto; }
 #alerts { max-width: 1280px; margin: 0 auto; padding: 0 24px; }
 .alert { margin-top: 12px; padding: 10px 14px; border-radius: 8px; border: 1px solid var(--warn); color: var(--warn); display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
 .alert.danger { border-color: var(--danger); color: var(--danger); }
+.alert.info { border-color: var(--accent); color: var(--text); }
 
 button, .button, input, select { font: inherit; color: var(--text); background: var(--panel-2); border: 1px solid var(--line); border-radius: 6px; padding: 7px 12px; }
 button, .button { cursor: pointer; display: inline-block; }

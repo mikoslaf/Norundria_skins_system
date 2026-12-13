@@ -46,6 +46,9 @@ export async function refreshStatus() {
   }
   document.getElementById("alerts").replaceChildren(
     ...status.problems.map((problem) => h("div", { class: "alert" }, problem)),
+    ...(status.update ? [h("div", { class: "alert info" },
+      h("span", {}, `Jest nowa wersja programu: ${status.update.version}.`),
+      h("a", { class: "button", href: status.update.url, target: "_blank", rel: "noopener noreferrer" }, "Pobierz"))] : []),
     ...(status.damaged ? [h("div", { class: "alert danger" },
       h("span", {}, `Z repozytorium zniknęły lub zmieniły się skiny (${status.damaged}).`),
       h("a", { class: "button", href: "#/tools" }, "Zobacz w Narzędziach"))] : []));

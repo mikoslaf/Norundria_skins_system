@@ -36,9 +36,17 @@ export async function copyText(text) {
   }
 }
 
-export async function copyAndTell(text) {
-  if (await copyText(text)) toast("Link skopiowany do schowka");
-  else window.prompt("Skopiuj link (Ctrl+C):", text);
+/** Kopiuje link; kliknięty przycisk na chwilę pokazuje „Skopiowano ✓”. */
+export async function copyAndTell(text, button) {
+  if (!(await copyText(text))) return window.prompt("Skopiuj link (Ctrl+C):", text);
+  toast("Link skopiowany do schowka");
+  if (!button || button.dataset.label) return;
+  button.dataset.label = button.textContent;
+  button.textContent = "Skopiowano ✓";
+  setTimeout(() => {
+    button.textContent = button.dataset.label;
+    delete button.dataset.label;
+  }, 1500);
 }
 
 export const webUrl = (url) => (/^https?:\/\//i.test(url || "") ? url : null);

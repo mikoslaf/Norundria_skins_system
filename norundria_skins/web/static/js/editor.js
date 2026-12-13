@@ -513,7 +513,7 @@ export async function editorView(root, skinId, status) {
           : `Zapisano w ${String(sent.seconds).replace(".", ",")} s.`),
         h("div", { class: "row" },
           h("input", { readOnly: true, value: sent.link, onfocus: (focus) => focus.target.select() }),
-          h("button", { type: "button", onclick: () => copyAndTell(sent.link) }, "Kopiuj link")),
+          h("button", { type: "button", onclick: (event) => copyAndTell(sent.link, event.currentTarget) }, "Kopiuj link")),
         h("p", {}, h("a", { href: `#/skin/${sent.id}` }, "Zobacz ten skin"))));
       await copyAndTell(sent.link);
     } catch (error) {
@@ -547,7 +547,7 @@ export async function editorView(root, skinId, status) {
           h("p", { class: "muted label" }, "Ostatnie kolory"), recentBox,
           h("p", { class: "muted label" }, "Kolory tego skina"), paletteBox),
         h("form", { class: "panel", onsubmit: save },
-          status.can_write ? "" : h("p", { class: "error" }, "Brak klucza w pliku .env — nie można zapisać."),
+          status.can_write ? "" : h("p", { class: "error" }, "Brak klucza: nie można zapisać. Wpisz :klucz w czarnym oknie programu."),
           h("label", { class: "field" }, h("span", {}, "Nazwa nowego skina"), nameInput),
           h("label", { class: "field" }, h("span", {}, "Folder"), folderInput),
           h("datalist", { id: "editor-folders" }, folderInfo.folders.map((folder) => h("option", { value: folder }))),

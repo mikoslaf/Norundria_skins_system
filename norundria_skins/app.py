@@ -1,5 +1,6 @@
 """Złożenie części programu, wspólne dla konsoli i strony."""
 
+import re
 import traceback
 from dataclasses import dataclass
 from datetime import date, datetime
@@ -9,6 +10,7 @@ from .catalog import Catalog
 from .config import Settings, load_settings
 from .github_store import GitHubStore
 from .integrity import Registry
+from .updates import Update
 from .uploader import Uploader
 
 _EXPIRY_WARNING_DAYS = 14
@@ -20,6 +22,7 @@ class App:
     store: GitHubStore
     catalog: Catalog
     uploader: Uploader
+    update: Update | None = None  # nowsza wersja programu, jeśli jest
 
 
 def build_app(base_dir: Path) -> App:
@@ -47,6 +50,7 @@ def log_error(settings: Settings, error: BaseException) -> None:
     text = "".join(traceback.format_exception(error))
     if settings.token:
         text = text.replace(settings.token, "***")
+    text = re.sub(r"\b(github_pat_|ghp_|gho_)[A-Za-z0-9_]+", r"\1***", text)  # także klucz zmieniony w trakcie
     try:
         settings.data_dir.mkdir(parents=True, exist_ok=True)
         with (settings.data_dir / "errors.log").open("a", encoding="utf-8") as handle:

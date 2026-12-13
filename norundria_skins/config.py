@@ -32,6 +32,7 @@ class Settings:
     branch: str = "main"
     link_style: str = "raw"
     copy_to_clipboard: bool = True
+    check_updates: bool = True
     data_dir: Path = Path("data")
     warnings: tuple[str, ...] = ()
 
@@ -133,6 +134,7 @@ def load_settings(base_dir: Path, environ: Mapping[str, str] | None = None) -> S
         branch=branch,
         link_style=link_style,
         copy_to_clipboard=_flag(values, "COPY_TO_CLIPBOARD", True),
+        check_updates=_flag(values, "CHECK_UPDATES", True),
         data_dir=data_dir if data_dir.is_absolute() else base_dir / data_dir,
         warnings=tuple(warnings),
     )

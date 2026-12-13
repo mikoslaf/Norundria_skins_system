@@ -21,15 +21,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -Command "irm https://astral.sh/uv
 where uv >nul 2>nul || goto :blad_uv
 
 :uv_ok
-if exist ".env" goto :uruchom
-copy /y ".env.example" ".env" >nul
-echo.
-echo  Otwieram ustawienia w Notatniku. Wpisz swoj klucz i zapisz plik (Ctrl+S).
-start "" notepad ".env"
-echo  Gdy plik bedzie zapisany, wroc tutaj i nacisnij dowolny klawisz.
-pause >nul
-
-:uruchom
+if not exist ".env" echo  Przygotowuje program (za pierwszym razem trwa to 1-3 minuty)...
 uv run --frozen --no-dev python -m norundria_skins %*
 if errorlevel 1 goto :blad
 exit /b 0

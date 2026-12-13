@@ -108,3 +108,21 @@ def test_key_status(app, store):
     assert "wygasa za 5 dni" in key_status(app, today=date(2027, 1, 5))
     store.can_write = False
     assert "tylko podgląd" in key_status(app)
+
+
+def test_key_history_and_update_notice(app, store, tmp_path, monkeypatch):
+    from norundria_skins import wizard
+    from norundria_skins.updates import Update
+
+    store.can_write = False
+    app.store.token = ""
+    monkeypatch.setattr(wizard, "ask_token", lambda *args, **kwargs: "github_pat_" + "C" * 30)
+    app.update = Update("2.0.0", "https://github.com/x/y/releases/tag/v2.0.0")
+    script = Script(":klucz", ":historia")
+    console = Console(app, ask=script.ask, say=script.say)
+    console.greet()
+    assert ":klucz" in script.text and "nowa wersja programu (2.0.0)" in script.text
+    console.run()
+    assert app.store.token == "github_pat_" + "C" * 30 and app.settings.token == app.store.token
+    assert f"GITHUB_TOKEN={app.store.token}" in app.settings.env_file.read_text(encoding="utf-8")
+    assert "nie wysłano jeszcze" in script.text

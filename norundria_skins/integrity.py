@@ -6,6 +6,7 @@ ale zmienionego nie nadpisze — to robi strażnik w repozytorium.
 
 import io
 import json
+import re
 import threading
 import zipfile
 from dataclasses import dataclass, field
@@ -17,6 +18,28 @@ from .github_store import FileExists, GitHubError
 from .naming import HIDDEN_PREFIX, hidden_path
 
 REQUIRED_RULES = {"deletion", "non_fast_forward"}
+GUARD_FILE = ".github/workflows/append-only-guard.yml"
+
+
+def parse_exceptions(workflow: str) -> set[str]:
+    """Ścieżki z listy WYJATKI w pliku strażnika: skiny usunięte celowo przez właściciela."""
+    lines = workflow.splitlines()
+    for number, line in enumerate(lines):
+        match = re.match(r"^(\s*)WYJATKI:\s*(.*?)\s*$", line)
+        if not match:
+            continue
+        indent, value = len(match[1]), match[2]
+        if value.startswith(("|", ">")):
+            block = []
+            for following in lines[number + 1:]:
+                if following.strip() and len(following) - len(following.lstrip()) <= indent:
+                    break
+                block.append(following.strip())
+            entries = block
+        else:
+            entries = value.strip("\"'").replace("\\n", "\n").splitlines()
+        return {entry.strip() for entry in entries if entry.strip().startswith("skins/")}
+    return set()
 
 
 class Registry:
@@ -25,9 +48,23 @@ class Registry:
     def __init__(self, data_dir: Path, repo: str, branch: str):
         self.path = data_dir / "known_skins.json"
         self.key = f"{repo}@{branch}"
-        self.missing: dict[str, str] = {}
-        self.changed: dict[str, str] = {}
+        self.ignored: set[str] | None = None  # WYJATKI ze strażnika; None = jeszcze nie sprawdzone
+        self._missing: dict[str, str] = {}
+        self._changed: dict[str, str] = {}
         self._lock = threading.Lock()
+
+    @property
+    def missing(self) -> dict[str, str]:
+        return {path: sha for path, sha in self._missing.items() if path not in (self.ignored or ())}
+
+    @property
+    def changed(self) -> dict[str, str]:
+        return {path: sha for path, sha in self._changed.items() if path not in (self.ignored or ())}
+
+    @property
+    def suspicious(self) -> bool:
+        """Czy coś zniknęło lub się zmieniło, zanim uwzględnimy wyjątki."""
+        return bool(self._missing or self._changed)
 
     def _load(self) -> dict:
         try:
@@ -64,13 +101,13 @@ class Registry:
         """Porównuje aktualne pliki repozytorium z tym, co widzieliśmy wcześniej."""
         with self._lock:
             known = self._remember(files)
-            self.missing = {path: sha for path, sha in known.items() if path not in files}
-            self.changed = {path: sha for path, sha in known.items() if files.get(path, sha) != sha}
+            self._missing = {path: sha for path, sha in known.items() if path not in files}
+            self._changed = {path: sha for path, sha in known.items() if files.get(path, sha) != sha}
 
     def record(self, path: str, sha: str) -> None:
         with self._lock:
             self._remember({path: sha})
-            self.missing.pop(path, None)
+            self._missing.pop(path, None)
 
 
 @dataclass
@@ -85,9 +122,26 @@ def is_protected(store) -> bool:
     return not REQUIRED_RULES - store.rules()
 
 
+def load_exceptions(store, registry: Registry) -> None:
+    """Czyta listę WYJATKI z pliku strażnika (zmienić ją może tylko właściciel repozytorium)."""
+    try:
+        registry.ignored = parse_exceptions(store.download_raw(GUARD_FILE).decode("utf-8", "replace"))
+    except GitHubError:
+        registry.ignored = registry.ignored or set()  # bez listy ostrzegamy o wszystkim
+
+
+def damaged(store, registry: Registry) -> int:
+    """Ile skinów zniknęło lub się zmieniło (bez celowo usuniętych przez właściciela)."""
+    if registry.suspicious and registry.ignored is None:
+        load_exceptions(store, registry)
+    return len(registry.missing) + len(registry.changed)
+
+
 def check(store, catalog: Catalog) -> Report:
     catalog.refresh()
     registry = catalog.registry
+    if registry.suspicious:
+        load_exceptions(store, registry)
     return Report(total=len(catalog.skins(include_hidden=True)), missing=sorted(registry.missing),
                   changed=sorted(registry.changed), protected=is_protected(store))
 
@@ -95,6 +149,8 @@ def check(store, catalog: Catalog) -> Report:
 def restore(store, catalog: Catalog) -> tuple[list[str], list[str]]:
     """Wgrywa z powrotem brakujące skiny. Zwraca (przywrócone, nieudane)."""
     restored, failed = [], []
+    if catalog.registry.suspicious and catalog.registry.ignored is None:
+        load_exceptions(store, catalog.registry)  # nigdy nie przywracamy plików usuniętych celowo
     for path, sha in sorted(catalog.registry.missing.items()):
         try:
             cached = catalog.cache_file(sha)

@@ -4,10 +4,10 @@ import { copyAndTell, h, sizeLabel, toast } from "./ui.js";
 
 const filters = { search: "", folder: "", sort: "newest", hidden: false };
 
-async function copySkin(skin) {
+async function copySkin(skin, button) {
   try {
     const link = skin.link || (await get(`/api/skins/${skin.id}/link`)).link;
-    await copyAndTell(link);
+    await copyAndTell(link, button);
   } catch (error) {
     toast(error.message, true);
   }
@@ -20,7 +20,7 @@ function card(skin) {
     h("div", { class: "info" },
       h("strong", { title: skin.name }, skin.name),
       h("span", { class: "muted" }, `${skin.folder || "—"} · ${sizeLabel(skin.width, skin.height)}`)),
-    h("button", { type: "button", onclick: () => copySkin(skin) }, "Kopiuj link"));
+    h("button", { type: "button", onclick: (event) => copySkin(skin, event.currentTarget) }, "Kopiuj link"));
 }
 
 export async function galleryView(root) {

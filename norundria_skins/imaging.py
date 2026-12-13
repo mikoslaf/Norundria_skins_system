@@ -1,10 +1,12 @@
 """Pobieranie i obróbka obrazów skinów."""
 
 import hashlib
+import html
 import io
 import ipaddress
+import re
 import socket
-from urllib.parse import urljoin, urlparse
+from urllib.parse import urljoin, urlparse, urlunparse
 
 import requests
 from PIL import Image
@@ -82,6 +84,50 @@ def fetch_url(url: str, *, allow_private: bool = False, timeout: float = 20) -> 
             except requests.RequestException as error:
                 raise ImageError("Nie udało się pobrać pliku. Sprawdź link i internet.") from error
     raise ImageError("Zbyt wiele przekierowań.")
+
+
+_META = re.compile(rb"<meta\b[^>]*>|<link\b[^>]*>", re.IGNORECASE)
+_ATTR = re.compile(rb"""([\w:-]+)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))""")
+_PAGE_IMAGE_KEYS = (b"og:image:secure_url", b"og:image:url", b"og:image", b"twitter:image", b"twitter:image:src")
+
+
+def looks_like_page(raw: bytes) -> bool:
+    return detect_format(raw) == "unknown" and raw[:512].lstrip().startswith(b"<")
+
+
+def find_page_image(page: bytes, page_url: str) -> str | None:
+    """Adres głównego obrazka strony (og:image itp.), np. gdy ktoś skopiował link do strony imgur."""
+    found = {}
+    for tag in _META.finditer(page[:500_000]):
+        attributes = {name.lower(): b"".join(values)  # dopasowuje się tylko jedna z trzech grup
+                      for name, *values in _ATTR.findall(tag[0])}
+        key = (attributes.get(b"property") or attributes.get(b"name") or b"").lower()
+        if attributes.get(b"rel", b"").lower() == b"image_src":
+            key = b"image_src"
+        if attributes.get(b"content" if key != b"image_src" else b"href") and key not in found:
+            found[key] = attributes[b"content" if key != b"image_src" else b"href"]
+    for key in (*_PAGE_IMAGE_KEYS, b"image_src"):
+        if key in found:
+            url = urljoin(page_url, html.unescape(found[key].decode("utf-8", "replace")).strip())
+            parts = urlparse(url)
+            if parts.scheme not in ("http", "https"):
+                continue
+            if parts.hostname == "i.imgur.com":  # bez „?fb”, które daje pomniejszoną kopię
+                url = urlunparse(parts._replace(query=""))
+            return url
+    return None
+
+
+def fetch_image(url: str, **options) -> tuple[bytes, str]:
+    """(dane, adres obrazka). Link do strony z obrazkiem zamienia na sam obrazek z tej strony."""
+    raw = fetch_url(url, **options)
+    if looks_like_page(raw):
+        image_url = find_page_image(raw, url)
+        if image_url and image_url != url:
+            image = fetch_url(image_url, **options)
+            if not looks_like_page(image):
+                return image, image_url
+    return raw, url
 
 
 def decode(raw: bytes) -> tuple[Image.Image, str]:

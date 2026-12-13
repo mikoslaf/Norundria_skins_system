@@ -67,6 +67,12 @@ class Handler(BaseHTTPRequestHandler):
         "/przekierowanie": (302, {"Location": "/skin.png"}, b""),
         "/brak": (404, {}, b""),
         "/do-sieci-lokalnej": (302, {"Location": "http://192.168.0.1/x.png"}, b""),
+        "/strona": (200, {}, b'<!doctype html><html><head><meta name="twitter:image" content="/podglad.png">'
+                             b'<meta content="/skin.png?fb=1&amp;x=2" property="og:image"></head></html>'),
+        "/skin.png?fb=1&x=2": (200, {}, make_skin(seed=5)),
+        "/strona-z-podgladem": (200, {}, b"<html><meta property='og:image' content='/podglad.png'></html>"),
+        "/podglad.png": (200, {}, encode(make_image(300, 300))),
+        "/strona-bez-obrazka": (200, {}, b"<html><title>Nic</title></html>"),
     }
 
     def do_GET(self):
@@ -129,3 +135,19 @@ def test_untrusted_metadata_is_cleaned():
     assert read["source"]["url"] is None
     assert metadata.read_metadata(make_skin()) == {}
     assert metadata.read_metadata(b"nie png") == {}
+
+
+def test_page_link_uses_the_page_image(server):
+    data, image_url = imaging.fetch_image(server + "/strona", allow_private=True)
+    assert data == make_skin(seed=5) and image_url == server + "/skin.png?fb=1&x=2"
+    assert imaging.fetch_image(server + "/skin.png", allow_private=True)[1] == server + "/skin.png"
+    page, same = imaging.fetch_image(server + "/strona-bez-obrazka", allow_private=True)
+    assert same.endswith("/strona-bez-obrazka") and imaging.looks_like_page(page)
+
+
+def test_find_page_image_variants():
+    assert imaging.find_page_image(b'<link rel="image_src" href="//i.imgur.com/AbC.png?fb">', "https://imgur.com/AbC") \
+        == "https://i.imgur.com/AbC.png"
+    assert imaging.find_page_image(b'<meta property="og:image" content="javascript:alert(1)">', "https://a.pl") is None
+    assert imaging.find_page_image(b"<meta property=og:image content=https://b.pl/s.png>", "https://a.pl") \
+        == "https://b.pl/s.png"

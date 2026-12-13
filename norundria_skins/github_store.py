@@ -243,6 +243,14 @@ class GitHubStore:
             self._sleep(0.5 * (attempt + 1))  # gałąź się przesunęła: budujemy commit od nowa
         raise GitHubError("Nie udało się zapisać commita (repozytorium stale się zmienia).")
 
+    def check_write(self) -> None:
+        """Sprawdza, czy klucz pozwala dodawać pliki, niczego nie zmieniając.
+
+        Tworzy pusty obiekt git, którego nie wskazuje żadna gałąź (GitHub sam go potem sprząta).
+        Bez uprawnienia do zapisu rzuca GitHubError z wyjaśnieniem.
+        """
+        self._request("POST", "/git/blobs", body={"content": "", "encoding": "utf-8"})
+
     def _create_blob(self, content: bytes) -> str:
         body = {"content": base64.b64encode(content).decode(), "encoding": "base64"}
         for _ in range(5):

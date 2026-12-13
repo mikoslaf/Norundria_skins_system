@@ -28,6 +28,7 @@ uv run python tools/test_upload_live.py
 uv run python tools/test_integrity_live.py
 ```
 
-Wydanie paczki dla użytkowników: wypchnięcie tagu `v*` (np. `v1.0.0`).
+Wydanie paczki dla użytkowników: wypchnięcie tagu `v*` (np. `v1.0.0`). Próbne zbudowanie paczki bez publikacji: `gh workflow run release.yml`.
+Ikona: `uv run python tools/make_icon.py`.
 
 Architektura i etapy prac: [PLAN.md](PLAN.md). Szablon strażnika: [skins_repo/](skins_repo/).

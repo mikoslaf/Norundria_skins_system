@@ -11,9 +11,10 @@ export async function detailsView(root, skinId, status) {
   const viewer = viewerPanel();
   const source = skin.source || {};
 
-  const permanent = async () => {
+  const permanent = async (event) => {
+    const button = event.currentTarget;
     try {
-      await copyAndTell((await get(`/api/skins/${skin.id}/link?style=commit`)).link);
+      await copyAndTell((await get(`/api/skins/${skin.id}/link?style=commit`)).link, button);
     } catch (error) {
       toast(error.message, true);
     }
@@ -49,7 +50,7 @@ export async function detailsView(root, skinId, status) {
       h("div", {},
         h("div", { class: "row" }, h("input", { readOnly: true, value: skin.link, onfocus: (event) => event.target.select() })),
         h("div", { class: "actions" },
-          h("button", { type: "button", class: "primary", onclick: () => copyAndTell(skin.link) }, "Kopiuj link"),
+          h("button", { type: "button", class: "primary", onclick: (event) => copyAndTell(skin.link, event.currentTarget) }, "Kopiuj link"),
           h("button", { type: "button", onclick: permanent, title: "Działa nawet, gdyby ktoś usunął plik" }, "Kopiuj link stały"),
           h("a", { class: "button", href: `/api/skins/${skin.id}/texture.png`, download: `${skin.name}.png` }, "Pobierz PNG"),
           h("a", { class: "button", href: `#/edit/${skin.id}` }, "Klonuj i edytuj"),

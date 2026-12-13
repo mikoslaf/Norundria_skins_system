@@ -49,28 +49,28 @@ Nie musisz instalować Pythona ani zakładać konta na GitHubie.
    > Nie uruchamiaj programu bezpośrednio z pliku ZIP. Najpierw go rozpakuj.
 3. **Uruchom.** W rozpakowanym folderze kliknij dwukrotnie plik **`start.bat`**.
 4. **Jeśli pojawi się niebieskie okno „System Windows ochronił ten komputer”**, kliknij **Więcej informacji**, a potem **Uruchom mimo to**. Windows pokazuje to ostrzeżenie przy każdym skrypcie pobranym z internetu.
-5. **Pierwsze uruchomienie.** Jeśli program napisze, że musi pobrać program `uv`, wpisz `T` i naciśnij **Enter**.
-6. **Ustawienia.** Otworzy się Notatnik z plikiem ustawień. Wpisz klucz i pseudonim (rozdział 3), zapisz plik (**Ctrl+S**), wróć do czarnego okna i naciśnij dowolny klawisz.
-7. **Poczekaj** od 1 do 3 minut i nie zamykaj czarnego okna: program pobiera potrzebne składniki. Dzieje się tak tylko za pierwszym razem.
+5. **Pierwsze uruchomienie.** Jeśli program napisze, że musi pobrać program `uv`, wpisz `T` i naciśnij **Enter**. Potem poczekaj od 1 do 3 minut i nie zamykaj czarnego okna: program pobiera potrzebne składniki. Dzieje się tak tylko za pierwszym razem.
+6. **Trzy pytania.** Program zapyta w czarnym oknie:
+   1. o **klucz** od administratora. Wklej go (**Ctrl+V** albo prawy przycisk myszy) i naciśnij **Enter**. Program od razu sprawdzi, czy klucz działa. Jeśli nie masz klucza, naciśnij sam **Enter**: będziesz mógł oglądać skiny i kopiować linki;
+   2. o **pseudonim**, który będzie widoczny publicznie przy Twoich skinach. Możesz nacisnąć sam **Enter**;
+   3. czy utworzyć **skróty na pulpicie**. Naciśnij **Enter** (tak). Na pulpicie pojawią się „Norundria Skins” i „Norundria Galeria”.
 
-> **Wskazówka:** kliknij `start.bat` prawym przyciskiem myszy i wybierz **Wyślij do**, a potem **Pulpit (utwórz skrót)**. Tak samo zrób z `galeria.bat`. W Windows 11 najpierw kliknij **Pokaż więcej opcji**.
+Gotowe. Od teraz uruchamiasz program skrótem z pulpitu.
 
 ---
 
 ## 3. Ustawienia (plik `.env`)
 
-Plik `.env` leży w folderze programu. Możesz go otworzyć w każdej chwili: wpisz w konsoli `:ustawienia` i naciśnij Enter.
+**Klucz** wpiszesz albo zmienisz w każdej chwili: wpisz w czarnym oknie `:klucz`, naciśnij Enter i wklej klucz. Program sprawdzi go i od razu zacznie go używać.
 
-Każda linia wygląda tak: `NAZWA=wartość`. Linie zaczynające się od `#` to opisy, program je pomija.
-
-Najważniejsze ustawienia:
+Pozostałe ustawienia są w pliku `.env` w folderze programu. Otworzysz go poleceniem `:ustawienia`. Każda linia wygląda tak: `NAZWA=wartość`. Linie zaczynające się od `#` to opisy, program je pomija.
 
 | Ustawienie | Co wpisać |
 |---|---|
-| `GITHUB_TOKEN=` | Twój klucz od administratora, wklejony bez spacji, np. `GITHUB_TOKEN=github_pat_11AB…`. Jeśli chcesz tylko oglądać skiny, zostaw puste. |
 | `SKIN_FOLDER=` | folder na Twoje skiny, np. `npc`, `npc/miasto` albo `gracze`. Tylko małe litery, cyfry, `-` i `_`. |
 | `UPLOADER_NAME=` | Twój pseudonim. Będzie widoczny publicznie przy skinach, które dodasz. Możesz zostawić puste. |
 | `NPC_FOLDER=` | (opcjonalnie) folder z plikami NPC do zamiany starych linków (rozdział 7). |
+| `GITHUB_TOKEN=` | klucz. Wygodniej wpisać go poleceniem `:klucz`. |
 
 Po zmianach zapisz plik (**Ctrl+S**), zamknij Notatnik i uruchom program ponownie.
 
@@ -83,12 +83,14 @@ Jeśli masz stary plik `.env` z linią `API_KEY=…` (klucz imgbb), możesz ją 
 
 ## 4. Jak uruchamiać program
 
-W folderze programu są dwa pliki do uruchamiania:
+Na pulpicie są dwa skróty (te same pliki znajdziesz w folderze programu):
 
-| Plik | Kiedy go użyć |
-|---|---|
-| **`start.bat`** | chcesz zamieniać linki: otwiera się konsola (czarne okno) |
-| **`galeria.bat`** | chcesz przeglądać skiny: otwiera się konsola, a do tego strona w przeglądarce |
+| Skrót | Plik w folderze | Kiedy go użyć |
+|---|---|---|
+| **Norundria Skins** | `start.bat` | chcesz zamieniać linki: otwiera się konsola (czarne okno) |
+| **Norundria Galeria** | `galeria.bat` | chcesz przeglądać skiny: otwiera się konsola, a do tego strona w przeglądarce |
+
+Jeśli skróty zniknęły z pulpitu, wpisz w czarnym oknie `:skroty`.
 
 Działają razem. Jeśli konsola jest już otwarta, możesz w niej wpisać `:g` i nacisnąć Enter, żeby otworzyć stronę. Kliknięcie `galeria.bat`, gdy program już działa, też po prostu otworzy stronę.
 
@@ -103,9 +105,10 @@ Działają razem. Jeśli konsola jest już otwarta, możesz w niej wpisać `:g` 
 3. Kliknij w czarne okno i wklej link: **Ctrl+V** albo prawy przycisk myszy. Naciśnij **Enter**.
    - Po spacji możesz od razu dopisać nazwę skina, np.: `https://i.imgur.com/abc123.png Kowal Józek`
    - Zamiast linku możesz przeciągnąć plik PNG z pulpitu do okna i nacisnąć **Enter**.
-4. Po około 2 sekundach zobaczysz:
+   - Link do strony z obrazkiem (np. `https://imgur.com/abc123`) też zadziała: program sam znajdzie na niej obrazek.
+4. Po około 2 sekundach zobaczysz (zielone `√` znaczy sukces, czerwone `×` błąd):
    ```
-   √ Wysłano w 1,8 s · 64×64, model klasyczny
+   √ Wysłano w 1,8 s · „Kowal Józek”, folder npc · 64×64, model klasyczny
    Link skopiowany do schowka:
    https://raw.githubusercontent.com/mikoslaf/Norundria_skins/main/skins/npc/kowal-jozek--a3f9c1e07b42.png
    ```
@@ -119,6 +122,9 @@ Możesz od razu wkleić kolejny link. Aby zakończyć, wpisz `:koniec` albo zamk
 |---|---|
 | `:folder gracze` | zapisuje kolejne skiny w folderze `gracze`, do zamknięcia programu |
 | `:g` | otwiera pomocnika w przeglądarce |
+| `:historia` | pokazuje ostatnio wysłane skiny i ich linki |
+| `:klucz` | wpisuje albo zmienia klucz dostępu (rozdział 3) |
+| `:skroty` | tworzy na pulpicie skróty do programu |
 | `:migruj` | zamienia stare linki w plikach NPC (rozdział 7) |
 | `:sprawdz` | sprawdza, czy wszystkie skiny są na miejscu (rozdział 13) |
 | `:kopia` | robi kopię zapasową wszystkich skinów (rozdział 13) |
@@ -134,8 +140,11 @@ Możesz od razu wkleić kolejny link. Aby zakończyć, wpisz `:koniec` albo zamk
 | „Źródło to WEBP, zamieniono na PNG” | Strona podała obrazek w innym formacie. Program go poprawił, więc wszystko jest w porządku. |
 | „Źródło to JPEG (kompresja stratna)…” | Obrazek został wysłany, ale JPEG psuje ostrość pikseli. Jeśli masz oryginał PNG, użyj go. |
 | „To nie wygląda na skin Minecrafta… Wysłać mimo to? [t/N]” | Obrazek ma nietypowe wymiary. Wpisz `t`, jeśli to celowe (np. tekstura innego modelu). W innym przypadku naciśnij Enter. |
-| „Ten link nie prowadzi do obrazka” | Skopiowany został adres strony, a nie obrazka. Kliknij sam obrazek prawym przyciskiem i wybierz **Kopiuj adres obrazu**. |
-| „Brak klucza w pliku .env… działa tylko podgląd” | W pliku `.env` nie ma klucza (rozdział 3). |
+| „Ten link nie prowadzi do obrazka” | Skopiowany został adres strony, na której program nie znalazł obrazka. Kliknij sam obrazek prawym przyciskiem i wybierz **Kopiuj adres obrazu**. |
+| „Link prowadził do strony, użyto obrazka z niej” | Wszystko w porządku: program sam wziął obrazek ze strony. |
+| „…to nie jest plik skina (pewnie podgląd postaci)” | Strona pokazuje tylko obrazek postaci, a nie plik skina. Poszukaj na niej przycisku pobierania skina i skopiuj jego adres. |
+| „Brak klucza… działa tylko podgląd” | Nie wpisano klucza. Wpisz `:klucz` (rozdział 3). |
+| „Jest nowa wersja programu” | Możesz zaktualizować program (rozdział 14). |
 | „Z repo zniknęły lub zmieniły się skiny” | Wpisz `:sprawdz` (rozdział 13) i powiadom administratora. |
 
 ---
@@ -188,7 +197,7 @@ Uruchom **`galeria.bat`** albo wpisz `:g` w konsoli. Przeglądarka otworzy stron
 W galerii możesz:
 
 - **szukać** skinów po nazwie (klawisz `/` przenosi kursor do wyszukiwarki) i **filtrować** je po folderze;
-- kliknąć **Kopiuj link** pod wybranym skinem;
+- kliknąć **Kopiuj link** pod wybranym skinem (przycisk na chwilę zmieni się na „Skopiowano ✓”);
 - posortować skiny od najnowszych albo po nazwie;
 - kliknąć skin, żeby zobaczyć go **w 3D** (rozdział 9);
 - **wkleić link** (**Ctrl+V**) w dowolnym miejscu strony albo **przeciągnąć plik PNG** na stronę, żeby dodać nowy skin (rozdział 10).
@@ -289,9 +298,14 @@ Skinów **nie da się usunąć ani podmienić** przez program, nawet jeśli masz
 
 ## 14. Aktualizacja programu
 
-1. Pobierz nowy plik `Norundria_Skins.zip` (rozdział 2) i rozpakuj go do **nowego** folderu.
-2. Ze starego folderu skopiuj do nowego plik **`.env`**, a jeśli chcesz zachować historię, raporty i kopie, także folder **`data`**.
-3. Uruchom `start.bat` z nowego folderu. Stary folder możesz potem usunąć.
+Gdy wyjdzie nowa wersja, program sam o tym napisze przy starcie (i na stronie, z przyciskiem **Pobierz**).
+
+1. Zamknij czarne okno programu.
+2. Pobierz nowy plik `Norundria_Skins.zip` (rozdział 2).
+3. Rozpakuj go **do tego samego folderu** co poprzednio (np. `C:\NorundriaSkins`). Gdy Windows zapyta o pliki o tych samych nazwach, wybierz **Zamień pliki w miejscu docelowym**.
+4. Uruchom program jak zwykle.
+
+Twój klucz (plik `.env`), historia i kopie (folder `data`) nie są w paczce, więc zostaną nietknięte.
 
 ---
 
@@ -300,16 +314,18 @@ Skinów **nie da się usunąć ani podmienić** przez program, nawet jeśli masz
 | Problem | Co zrobić |
 |---|---|
 | Czarne okno od razu się zamyka | Sprawdź połączenie z internetem i uruchom `start.bat` jeszcze raz. Jeśli to nie pomoże: otwórz folder programu, kliknij pasek adresu u góry okna, wpisz `cmd` i naciśnij Enter, a w nowym oknie wpisz `start.bat` i naciśnij Enter. Okno już się nie zamknie, a komunikat błędu możesz pokazać administratorowi (zasłoń klucz!). |
-| „Klucz jest nieprawidłowy albo wygasł” | Poproś administratora o nowy klucz i wpisz go w `.env` (rozdział 3). |
+| „Klucz jest nieprawidłowy albo wygasł” | Poproś administratora o nowy klucz i wpisz go poleceniem `:klucz`. |
+| „Klucz nie pozwala na zapis” | Klucz nie ma dostępu do repozytorium skinów. Poproś administratora o poprawny klucz (rozdział 17). |
+| Okno „zamarło”, a w jego tytule jest słowo **Zaznacz** | Kliknięcie w okno zaczęło zaznaczanie tekstu, co wstrzymuje program. Naciśnij **Esc**. |
 | „Klucz wygasa za … dni” | Poproś administratora o nowy klucz, zanim stary przestanie działać. |
 | Wysyłanie trwa długo albo kończy się błędem połączenia | Sprawdź internet i spróbuj ponownie. Jeśli GitHub ma akurat problemy, poczekaj kilka minut. |
 | Skin nie pojawia się w grze | Wklej link do przeglądarki. Jeśli widać obrazek, link jest dobry: sprawdź w grze tryb skina (**Url** albo **Url 64x64**, rozdział 6) i to, czy na końcu linku nie ma spacji. |
 | Strona się nie otwiera | Upewnij się, że czarne okno programu jest otwarte, i wpisz w nim `:g`. Możesz też wpisać w przeglądarce adres `http://localhost:8765`. |
 | „Port 8765 jest zajęty przez inny program” | Zmień `WEB_PORT` w `.env`, np. na `8766`, i uruchom program ponownie. |
-| Ostrzeżenie o zniknięciu skina, który administrator usunął celowo | Usuń plik `data\known_skins.json`. Program zapamięta repozytorium od nowa. |
+| Ostrzeżenie o zniknięciu skinów | Wpisz `:sprawdz` (rozdział 13) i powiadom administratora. Skiny usunięte celowo przez administratora (rozdział 17) nie są zgłaszane. |
 | Migracja: „nie działa” przy wielu linkach | Te linki są martwe (np. obrazek usunięty z imgur). Pliki tych NPC zostały bez zmian. Wyślij skiny ręcznie (rozdział 5) i wklej nowe linki w grze. |
 | Migracja zmieniła coś nie tak | Zamknij program i przywróć folder z kopii, którą program zrobił przed zmianami (folder z datą w nazwie). |
-| Program prosi o klucz, a chcę tylko oglądać | Zostaw `GITHUB_TOKEN=` puste. Galeria, podgląd 3D i kopiowanie linków będą działać. |
+| Program prosi o klucz, a chcę tylko oglądać | Naciśnij sam Enter. Galeria, podgląd 3D i kopiowanie linków będą działać. |
 
 ---
 
@@ -348,3 +364,16 @@ Ten rozdział jest dla właściciela repozytorium. Każda osoba, która ma dodaw
 6. Przekaż klucz tej osobie prywatnie, nie na publicznym kanale.
 
 **Odebranie dostępu:** wróć do **Fine-grained tokens**, wybierz klucz i kliknij **Delete**.
+
+**Celowe usunięcie skina** (np. treść, której nie wolno publikować) albo **cofnięcie ukrycia** w galerii:
+
+1. W repozytorium `Norundria_skins` otwórz plik `.github/workflows/append-only-guard.yml` i kliknij ołówek (**Edit**).
+2. Znajdź linię `WYJATKI: ""` i zamień ją na listę ścieżek, każda w osobnej linii, z wcięciem jak w przykładzie nad nią:
+   ```
+             WYJATKI: |
+               skins/npc/kowal--0123456789ab.png
+   ```
+   Przy cofaniu ukrycia ścieżka wygląda tak: `skins/.hidden/<id skina>.json`.
+3. Zapisz zmianę (**Commit changes**), a dopiero potem usuń sam plik. Strażnik go nie przywróci, a programy użytkowników nie zgłoszą jego braku.
+
+Uwaga: plik zostaje w historii repozytorium, a link „stały” do niego nadal działa. Treść, która musi zniknąć całkowicie, wymaga kontaktu z pomocą GitHuba.

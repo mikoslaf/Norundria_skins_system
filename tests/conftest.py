@@ -9,7 +9,7 @@ from PIL import Image
 
 from norundria_skins.catalog import Catalog, git_blob_sha
 from norundria_skins.config import Settings
-from norundria_skins.github_store import FileExists, TreeEntry
+from norundria_skins.github_store import FileExists, GitHubError, TreeEntry
 from norundria_skins.integrity import Registry
 from norundria_skins.uploader import Uploader
 
@@ -83,6 +83,8 @@ class FakeStore:
 
     def download_raw(self, path):
         self.downloads += 1
+        if path not in self.files:
+            raise GitHubError(f"Nie udało się pobrać {path} (błąd 404).", 404)
         return self.files[path]
 
     def download_zipball(self):

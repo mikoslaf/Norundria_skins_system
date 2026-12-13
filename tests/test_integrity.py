@@ -1,8 +1,10 @@
 import io
 import json
 import zipfile
+from pathlib import Path
 
 import pytest
+import yaml
 from conftest import make_skin
 
 from norundria_skins import integrity
@@ -155,3 +157,37 @@ def test_get_blob_decodes_wrapped_base64():
             return Response()
 
     assert GitHubStore("a/b", "main", session=Session()).get_blob(git_blob_sha(data)) == data
+
+
+GUARD = Path(__file__).resolve().parents[1] / "skins_repo" / ".github" / "workflows" / "append-only-guard.yml"
+
+
+@pytest.mark.parametrize("value", [
+    '""',
+    '"skins/npc/a--0123456789ab.png"',
+    "|\n            skins/npc/a--0123456789ab.png\n            skins/x/b--0123456789ac.png\n",
+])
+def test_exceptions_are_read_like_the_guard_reads_them(value):
+    workflow = GUARD.read_text(encoding="utf-8").replace('WYJATKI: ""', f"WYJATKI: {value}")
+    steps = yaml.safe_load(workflow)["jobs"]["straznik"]["steps"]
+    expected = {line.strip() for line in steps[1]["env"]["WYJATKI"].splitlines() if line.strip()}
+    assert integrity.parse_exceptions(workflow) == expected
+
+
+def test_intentional_removal_is_not_reported_or_restored(app, settings, store):
+    keep, removed = add(app, 11, "Zostaje"), add(app, 12, "Usuniety")
+    workflow = GUARD.read_text(encoding="utf-8").replace('WYJATKI: ""', f'WYJATKI: "{removed.path}"')
+    store.files[integrity.GUARD_FILE] = workflow.encode()
+    del store.files[removed.path]
+    fresh = make_app(settings, store)
+    unchecked = make_app(settings, store).catalog
+    unchecked.refresh()  # program widzi brak, ale nikt nie uruchomił :sprawdz
+    assert unchecked.registry.suspicious and unchecked.registry.ignored is None
+    assert integrity.restore(store, unchecked) == ([], [])
+    report = integrity.check(store, fresh.catalog)
+    assert report.missing == [] and integrity.damaged(store, fresh.catalog.registry) == 0
+    assert integrity.restore(store, fresh.catalog) == ([], [])
+    assert removed.path not in store.files and keep.path in store.files
+
+    del store.files[keep.path]  # zwykłe usunięcie nadal jest wykrywane
+    assert integrity.check(store, make_app(settings, store).catalog).missing == [keep.path]

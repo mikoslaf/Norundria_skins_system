@@ -75,6 +75,7 @@ def test_requests_from_other_sites_are_rejected(client, store):
 
 def test_import_file_and_url(client, store, monkeypatch):
     monkeypatch.setattr(imaging, "fetch_url", lambda url, **_: make_skin(3))
+    monkeypatch.setattr(imaging, "fetch_image", lambda url, **_: (make_skin(3), url))
     sent = client.post("/api/import/file", headers=CLIENT, files={"file": ("straz.png", make_skin(2))},
                        data={"folder": "gracze", "allow_unusual": "false"}).json()
     assert sent["folder"] == "gracze" and sent["name"] == "straz" and not sent["duplicate"]

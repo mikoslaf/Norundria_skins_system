@@ -15,7 +15,12 @@ Ten dokument opisuje, **co** budujemy, **jak** to działa i **w jakiej kolejnoś
 | Tabela tekstury | jeden plik `skin-layout.json` dla edytora i miniatur, zamiast dwóch kopii pilnowanych testem |
 | Ustawienia | własny, mały parser `.env` (bez `python-dotenv`) |
 | Przywracanie | gdy brakuje kopii lokalnej, treść pochodzi z historii repo (`GET /git/blobs`) |
-| Konsola | pusta linia jest pomijana (nie zamyka programu); znaki `√` i `×` zamiast `✓` i `✗` |
+| Konsola | pusta linia jest pomijana (nie zamyka programu); znaki `√` i `×` zamiast `✓` i `✗`, w kolorach |
+| Pierwsze uruchomienie | zamiast Notatnika program pyta w konsoli o klucz (i od razu go sprawdza, tworząc pusty obiekt git bez zmiany gałęzi), pseudonim i skróty na pulpicie; `:klucz` zmienia klucz bez restartu |
+| Linki do stron | link do strony z obrazkiem (og:image, np. imgur.com/abc) zamienia się na sam obrazek; obrazek ze strony musi mieć wymiary skina, inaczej program wyjaśnia, że to podgląd postaci |
+| Celowe usunięcia | program czyta tę samą listę `WYJATKI` co strażnik, więc nie alarmuje i nie przywraca plików usuniętych przez właściciela |
+| Aktualizacje | przy starcie (w tle, max 3 s) program sprawdza najnowsze wydanie w repo z kodem i pokazuje link; `CHECK_UPDATES=false` wyłącza. Aktualizacja: rozpakowanie nowej paczki w ten sam folder |
+| Wydanie | ręczne uruchomienie workflow buduje paczkę do sprawdzenia bez publikacji |
 
 ## Co się zmieniło w wersji 1.2
 
@@ -381,6 +386,8 @@ Norundria_skins_system/
 │   ├── migrate.py                      # migracja plików NPC (rozdział 9)
 │   ├── integrity.py                    # rejestr, kontrola reguł, przywracanie, kopia
 │   ├── cli.py                          # funkcja A: konsola
+│   ├── wizard.py                       # pierwsze uruchomienie, :klucz, skróty na pulpicie
+│   ├── terminal.py · updates.py        # kolory w konsoli, informacja o nowej wersji
 │   └── web/                            # funkcja B: pomocnik
 │       ├── server.py                   # FastAPI: API + pliki statyczne, tylko 127.0.0.1
 │       ├── security.py                 # sprawdzanie Host/Origin, limit metod
@@ -480,6 +487,9 @@ Link do zamiany: https://i.imgur.com/xyz.png
 | `:migruj [ścieżka]` | migracja plików NPC (rozdział 9) |
 | `:sprawdz` | integralność repo i stan ochrony |
 | `:kopia` | kopia zapasowa |
+| `:klucz` | wpisanie lub zmiana klucza (sprawdzanego od razu) |
+| `:historia` | ostatnie wysłane skiny i ich linki |
+| `:skroty` | skróty na pulpicie |
 | `:ustawienia` | otwiera `.env` w Notatniku |
 | `:pomoc` | lista poleceń |
 | `:koniec` | koniec pracy |

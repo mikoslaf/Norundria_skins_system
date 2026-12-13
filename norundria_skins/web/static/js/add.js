@@ -38,7 +38,8 @@ export async function addView(root, pending, status) {
     sendButton.disabled = true;
     try {
       const data = await postJson("/api/preview", { url });
-      ready({ url }, data, `${sizeLabel(data.width, data.height)} · format źródła: ${data.format.toUpperCase()}`);
+      const fromPage = data.image_url ? " · obrazek znaleziony na stronie" : "";
+      ready({ url }, data, `${sizeLabel(data.width, data.height)} · format źródła: ${data.format.toUpperCase()}${fromPage}`);
     } catch (error) {
       info.textContent = "";
       fail(error);
@@ -82,7 +83,7 @@ export async function addView(root, pending, status) {
         sent.warnings.map((warning) => h("p", { class: "muted" }, warning)),
         h("div", { class: "row" },
           h("input", { readOnly: true, value: sent.link, onfocus: (focus) => focus.target.select() }),
-          h("button", { type: "button", onclick: () => copyAndTell(sent.link) }, "Kopiuj link")),
+          h("button", { type: "button", onclick: (event) => copyAndTell(sent.link, event.currentTarget) }, "Kopiuj link")),
         h("p", {}, h("a", { href: `#/skin/${sent.id}` }, "Zobacz ten skin"))));
       await copyAndTell(sent.link);
     } catch (error) {
@@ -97,7 +98,7 @@ export async function addView(root, pending, status) {
 
   root.replaceChildren(
     h("h1", {}, "Dodaj skin"),
-    status.can_write ? "" : h("p", { class: "error" }, "Brak klucza w pliku .env — można tylko oglądać podgląd."),
+    status.can_write ? "" : h("p", { class: "error" }, "Brak klucza: można tylko oglądać podgląd. Aby dodawać skiny, wpisz :klucz w czarnym oknie programu."),
     h("div", { class: "columns" },
       h("div", { class: "panel" }, viewer.element, info),
       h("form", { onsubmit: send },

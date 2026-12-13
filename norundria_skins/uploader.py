@@ -82,10 +82,14 @@ class Uploader:
     def prepare(self, data: bytes, *, name: str = "", folder: str | None = None, model: str | None = None,
                 source_type: str = "file", source_url: str | None = None, source_name: str = "",
                 parent: str | None = None, npc_file: str | None = None,
-                allow_unusual: bool = False) -> Prepared:
+                allow_unusual: bool = False, page_url: str | None = None) -> Prepared:
         image, source_format = imaging.decode(data)
         width, height = image.size
-        if not imaging.is_standard_size(width, height) and not allow_unusual:
+        standard = imaging.is_standard_size(width, height)
+        if page_url and not standard:
+            raise UploadError(f"Ten link prowadzi do strony. Jest na niej obrazek {width}×{height}, ale to nie jest "
+                              "plik skina (pewnie podgląd postaci). Skopiuj adres samego pliku skina.")
+        if not standard and not allow_unusual:
             raise UnusualSize(width, height)
         try:
             folder = normalize_folder(folder or self.settings.skin_folder)
@@ -118,6 +122,8 @@ class Uploader:
             raise UploadError("Obrazek po zapisie ma ponad 2 MB.")
 
         warnings = []
+        if page_url:
+            warnings.append(f"Link prowadził do strony, użyto obrazka z niej: {source_url}")
         if source_format == "jpeg":
             warnings.append("Źródło to JPEG (kompresja stratna), więc jakość może być gorsza.")
         elif source_format != "png":
@@ -174,16 +180,20 @@ class Uploader:
             self._check_same(existing, prepared)
             return self._result(existing, prepared, True, started)
 
-    def add(self, load: Callable[[], bytes], *, confirm: Callable[[int, int], bool] | None = None,
-            **options) -> Result:
+    def add(self, load: Callable[[], bytes | tuple[bytes, dict]], *,
+            confirm: Callable[[int, int], bool] | None = None, **options) -> Result:
         """Pobiera dane funkcją load, równolegle odświeża listę skinów i wysyła.
 
-        confirm(szerokość, wysokość) pyta użytkownika o zgodę na nietypowe wymiary.
+        load może zwrócić też (dane, dodatkowe opcje dla prepare). confirm(szerokość, wysokość)
+        pyta użytkownika o zgodę na nietypowe wymiary.
         """
         started = time.monotonic()
         with ThreadPoolExecutor(max_workers=1) as pool:
             refresh = pool.submit(self.catalog.refresh, _REFRESH_AGE)
             data = load()
+            if isinstance(data, tuple):
+                data, extra = data
+                options = {**options, **extra}
             try:
                 prepared = self.prepare(data, **options)
             except UnusualSize as unusual:
@@ -194,7 +204,11 @@ class Uploader:
         return self.upload(prepared, started)
 
     def add_url(self, url: str, **options) -> Result:
-        return self.add(lambda: imaging.fetch_url(url), source_type="url", source_url=url, **options)
+        def load():
+            data, image_url = imaging.fetch_image(url)
+            return data if image_url == url else (data, {"source_url": image_url, "page_url": url})
+
+        return self.add(load, source_type="url", source_url=url, **options)
 
     def upload_many(self, items: list[Prepared], message: str,
                     progress: Callable[[int, int], None] | None = None) -> dict[str, Skin]:

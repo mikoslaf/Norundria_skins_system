@@ -2,14 +2,16 @@
 
 import os
 import re
+import subprocess
 import sys
 import webbrowser
 from collections.abc import Callable
+from dataclasses import replace
 from pathlib import Path
 
 import pyperclip
 
-from . import integrity, migrate
+from . import history, integrity, migrate, wizard
 from .app import App, key_status, log_error
 from .github_store import GitHubError
 from .imaging import MAX_DOWNLOAD_BYTES, ImageError
@@ -30,6 +32,9 @@ HELP = """
     :sprawdz         czy coś zniknęło z repo i czy ochrona działa
     :kopia           pobierz kopię zapasową wszystkich skinów
     :g               otwórz stronę z galerią w przeglądarce
+    :historia        ostatnie wysłane skiny i ich linki
+    :klucz           wpisz albo zmień klucz dostępu
+    :skroty          utwórz skróty do programu na pulpicie
     :ustawienia      otwórz plik ustawień (.env)
     :pomoc           ta lista
     :koniec          wyjście"""
@@ -90,7 +95,10 @@ class Console:
         for problem in problems:
             self.say(f"  ! {problem}")
         if not self.app.store.can_write:
-            self.say(f"  ! {NO_KEY} Klucz wpisz poleceniem :ustawienia.")
+            self.say(f"  ! {NO_KEY} Klucz wpisz poleceniem :klucz")
+        if self.app.update:
+            self.say(f"  ! Jest nowa wersja programu ({self.app.update.version}). Pobierz ją stąd:\n"
+                     f"    {self.app.update.url}")
         if self.gallery_url:
             self.say(f"  Galeria w przeglądarce: {self.gallery_url} (wpisz :g, żeby otworzyć)")
         self.say("  Wklej link albo przeciągnij plik PNG do okna. Pomoc: :pomoc")
@@ -174,8 +182,8 @@ class Console:
                      f"{', ' + added if added else ''}).")
         else:
             seconds = f"{result.seconds:.1f}".replace(".", ",")
-            self.say(f"  √ Wysłano w {seconds} s · {result.width}×{result.height}, "
-                     f"model {MODEL_NAMES[result.model]}")
+            self.say(f"  √ Wysłano w {seconds} s · „{result.skin.name}”, folder {result.skin.folder} · "
+                     f"{result.width}×{result.height}, model {MODEL_NAMES[result.model]}")
         self.say("  Link skopiowany do schowka:" if self.copy(result.link) else "  Link:")
         self.say(f"  {result.link}")
 
@@ -198,6 +206,12 @@ class Console:
             self.make_backup()
         elif name == "ustawienia":
             self.open_settings()
+        elif name == "klucz":
+            self.change_key()
+        elif name == "historia":
+            self.show_history()
+        elif name in ("skroty", "skróty"):
+            self.make_shortcuts()
         else:
             self.say(f"  × Nie znam polecenia „:{name}”. Lista: :pomoc")
         return True
@@ -271,6 +285,38 @@ class Console:
         self.say("  Pobieram kopię repozytorium...")
         target, count = integrity.backup(self.app.store, self.app.settings.data_dir)
         self.say(f"  √ Kopia zapasowa (skinów: {count}): {target}")
+
+    def change_key(self) -> None:
+        settings = self.app.settings
+        self.say("  Klucz dostępu dostajesz od administratora (zaczyna się zwykle od github_pat_).")
+        token = wizard.ask_token(settings.repo, settings.branch, self.ask, self.say)
+        if not token:
+            self.say("  Klucz bez zmian.")
+            return
+        wizard.set_env_value(settings.env_file, "GITHUB_TOKEN", token)
+        self.app.store.token = token  # działa od razu, także na stronie
+        self.app.settings = replace(settings, token=token)
+        self.say(f"  √ Zapisano w pliku {settings.env_file.name}. Możesz od razu dodawać skiny.")
+
+    def show_history(self) -> None:
+        rows = history.read_history(self.app.settings.data_dir, limit=10)
+        if not rows:
+            self.say("  Na tym komputerze nie wysłano jeszcze żadnego skina.")
+            return
+        self.say("  Ostatnie skiny (najnowszy na górze):")
+        for row in rows:
+            self.say(f"  {row['data'][:16]}  {row['nazwa']} ({row['folder']})\n  {row['link']}")
+
+    def make_shortcuts(self) -> None:
+        if sys.platform != "win32":
+            self.say("  × Skróty umiem tworzyć tylko w Windows.")
+            return
+        try:
+            wizard.create_shortcuts(self.app.settings.base_dir)
+        except (OSError, subprocess.SubprocessError) as error:
+            self.say(f"  × Nie udało się utworzyć skrótów: {error}")
+            return
+        self.say("  √ Skróty „Norundria Skins” i „Norundria Galeria” są na pulpicie.")
 
     def open_gallery(self) -> None:
         if not self.gallery_url:

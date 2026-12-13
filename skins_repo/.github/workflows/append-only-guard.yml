@@ -34,8 +34,12 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }}
           GUARD_BRANCH: ${{ github.ref_name }}
-          # Pliki usunięte CELOWO przez właściciela (jedna ścieżka w linii), np. treść,
-          # którą trzeba było usunąć ze względów prawnych. Strażnik ich nie przywróci.
+          # Pliki usunięte CELOWO przez właściciela, np. treść, którą trzeba było usunąć
+          # ze względów prawnych. Strażnik ich nie przywróci, a program nie zgłosi ich braku.
+          # Jedna ścieżka w linii, z wcięciem, np.:
+          #   WYJATKI: |
+          #     skins/npc/kowal--0123456789ab.png
+          #     skins/.hidden/0123456789ab.json
           WYJATKI: ""
         run: |
           import json

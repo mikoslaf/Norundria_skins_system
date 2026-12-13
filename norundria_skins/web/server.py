@@ -151,7 +151,7 @@ def create_app(app: App) -> FastAPI:
         key = key_status(app)
         problems = list(settings.warnings)
         if not app.store.can_write:
-            problems.append(NO_KEY)
+            problems.append(f"{NO_KEY} Aby dodawać skiny, wpisz :klucz w czarnym oknie programu.")
         if not protection["ok"]:
             problems.append("Ochrona repozytorium jest wyłączona! Powiadom administratora.")
         if key.startswith("UWAGA"):
@@ -164,7 +164,8 @@ def create_app(app: App) -> FastAPI:
         return {
             "version": __version__, "repo": settings.repo, "can_write": app.store.can_write, "key": key,
             "folder": settings.skin_folder, "link_style": settings.link_style, "problems": problems,
-            "damaged": len(registry.missing) + len(registry.changed),
+            "damaged": integrity.damaged(app.store, registry),
+            "update": dataclasses.asdict(app.update) if app.update else None,
         }
 
     # ---------------------------------------------------------------- narzędzia
@@ -252,11 +253,14 @@ def create_app(app: App) -> FastAPI:
 
     @api.post("/api/preview")
     def preview(body: Preview):
-        image, source_format = imaging.decode(imaging.fetch_url(body.url))
+        raw, image_url = imaging.fetch_image(body.url)
+        image, source_format = imaging.decode(raw)
+        if image_url != body.url:
+            uploader.prepare(raw, page_url=body.url, source_url=image_url)  # odrzuci podgląd postaci ze strony
         buffer = io.BytesIO()
         image.save(buffer, "PNG")
         return {"width": image.width, "height": image.height, "model": imaging.detect_model(image),
-                "format": source_format,
+                "format": source_format, "image_url": image_url if image_url != body.url else None,
                 "data": "data:image/png;base64," + base64.b64encode(buffer.getvalue()).decode()}
 
     @api.post("/api/import/url")
