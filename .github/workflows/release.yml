@@ -1,0 +1,30 @@
+# Po wypchnięciu tagu v* sprawdza testy i publikuje paczkę dla użytkowników w Releases.
+name: Wydanie
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  zip:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.2
+      - name: Testy
+        run: uv run --frozen pytest -q
+      - name: Paczka dla użytkowników
+        run: >-
+          git archive --format=zip -o Norundria_Skins.zip HEAD
+          norundria_skins start.bat galeria.bat start.sh pyproject.toml uv.lock .python-version
+          .env.example PORADNIK.md README.md
+      - name: Publikacja
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >-
+          gh release create "${{ github.ref_name }}" Norundria_Skins.zip
+          --title "Norundria Skins ${{ github.ref_name }}"
+          --notes "Pobierz Norundria_Skins.zip, rozpakuj i uruchom start.bat. Instrukcja: PORADNIK.md."
