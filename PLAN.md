@@ -1,10 +1,21 @@
 # Norundria Skins — plan projektu
 
-> **Status:** kierunek zaakceptowany, otwarte pytania Q2–Q4 · **Wersja planu:** 1.2 · **Data:** 2026-12-13
+> **Status:** Fazy 1–7 zbudowane; test w grze (Faza 0) i wydanie paczki czekają na właściciela · **Wersja planu:** 1.3 · **Data:** 2026-12-13
 > **Repozytorium skinów:** [mikoslaf/Norundria_skins](https://github.com/mikoslaf/Norundria_skins)
 > **Powiązane pliki:** [PORADNIK.md](PORADNIK.md) (dla użytkowników) · [.env.example](.env.example) (wzór ustawień)
 
 Ten dokument opisuje, **co** budujemy, **jak** to działa i **w jakiej kolejności** powstaje. Otwarte pytania są w [rozdziale 18](#18-decyzje-i-otwarte-pytania).
+
+## Co się zmieniło w wersji 1.3 (po zbudowaniu programu)
+
+| Temat | Jak jest zbudowane |
+|---|---|
+| Strażnik | porównuje **stan**: każdy plik kiedykolwiek dodany w `skins/` ma istnieć w pierwszej wersji (zamiast różnicy `before..after`), więc nic nie umknie przy kilku pushach naraz |
+| Wyjątek dla właściciela | lista `WYJATKI` w pliku strażnika pozwala celowo usunąć treść (np. ze względów prawnych) |
+| Tabela tekstury | jeden plik `skin-layout.json` dla edytora i miniatur, zamiast dwóch kopii pilnowanych testem |
+| Ustawienia | własny, mały parser `.env` (bez `python-dotenv`) |
+| Przywracanie | gdy brakuje kopii lokalnej, treść pochodzi z historii repo (`GET /git/blobs`) |
+| Konsola | pusta linia jest pomijana (nie zamyka programu); znaki `√` i `×` zamiast `✓` i `✗` |
 
 ## Co się zmieniło w wersji 1.2
 
@@ -288,6 +299,7 @@ GitHub nie potrafi zablokować usuwania plików i jednocześnie pozwalać na bez
 - Bez `Workflows` właściciel klucza nie może zmienić ani usunąć pliku strażnika, bo GitHub odrzuca zmiany w `.github/workflows/` od kluczy bez tego uprawnienia. Bez `Actions` nie może wyłączyć workflow. Bez `Administration` nie zmieni rulesetu.
 - Program odczytuje datę wygaśnięcia klucza z nagłówka odpowiedzi `github-authentication-token-expiration` i ostrzega na 14 dni przed końcem.
 - Jeśli klucz wycieknie, unieważniasz tylko ten jeden. Pozostali pracują dalej.
+- Wszystkie klucze są wystawione z konta właściciela, więc GitHub pokazuje właściciela jako autora commitów. Zgłoszenie strażnika nie wskaże, czyj klucz został użyty.
 
 ### W3: ruleset „Ochrona main” (Settings → Rules → Rulesets)
 
@@ -306,16 +318,17 @@ Ruleset zakłada skrypt `tools/setup_skins_repo.py` przez API. Na czas testów t
 ### W4: strażnik `append-only-guard.yml`
 
 - **Wyzwalacze:** `push` na `main` i na gałęzie testowe `test-*`, `schedule` (raz w tygodniu) oraz `workflow_dispatch` (uruchomienie ręczne). Strażnik działa zawsze na tej gałęzi, która go uruchomiła. Zgłoszenia z gałęzi testowych mają dopisek `[TEST]`, a test je zamyka. Przy tworzeniu gałęzi nie ma czego porównać, więc strażnik nic nie robi.
-- **Uprawnienia `GITHUB_TOKEN`:** `contents: write` (do przywracania) i `issues: write` (do zgłoszeń). Kolejne uruchomienia czekają na siebie (`concurrency`), więc nie przywracają tego samego dwa razy.
-- **Działanie po pushu:**
-  1. `git diff --name-status --no-renames <before> <after> -- skins/` wskazuje pliki o statusie `D` (usunięty), `M` (zmieniony) albo `T` (zmieniony typ).
-  2. Strażnik przywraca je poleceniem `git checkout <before> -- <pliki>`, robi commit „Przywrócono skiny usunięte lub zmienione w <commit>” i wypycha go. Jeśli gałąź w międzyczasie się przesunęła, ponawia próbę z rebase.
-  3. Zakłada zgłoszenie (issue) „🚨 Naruszenie zasady append-only” z listą plików, commitem i autorem.
+- **Uprawnienia `GITHUB_TOKEN`:** `contents: write` (do przywracania) i `issues: write` (do zgłoszeń).
+- **Działanie (kontrola stanu):**
+  1. Z historii wyznacza pierwszą wersję każdego pliku, jaki kiedykolwiek dodano w `skins/`.
+  2. Porównuje ją z aktualnym stanem gałęzi. Brakujące i zmienione pliki (poza listą `WYJATKI`) przywraca jednym commitem. Gdy gałąź w międzyczasie się przesunęła, liczy wszystko od nowa i ponawia.
+  3. Zakłada zgłoszenie (issue) „🚨 Naruszenie zasady append-only” z listą plików, a jeśli takie jest otwarte, dopisuje komentarz.
   4. Dodane pliki z błędną nazwą albo niebędące PNG trafiają do zgłoszenia jako ostrzeżenie. Strażnik ich nie usuwa, bo obowiązuje zasada append-only.
+- Sprawdzanie stanu zamiast różnicy sprawia, że kilka pushy naraz albo pominięte uruchomienie niczego nie gubi.
 - **Cały kod strażnika siedzi w pliku YAML**, a nie w osobnym skrypcie. Pliki w `.github/workflows/` są chronione uprawnieniem `Workflows`, którego klucze nie mają. Osobny skrypt, np. w `.github/scripts/`, mógłby zmienić każdy, kto ma klucz.
 - Commity przywracające robione przez `GITHUB_TOKEN` nie uruchamiają kolejnych workflow, więc nie powstaje pętla.
 - **Raz w tygodniu** strażnik sprawdza przez `GET /repos/{owner}/{repo}/rules/branches/main`, czy ruleset nadal działa. Jeśli nie, zakłada zgłoszenie. GitHub wyłącza zaplanowane workflow po 60 dniach bez aktywności w repo, ale wyzwalacz `push` działa zawsze, a każde wysłanie skina jest aktywnością.
-- **Spodziewany czas przywrócenia:** około 30–60 s. Zmierzymy go w Fazie 1.
+- **Zmierzony czas przywrócenia:** około 10 s. Commit z `[skip ci]` omija uruchomienie po pushu; naprawi to następny push albo cotygodniowa kontrola, a wcześniej zauważy to program (W5).
 
 ### W5: kontrola w programie
 
@@ -374,13 +387,16 @@ Norundria_skins_system/
 │       ├── thumbnails.py               # miniatury: widok z przodu (Pillow)
 │       └── static/
 │           ├── index.html · app.css
-│           ├── js/ app.js · gallery.js · viewer.js · editor.js · skin-layout.js
+│           ├── js/ app.js · gallery.js · details.js · add.js · tools.js · viewer.js
+│           │       editor.js · paint.js · skin-layout.js · api.js · ui.js
+│           ├── skin-layout.json        # układ tekstury (edytor i miniatury)
 │           └── vendor/ skinview3d.bundle.js + LICENSE (MIT)
 ├── skins_repo/                         # szablon repo skinów: README + strażnik
 │   ├── README.md
 │   └── .github/workflows/append-only-guard.yml
 ├── tools/
-│   └── setup_skins_repo.py             # wgrywa szablon, zakłada ruleset
+│   ├── setup_skins_repo.py             # wgrywa szablon, zakłada ruleset
+│   └── test_*_live.py                  # testy na prawdziwym GitHubie (gałęzie test-*)
 ├── tests/
 └── data/                               # w .gitignore: cache, rejestr, historia, kopie, raporty
 ```
@@ -466,7 +482,7 @@ Link do zamiany: https://i.imgur.com/xyz.png
 | `:kopia` | kopia zapasowa |
 | `:ustawienia` | otwiera `.env` w Notatniku |
 | `:pomoc` | lista poleceń |
-| `:koniec` albo pusta linia | koniec pracy |
+| `:koniec` | koniec pracy |
 
 - **Komunikaty błędów** piszemy prostym językiem, np. „Ten link nie prowadzi do obrazka (serwer zwrócił stronę HTML)” albo „Brak klucza w pliku .env — działa tylko podgląd”.
 - **Polskie znaki:** `start.bat` ustawia w konsoli UTF-8 (`chcp 65001`, `PYTHONUTF8=1`).
@@ -523,7 +539,7 @@ Link do zamiany: :migruj
 
 - **Galeria:**
   - siatka miniatur, wyszukiwarka (`/` przenosi do niej kursor), filtr folderów, sortowanie: najnowsze albo nazwa;
-  - na każdej karcie wymiary (64×64, 64×32, HD) i przycisk „Kopiuj link”, widoczny po najechaniu myszą;
+  - na każdej karcie wymiary (64×64, 64×32, HD) i przycisk „Kopiuj link”;
   - wklejenie linku (**Ctrl+V**) w dowolnym miejscu strony otwiera „Dodaj” z tym linkiem;
   - przeciągnięcie pliku PNG na stronę też otwiera „Dodaj”.
 - **Szczegóły skina:**
@@ -546,18 +562,21 @@ Link do zamiany: :migruj
 
 | Metoda | Ścieżka | Opis |
 |---|---|---|
-| GET | `/` | aplikacja |
-| GET | `/api/status` | wersja, repo, tryb, stan ochrony, alerty, wygaśnięcie klucza |
+| GET | `/` i `/static/…` | aplikacja |
+| GET | `/api/ping` | czy to ten program (do wykrycia, że już działa) |
+| GET | `/api/status` | wersja, repo, tryb, klucz, ostrzeżenia, liczba brakujących skinów |
 | GET | `/api/folders` | foldery i domyślny folder z `.env` |
-| GET | `/api/skins?folder=&q=&sort=` | lista skinów |
-| GET | `/api/skins/{id}` | metadane i linki (`raw`, `commit`) |
-| GET | `/api/skins/{id}/texture.png` | oryginalny PNG z cache |
+| GET | `/api/skins?hidden=` | lista skinów; szukanie i sortowanie robi przeglądarka |
+| GET | `/api/skins/{id}` | metadane, źródło, link |
+| GET | `/api/skins/{id}/link?style=` | link `raw`, `commit` albo `jsdelivr` |
+| GET | `/api/skins/{id}/texture.png` | oryginalny PNG |
 | GET | `/api/skins/{id}/thumb.png` | miniatura: widok z przodu, obie warstwy |
-| POST | `/api/import/url` | `{url, name, folder, model, confirm_unusual}` |
-| POST | `/api/import/file` | PNG oraz `name`, `folder`, `model`, `parent`, `confirm_unusual` |
-| GET | `/api/history` | historia wysyłek i migracji |
-| POST | `/api/tools/check` | sprawdzenie integralności |
-| POST | `/api/tools/backup` | kopia zapasowa |
+| GET | `/api/skins/{id}/pixels` | dokładne piksele RGBA dla edytora |
+| POST | `/api/preview` | podgląd linku przed wysłaniem |
+| POST | `/api/import/url` · `/file` · `/pixels` | wysłanie z linku, pliku albo z edytora (`parent`) |
+| POST | `/api/skins/{id}/hide` | ukrycie (dodanie znacznika) |
+| GET | `/api/history` | historia wysyłek |
+| POST | `/api/tools/check` · `/restore` · `/backup` | sprawdzenie, przywrócenie, kopia zapasowa |
 
 Wysyłanie trwa około 2 s, więc `POST /api/import/*` zwraca od razu wynik z linkiem. Nie są potrzebne zadania w tle.
 
@@ -643,7 +662,7 @@ Przy kolejnych uruchomieniach konsola jest gotowa po około sekundzie. Nie ma me
 - **Dystrybucja:** po wypchnięciu tagu `v*` GitHub Actions w repo kodu buduje `Norundria_Skins.zip` i publikuje go w Releases.
 - **Aktualizacja:** użytkownik rozpakowuje nową paczkę i przenosi do niej `.env` oraz, opcjonalnie, folder `data/`.
 - **Później (Faza 8):** pojedynczy plik `.exe` (PyInstaller).
-- **Biblioteki:** `requests`, `Pillow`, `pyperclip`, `python-dotenv`, `fastapi`, `uvicorn`, `python-multipart`. Python ≥ 3.12; `uv` przypina 3.13.
+- **Biblioteki:** `requests`, `Pillow`, `pyperclip`, `fastapi`, `uvicorn`, `python-multipart`. Python ≥ 3.12; `uv` przypina 3.13.
 
 ---
 
@@ -672,7 +691,7 @@ Przy kolejnych uruchomieniach konsola jest gotowa po około sekundzie. Nie ma me
   - metadane iTXt: zapis i odczyt, polskie znaki;
   - klasyfikacja wymiarów i detekcja modelu;
   - allowlista klienta GitHub: `DELETE`, `PUT` ze `sha` i `force: true` muszą rzucić wyjątek;
-  - zgodność tabel UV w Pythonie i JavaScripcie.
+  - logika edytora w Node (`tests/js/`): układ tekstury, lustro, wypełnianie, cofanie, konwersja 64×32.
 - **Migracja:**
   - przygotowane pliki klonów w formacie NBT-tekst: próba na sucho niczego nie zmienia;
   - kopia powstaje przed zmianami;
@@ -697,17 +716,17 @@ Przy kolejnych uruchomieniach konsola jest gotowa po około sekundzie. Nie ma me
 
 ## 16. Etapy prac
 
-| Faza | Zakres | Kryterium ukończenia | Rozmiar |
+| Faza | Zakres | Kryterium ukończenia | Stan |
 |---|---|---|---|
-| **0. Test w grze** (Ty, 5 minut) | wklejenie w CustomNPC linku przypiętego do `skin1.png` (109 znaków) i sprawdzenie, czy pole przyjmie link dwa razy dłuższy | wiemy, że linki z GitHuba działają w grze, i znamy limit długości pola | XS |
-| **1. Repo skinów** | szablon `skins_repo/` (README, strażnik), `tools/setup_skins_repo.py`, ruleset; `skin1.png` już usunięty | na gałęzi testowej usunięcie pliku jest cofane, a force-push odrzucany; czas przywrócenia zmierzony; aktywne reguły na `main` potwierdzone przez API | S |
-| **2. Rdzeń** | `config`, `imaging`, `metadata`, `naming`, `github_store`, `catalog`, `uploader` z testami | wysyłka na gałąź testową trwa poniżej 3 s | M |
-| **3. Konsola i `start.bat`** (MVP) | pętla „wklej link”, polecenia, historia, instalacja `uv` | osoba nietechniczna przechodzi PORADNIK od ZIP-a do pierwszego linku | S |
-| **4. Migracja NPC** | `migrate.py` i polecenie `:migruj` | próba na sucho, kopia, zamiana i raport działają; drugie uruchomienie niczego nie psuje | M |
-| **5. Pomocnik w przeglądarce** | serwer, galeria, szczegóły z 3D, dodawanie, narzędzia, `galeria.bat` | wszystko z rozdziału 10 działa | M |
-| **6. Edytor** | klonowanie, edytor MVP, zapis jako nowy skin | sklonowany i zmieniony skin trafia do repo z polem `parent` | L |
-| **7. Integralność i porządek** | rejestr, przywracanie z kopii lokalnej, kopia zapasowa, alerty, ukrywanie przez dopisanie znacznika | symulowane usunięcie zostaje wykryte i odwrócone | S |
-| **8. Opcje** | tryb pancerny, `.exe`, malowanie po modelu 3D | według potrzeb | — |
+| **0. Test w grze** (Ty, 5 minut) | wklejenie w CustomNPC linku przypiętego do `skin1.png` (109 znaków) i sprawdzenie, czy pole przyjmie link dwa razy dłuższy | wiemy, że linki z GitHuba działają w grze, i znamy limit długości pola | **czeka na Ciebie** |
+| **1. Repo skinów** | szablon `skins_repo/`, `tools/setup_skins_repo.py`, ruleset | usunięcie jest cofane, force-push odrzucany | ✔ przywrócenie w 10 s |
+| **2. Rdzeń** | `config`, `imaging`, `metadata`, `naming`, `github_store`, `catalog`, `uploader` | wysyłka poniżej 3 s | ✔ 1,0–1,5 s |
+| **3. Konsola i `start.bat`** | pętla „wklej link”, polecenia, historia, instalacja `uv` | osoba nietechniczna przechodzi PORADNIK od ZIP-a do pierwszego linku | ✔ zbudowane; próba na czystym Windowsie przed wydaniem |
+| **4. Migracja NPC** | `migrate.py` i polecenie `:migruj` | próba na sucho, kopia, zamiana i raport; drugie uruchomienie niczego nie psuje | ✔ na plikach próbnych |
+| **5. Pomocnik w przeglądarce** | serwer, galeria, szczegóły z 3D, dodawanie, `galeria.bat` | wszystko z rozdziału 10 działa | ✔ |
+| **6. Edytor** | klonowanie, edytor MVP, zapis jako nowy skin | zmieniony skin trafia do repo z polem `parent` | ✔ |
+| **7. Integralność i porządek** | rejestr, przywracanie, kopia zapasowa, alerty, ukrywanie znacznikiem | usunięcie zostaje wykryte i odwrócone | ✔ sprawdzone na gałęzi testowej |
+| **8. Opcje** | tryb pancerny, `.exe`, malowanie po modelu 3D, rozmiar pędzla | według potrzeb | — |
 
 - **MVP to Fazy 0–3.** Wersja 1.0 to Fazy 0–7.
 - **PORADNIK.md jest jednocześnie specyfikacją zachowania programu.** Każda faza kończy się sprawdzeniem, czy opisane tam kroki działają dokładnie tak, jak napisano.
@@ -750,9 +769,9 @@ Przy kolejnych uruchomieniach konsola jest gotowa po około sekundzie. Nie ma me
 | Repozytoria | kod w `Norundria_skins_system` (założone), skiny w `Norundria_skins`; `CustomNpcFixer` bez zmian |
 | Testy | bez repo testowego, na gałęziach `test-*` |
 
-**Otwarte**
+**Otwarte** (program jest zbudowany według rekomendacji; każdą można jeszcze zmienić)
 
-| # | Pytanie | Rekomendacja |
+| # | Pytanie | Przyjęte |
 |---|---|---|
 | Q2 | Co znaczy „stary klucz w pliku env”? Zrozumiałem: strona ma używać tego samego klucza z `.env` co konsola, bez PIN-u. Czy chodziło też o zachowanie nazwy zmiennej `API_KEY` z dawnej wersji? | nowa nazwa `GITHUB_TOKEN`; stara `API_KEY` rozpoznawana (rozdział 12) |
 | Q3 | Czy wystarczy migracja plików klonów (jak w wersji 1.0), czy trzeba też zmienić NPC już postawione w świecie (pliki regionu)? | tylko klony; NPC w świecie można odświeżyć z klonów |

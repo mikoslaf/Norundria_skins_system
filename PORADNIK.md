@@ -1,9 +1,3 @@
-<!--
-  WERSJA ROBOCZA (zgodna z PLAN.md v1.1). Poradnik opisuje działanie programu, który jeszcze nie istnieje,
-  i służy też jako specyfikacja jego zachowania. Po implementacji: przejść każdy krok, poprawić nazwy
-  przycisków i komunikaty, podmienić przykładowe adresy i dodać zrzuty ekranu.
--->
-
 # Norundria Skins: poradnik
 
 Z tego poradnika dowiesz się, jak uruchomić program **Norundria Skins** i jak z niego korzystać. Nie musisz umieć programować.
@@ -55,8 +49,9 @@ Nie musisz instalować Pythona ani zakładać konta na GitHubie.
    > Nie uruchamiaj programu bezpośrednio z pliku ZIP. Najpierw go rozpakuj.
 3. **Uruchom.** W rozpakowanym folderze kliknij dwukrotnie plik **`start.bat`**.
 4. **Jeśli pojawi się niebieskie okno „System Windows ochronił ten komputer”**, kliknij **Więcej informacji**, a potem **Uruchom mimo to**. Windows pokazuje to ostrzeżenie przy każdym skrypcie pobranym z internetu.
-5. **Pierwsze uruchomienie.** Program napisze, że musi pobrać potrzebne składniki, i zapyta o zgodę. Wpisz `T` i naciśnij **Enter**. Poczekaj od 1 do 3 minut i nie zamykaj czarnego okna.
-6. **Ustawienia.** Na koniec otworzy się Notatnik z plikiem ustawień. Przejdź do rozdziału 3.
+5. **Pierwsze uruchomienie.** Jeśli program napisze, że musi pobrać program `uv`, wpisz `T` i naciśnij **Enter**.
+6. **Ustawienia.** Otworzy się Notatnik z plikiem ustawień. Wpisz klucz i pseudonim (rozdział 3), zapisz plik (**Ctrl+S**), wróć do czarnego okna i naciśnij dowolny klawisz.
+7. **Poczekaj** od 1 do 3 minut i nie zamykaj czarnego okna: program pobiera potrzebne składniki. Dzieje się tak tylko za pierwszym razem.
 
 > **Wskazówka:** kliknij `start.bat` prawym przyciskiem myszy i wybierz **Wyślij do**, a potem **Pulpit (utwórz skrót)**. Tak samo zrób z `galeria.bat`. W Windows 11 najpierw kliknij **Pokaż więcej opcji**.
 
@@ -110,8 +105,9 @@ Działają razem. Jeśli konsola jest już otwarta, możesz w niej wpisać `:g` 
    - Zamiast linku możesz przeciągnąć plik PNG z pulpitu do okna i nacisnąć **Enter**.
 4. Po około 2 sekundach zobaczysz:
    ```
-   ✓ Wysłano w 1,8 s — link skopiowany do schowka:
-     https://raw.githubusercontent.com/mikoslaf/Norundria_skins/main/skins/npc/kowal-jozek--a3f9c1e07b42.png
+   √ Wysłano w 1,8 s · 64×64, model klasyczny
+   Link skopiowany do schowka:
+   https://raw.githubusercontent.com/mikoslaf/Norundria_skins/main/skins/npc/kowal-jozek--a3f9c1e07b42.png
    ```
 5. Link jest już w schowku. Wklej go w grze (rozdział 6).
 
@@ -124,8 +120,8 @@ Możesz od razu wkleić kolejny link. Aby zakończyć, wpisz `:koniec` albo zamk
 | `:folder gracze` | zapisuje kolejne skiny w folderze `gracze`, do zamknięcia programu |
 | `:g` | otwiera pomocnika w przeglądarce |
 | `:migruj` | zamienia stare linki w plikach NPC (rozdział 7) |
-| `:sprawdz` | sprawdza, czy wszystkie skiny są na miejscu |
-| `:kopia` | robi kopię zapasową wszystkich skinów |
+| `:sprawdz` | sprawdza, czy wszystkie skiny są na miejscu (rozdział 13) |
+| `:kopia` | robi kopię zapasową wszystkich skinów (rozdział 13) |
 | `:ustawienia` | otwiera plik ustawień |
 | `:pomoc` | pokazuje listę poleceń |
 | `:koniec` | kończy pracę |
@@ -134,11 +130,13 @@ Możesz od razu wkleić kolejny link. Aby zakończyć, wpisz `:koniec` albo zamk
 
 | Komunikat | Co oznacza |
 |---|---|
-| „Ten skin już jest w repo — link skopiowany” | Ten obrazek ktoś już dodał. Dostajesz jego istniejący link i nic nie jest dodawane drugi raz. |
-| „Zamieniono na PNG” | Strona podała obrazek w innym formacie. Program go poprawił, więc wszystko jest w porządku. |
-| „To nie wygląda na skin — wysłać mimo to? [t/N]” | Obrazek ma nietypowe wymiary. Wpisz `t`, jeśli to celowe (np. tekstura innego modelu). W innym przypadku naciśnij Enter. |
+| „Ten skin już jest w repo” | Ten obrazek ktoś już dodał. Dostajesz jego istniejący link i nic nie jest dodawane drugi raz. |
+| „Źródło to WEBP, zamieniono na PNG” | Strona podała obrazek w innym formacie. Program go poprawił, więc wszystko jest w porządku. |
+| „Źródło to JPEG (kompresja stratna)…” | Obrazek został wysłany, ale JPEG psuje ostrość pikseli. Jeśli masz oryginał PNG, użyj go. |
+| „To nie wygląda na skin Minecrafta… Wysłać mimo to? [t/N]” | Obrazek ma nietypowe wymiary. Wpisz `t`, jeśli to celowe (np. tekstura innego modelu). W innym przypadku naciśnij Enter. |
 | „Ten link nie prowadzi do obrazka” | Skopiowany został adres strony, a nie obrazka. Kliknij sam obrazek prawym przyciskiem i wybierz **Kopiuj adres obrazu**. |
-| „Brak klucza — działa tylko podgląd” | W pliku `.env` nie ma klucza (rozdział 3). |
+| „Brak klucza w pliku .env… działa tylko podgląd” | W pliku `.env` nie ma klucza (rozdział 3). |
+| „Z repo zniknęły lub zmieniły się skiny” | Wpisz `:sprawdz` (rozdział 13) i powiadom administratora. |
 
 ---
 
@@ -166,10 +164,11 @@ Ta funkcja przegląda pliki NPC zapisanych w **Mob Clonerze** CustomNPC. Wszystk
    - Jeśli w `.env` nie ustawiono `NPC_FOLDER`, program zapyta o folder. Przeciągnij do okna folder `clones` (np. `…\world\customnpcs\clones`) i naciśnij Enter.
 3. Program najpierw **tylko sprawdza** pliki i pokazuje podsumowanie, np.:
    ```
-   Przeszukano 97 plików — znaleziono 120 różnych linków do skinów:
-     96 do przeniesienia · 8 już z GitHuba (pomijam) · 16 nie działa (te pliki zostaną bez zmian)
+   Przeszukano plików: 97. Różnych linków do skinów: 120
+     do przeniesienia: 96 · już z GitHuba: 8 (pomijam) · nie działa: 16 (te pliki zostaną bez zmian)
    Zrobić kopię folderu i zamienić linki? [t/N]
    ```
+   Jeśli któreś obrazki mają nietypowe wymiary, program zapyta, czy przenieść także je.
 4. Wpisz `t` i naciśnij Enter. Program:
    - robi **kopię całego folderu** (obok, z datą w nazwie);
    - przenosi skiny na GitHuba;
@@ -189,7 +188,8 @@ Uruchom **`galeria.bat`** albo wpisz `:g` w konsoli. Przeglądarka otworzy stron
 W galerii możesz:
 
 - **szukać** skinów po nazwie (klawisz `/` przenosi kursor do wyszukiwarki) i **filtrować** je po folderze;
-- najechać myszą na skin i kliknąć **Kopiuj link**;
+- kliknąć **Kopiuj link** pod wybranym skinem;
+- posortować skiny od najnowszych albo po nazwie;
 - kliknąć skin, żeby zobaczyć go **w 3D** (rozdział 9);
 - **wkleić link** (**Ctrl+V**) w dowolnym miejscu strony albo **przeciągnąć plik PNG** na stronę, żeby dodać nowy skin (rozdział 10).
 
@@ -215,7 +215,8 @@ Pod podglądem są przyciski:
 - **Kopiuj link stały**: dłuższy link, który działa nawet wtedy, gdy ktoś usunie plik;
 - **Pobierz PNG**;
 - **Klonuj i edytuj**;
-- **Otwórz na GitHubie**.
+- **Otwórz na GitHubie**;
+- **Ukryj w galerii** (rozdział 12).
 
 ---
 
@@ -234,20 +235,26 @@ Edytor nie zmienia oryginału. Tworzy **kopię**, którą zapisujesz jako **nowy
 
 1. Otwórz skin w galerii i kliknij **Klonuj i edytuj**.
 2. Po lewej stronie jest tekstura do malowania, po prawej podgląd 3D, który zmienia się na bieżąco.
-3. Jeśli chcesz malować tylko w jednym miejscu, wybierz **część ciała** (głowa, tułów, ręce, nogi), **stronę** (przód, tył, boki, góra, dół) i **warstwę** (wewnętrzna albo zewnętrzna). Program nie pozwoli wtedy zamalować niczego obok.
-4. Narzędzia (w nawiasie skrót klawiszowy):
+3. Jeśli chcesz malować tylko w jednym miejscu, wybierz obok napisu **Maluj tylko** część ciała, ścianę (przód, tył, boki, góra, dół) i warstwę (wewnętrzną albo zewnętrzną). Program nie pozwoli wtedy zamalować niczego obok.
+4. Wybierz kolor: kliknij duży kolorowy pasek albo któryś z małych kwadratów (ostatnio używane i kolory tego skina).
+5. Narzędzia (w nawiasie skrót klawiszowy):
 
    | Narzędzie | Do czego służy |
    |---|---|
-   | ✏️ Ołówek (B) | maluje pojedyncze piksele |
-   | 🧽 Gumka (E) | usuwa piksele, tylko na warstwie zewnętrznej |
-   | 🪣 Wiadro (G) | wypełnia kolorem obszar o tym samym kolorze |
-   | 💧 Pipeta (I albo Alt+klik) | pobiera kolor ze skina |
-   | 🪞 Lustro (M) | to, co malujesz po jednej stronie, pojawia się też po drugiej |
-   | ↩️ Cofnij (Ctrl+Z) / ↪️ Ponów (Ctrl+Y) | cofa albo powtarza ostatnie zmiany |
+   | Ołówek (B) | maluje pojedyncze piksele |
+   | Gumka (E) | usuwa piksele, tylko na warstwie zewnętrznej |
+   | Wiadro (G) | wypełnia obszar w jednym kolorze, nie wychodząc poza jedną ścianę |
+   | Pipeta (I, albo Alt+klik) | pobiera kolor ze skina |
+   | Lustro (M) | to, co malujesz po jednej stronie postaci, pojawia się też po drugiej |
+   | Cofnij (Ctrl+Z) / Ponów (Ctrl+Y) | cofa albo powtarza ostatnie zmiany |
 
-   Kółko myszy przybliża teksturę. Spacja z przeciąganiem myszy ją przesuwa.
-5. Gdy skończysz, kliknij **Zapisz jako nowy skin**, wpisz nazwę, wybierz folder i kliknij **Wyślij**. Po około 2 sekundach dostaniesz nowy link.
+   Kółko myszy przybliża teksturę. Spacja z przeciąganiem myszy ją przesuwa. **Dopasuj widok** przywraca całość.
+6. Gdy skończysz, wpisz po prawej **nazwę nowego skina**, sprawdź folder i model, a potem kliknij **Zapisz jako nowy skin**. Po około 2 sekundach dostaniesz nowy link.
+
+Dodatkowe przyciski:
+
+- **Konwertuj do 64×64** pojawia się przy skinach w starym formacie 64×32. Dodaje osobną lewą rękę i nogę oraz drugą warstwę.
+- **Zacznij od oryginału** porzuca Twoje zmiany.
 
 Praca zapisuje się sama w przeglądarce. Jeśli przypadkiem zamkniesz kartę, po powrocie do edytora szkic będzie na miejscu.
 
@@ -262,20 +269,21 @@ Skinów **nie da się usunąć ani podmienić** przez program, nawet jeśli masz
 **Co pilnuje tej zasady?**
 
 - Program po prostu nie ma funkcji usuwania, a GitHub odrzuca każdą próbę nadpisania istniejącego skina.
-- Gdyby ktoś mimo to usunął plik innym sposobem, GitHub **sam go przywróci** w około minutę i zapisze, kto to zrobił.
+- Gdyby ktoś mimo to usunął albo podmienił plik innym sposobem, strażnik na GitHubie **sam go przywróci** w około minutę i założy zgłoszenie dla administratora.
 - Historii zmian nie da się wymazać, więc każdy skin, który kiedykolwiek trafił na GitHuba, zostaje tam na zawsze.
 
 **Co zrobić, gdy dodasz skin z błędem?**
 
 - Popraw go w edytorze (rozdział 11) i zapisz jako nowy. Stary skin zostanie, ale nie musisz go nigdzie używać.
-- Pomyłkę możesz **ukryć**: zniknie z galerii, ale jej link nadal będzie działał.
+- Pomyłkę możesz **ukryć** przyciskiem **Ukryj w galerii** na stronie skina. Zniknie z galerii, ale jej link nadal będzie działał. Cofnąć ukrycie może tylko administrator.
 
 ---
 
 ## 13. Kopia zapasowa i sprawdzanie
 
-- **`:sprawdz`** (albo **Narzędzia → Sprawdź** na stronie): program porównuje skiny w repozytorium z tymi, które już kiedyś widział, i sprawdza, czy ochrona przed usuwaniem jest włączona. Jeśli wszystko jest w porządku, zobaczysz **✓ Wszystko na miejscu**.
-- **`:kopia`** (albo **Narzędzia → Kopia zapasowa**): program pobiera wszystkie skiny do jednego pliku ZIP w folderze `data\backup`. Warto zrobić to raz na jakiś czas.
+- **Sprawdzanie:** wpisz `:sprawdz` albo na stronie wejdź w **Narzędzia** i kliknij **Sprawdź repozytorium**. Program porównuje skiny w repozytorium z tymi, które Twój komputer już kiedyś widział, i sprawdza, czy ochrona przed usuwaniem jest włączona. Jeśli wszystko jest w porządku, zobaczysz napis „Nic nie zniknęło”.
+- **Gdy czegoś brakuje:** program pokaże listę i zapyta, czy wgrać te pliki z powrotem (na stronie: przycisk **Wgraj je z powrotem**). Do tego potrzebny jest klucz. Zmienionych plików program nie nadpisze: przywróci je strażnik albo administrator.
+- **Kopia zapasowa:** wpisz `:kopia` albo kliknij **Narzędzia → Pobierz kopię zapasową**. Wszystkie skiny trafią do jednego pliku ZIP w folderze `data\backup`. Warto zrobić to raz na jakiś czas.
 
 ---
 
@@ -297,7 +305,8 @@ Skinów **nie da się usunąć ani podmienić** przez program, nawet jeśli masz
 | Wysyłanie trwa długo albo kończy się błędem połączenia | Sprawdź internet i spróbuj ponownie. Jeśli GitHub ma akurat problemy, poczekaj kilka minut. |
 | Skin nie pojawia się w grze | Wklej link do przeglądarki. Jeśli widać obrazek, link jest dobry: sprawdź w grze tryb skina (**Url** albo **Url 64x64**, rozdział 6) i to, czy na końcu linku nie ma spacji. |
 | Strona się nie otwiera | Upewnij się, że czarne okno programu jest otwarte, i wpisz w nim `:g`. Możesz też wpisać w przeglądarce adres `http://localhost:8765`. |
-| „Port 8765 jest zajęty” | Program jest pewnie już otwarty w innym oknie. Użyj tamtego okna albo zmień `WEB_PORT` w `.env`, np. na `8766`. |
+| „Port 8765 jest zajęty przez inny program” | Zmień `WEB_PORT` w `.env`, np. na `8766`, i uruchom program ponownie. |
+| Ostrzeżenie o zniknięciu skina, który administrator usunął celowo | Usuń plik `data\known_skins.json`. Program zapamięta repozytorium od nowa. |
 | Migracja: „nie działa” przy wielu linkach | Te linki są martwe (np. obrazek usunięty z imgur). Pliki tych NPC zostały bez zmian. Wyślij skiny ręcznie (rozdział 5) i wklej nowe linki w grze. |
 | Migracja zmieniła coś nie tak | Zamknij program i przywróć folder z kopii, którą program zrobił przed zmianami (folder z datą w nazwie). |
 | Program prosi o klucz, a chcę tylko oglądać | Zostaw `GITHUB_TOKEN=` puste. Galeria, podgląd 3D i kopiowanie linków będą działać. |
