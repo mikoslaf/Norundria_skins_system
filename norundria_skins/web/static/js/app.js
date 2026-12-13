@@ -14,10 +14,10 @@ let cleanup = null;
 let renders = 0;
 
 const routes = [
-  [/^#\/skin\/([0-9a-f]{12})$/, "gallery", (root, id) => detailsView(root, id)],
+  [/^#\/skin\/([0-9a-f]{12})$/, "gallery", (root, id) => detailsView(root, id, status)],
   [/^#\/edit\/([0-9a-f]{12})$/, "gallery", (root, id) => editorView(root, id, status)],
   [/^#\/add$/, "add", (root) => { const taken = pending; pending = null; return addView(root, taken, status); }],
-  [/^#\/tools$/, "tools", (root) => toolsView(root, null, status)],
+  [/^#\/tools$/, "tools", (root) => toolsView(root, status, refreshStatus)],
   [/^/, "gallery", (root) => galleryView(root)],
 ];
 
@@ -45,7 +45,10 @@ export async function refreshStatus() {
     status = { can_write: false, problems: [error.message] };
   }
   document.getElementById("alerts").replaceChildren(
-    ...status.problems.map((problem) => h("div", { class: "alert" }, problem)));
+    ...status.problems.map((problem) => h("div", { class: "alert" }, problem)),
+    ...(status.damaged ? [h("div", { class: "alert danger" },
+      h("span", {}, `Z repozytorium zniknęły lub zmieniły się skiny (${status.damaged}).`),
+      h("a", { class: "button", href: "#/tools" }, "Zobacz w Narzędziach"))] : []));
 }
 
 function openAdd(value) {

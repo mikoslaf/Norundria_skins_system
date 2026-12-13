@@ -88,8 +88,8 @@ class Catalog:
             else:
                 skins[path] = skin
         self._skins = skins
-        if self.registry:
-            self.registry.observe(files)
+        if self.registry:  # świeżo wysłane liczą się jako obecne, zanim pokaże je drzewo GitHuba
+            self.registry.observe({**{skin.path: skin.sha for _, skin in self._pending.values()}, **files})
 
     def skins(self, include_hidden: bool = False) -> list[Skin]:
         with self._lock:
@@ -110,6 +110,8 @@ class Catalog:
         with self._lock:
             self._skins[path] = skin
             self._pending[path] = (time.monotonic(), skin)
+        if self.registry:
+            self.registry.record(path, sha)
         return skin
 
     def mark_hidden(self, skin_id: str) -> None:

@@ -44,6 +44,7 @@ _ALLOWED = (
     ("GET", r"/git/trees/.+"),
     ("GET", r"/git/ref/heads/.+"),
     ("GET", r"/git/commits/[0-9a-f]{40}"),
+    ("GET", r"/git/blobs/[0-9a-f]{40}"),
     ("GET", r"/rules/branches/.+"),
     ("GET", r"/commits"),
     ("GET", r"/zipball/.+"),
@@ -180,6 +181,10 @@ class GitHubStore:
         if response.status_code != 200:
             raise GitHubError(f"Nie udało się pobrać {path} (błąd {response.status_code}).", response.status_code)
         return response.content
+
+    def get_blob(self, sha: str) -> bytes:
+        """Treść pliku po sumie git. Działa też dla usuniętych, bo historii repo nie da się skasować."""
+        return base64.b64decode(self._request("GET", f"/git/blobs/{sha}").json()["content"])
 
     def download_zipball(self) -> bytes:
         return self._request("GET", f"/zipball/{self.branch}").content

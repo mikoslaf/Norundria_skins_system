@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pyperclip
 
-from . import migrate
+from . import integrity, migrate
 from .app import App, key_status, log_error
 from .github_store import GitHubError
 from .imaging import MAX_DOWNLOAD_BYTES, ImageError
@@ -27,6 +27,8 @@ HELP = """
   Polecenia:
     :folder nazwa    zapisuj kolejne skiny w innym folderze
     :migruj folder   zamień stare linki w plikach NPC
+    :sprawdz         czy coś zniknęło z repo i czy ochrona działa
+    :kopia           pobierz kopię zapasową wszystkich skinów
     :g               otwórz stronę z galerią w przeglądarce
     :ustawienia      otwórz plik ustawień (.env)
     :pomoc           ta lista
@@ -76,10 +78,12 @@ class Console:
             self.say(f"  ! {warning}")
         problems = []
         try:
-            self.app.catalog.refresh()
-            missing = {"deletion", "non_fast_forward"} - self.app.store.rules()
-            if missing:
+            report = integrity.check(self.app.store, self.app.catalog)
+            if not report.protected:
                 problems.append("Ochrona repozytorium jest wyłączona! Powiadom administratora.")
+            if report.missing or report.changed:
+                problems.append(f"Z repo zniknęły lub zmieniły się skiny ({len(report.missing) + len(report.changed)}). "
+                                "Wpisz :sprawdz")
         except GitHubError as error:
             problems.append(str(error))
         self.say(f"  Repo: {settings.repo} · folder: {self.folder} · klucz: {key_status(self.app)}")
@@ -188,6 +192,10 @@ class Console:
             self.open_gallery()
         elif name == "migruj":
             self.migrate_folder(argument)
+        elif name in ("sprawdz", "sprawdź"):
+            self.check_repository()
+        elif name == "kopia":
+            self.make_backup()
         elif name == "ustawienia":
             self.open_settings()
         else:
@@ -232,6 +240,37 @@ class Console:
         self.say(f"  √ Kopia folderu: {report.backup}")
         self.say(f"  √ Zamieniono linków: {report.moved}, zmienionych plików: {report.files_changed}")
         self.say(f"  √ Raport: {report.report}")
+
+    def check_repository(self) -> None:
+        self.say("  Sprawdzam repozytorium...")
+        report = integrity.check(self.app.store, self.app.catalog)
+        if not report.protected:
+            self.say("  × Ochrona repozytorium jest wyłączona! Powiadom administratora.")
+        if report.changed:
+            self.say(f"  × Zmienione pliki ({len(report.changed)}). Program ich nie nadpisze; "
+                     "przywróci je strażnik w repo albo administrator:")
+            for path in report.changed:
+                self.say(f"      {path}")
+        if not report.missing:
+            if not report.changed:
+                self.say(f"  √ Skinów w repo: {report.total}. Nic nie zniknęło"
+                         + (", ochrona włączona." if report.protected else "."))
+            return
+        self.say(f"  × Brakuje skinów ({len(report.missing)}):")
+        for path in report.missing:
+            self.say(f"      {path}")
+        if not self.app.store.can_write:
+            self.say(f"  × {NO_KEY}")
+        elif self.confirm("Wgrać je z powrotem?"):
+            restored, failed = integrity.restore(self.app.store, self.app.catalog)
+            self.say(f"  √ Przywrócono: {len(restored)}")
+            if failed:
+                self.say(f"  × Nie udało się: {len(failed)}. Powiadom administratora.")
+
+    def make_backup(self) -> None:
+        self.say("  Pobieram kopię repozytorium...")
+        target, count = integrity.backup(self.app.store, self.app.settings.data_dir)
+        self.say(f"  √ Kopia zapasowa (skinów: {count}): {target}")
 
     def open_gallery(self) -> None:
         if not self.gallery_url:

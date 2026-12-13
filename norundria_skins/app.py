@@ -8,6 +8,7 @@ from pathlib import Path
 from .catalog import Catalog
 from .config import Settings, load_settings
 from .github_store import GitHubStore
+from .integrity import Registry
 from .uploader import Uploader
 
 _EXPIRY_WARNING_DAYS = 14
@@ -24,7 +25,7 @@ class App:
 def build_app(base_dir: Path) -> App:
     settings = load_settings(base_dir)
     store = GitHubStore(settings.repo, settings.branch, settings.token)
-    catalog = Catalog(store, settings.data_dir)
+    catalog = Catalog(store, settings.data_dir, Registry(settings.data_dir, settings.repo, settings.branch))
     return App(settings, store, catalog, Uploader(settings, store, catalog))
 
 

@@ -130,3 +130,15 @@ def test_editor_save_validation(client):
 def test_thumbnails_for_all_formats(size):
     image = Image.open(io.BytesIO(front_view(make_skin(1, width=size[0], height=size[1]), "classic")))
     assert image.width <= 160 and image.height <= 320
+
+
+def test_tools_check_restore_backup_and_hide(client, store, one_skin):
+    skin_id = client.get("/api/skins").json()["skins"][0]["id"]
+    assert client.post("/api/tools/check", headers=CLIENT, json={}).json()["missing"] == []
+    assert client.get("/api/status").json()["damaged"] == 0
+    saved = client.post("/api/tools/backup", headers=CLIENT, json={}).json()
+    assert saved["skins"] == 1 and saved["file"].endswith(".zip")
+    assert client.post(f"/api/skins/{skin_id}/hide", headers=CLIENT, json={}).json() == {"hidden": True}
+    assert client.get("/api/skins").json()["skins"] == []
+    assert client.get("/api/skins?hidden=1").json()["skins"][0]["hidden"] is True
+    assert client.post("/api/tools/restore", json={}).status_code == 403  # bez nagłówka strony

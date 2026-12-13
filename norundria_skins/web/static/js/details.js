@@ -1,11 +1,11 @@
 // Szczegóły jednego skina z podglądem 3D.
-import { get } from "./api.js";
+import { get, postJson } from "./api.js";
 import { MODEL_NAMES, copyAndTell, formatDate, h, sizeLabel, toast, webUrl } from "./ui.js";
 import { viewerPanel } from "./viewer.js";
 
 const SOURCES = { url: "z linku", file: "z pliku", editor: "z edytora", migration: "migracja NPC" };
 
-export async function detailsView(root, skinId) {
+export async function detailsView(root, skinId, status) {
   root.replaceChildren(h("p", { class: "muted" }, "Ładuję…"));
   const skin = await get(`/api/skins/${skinId}`);
   const viewer = viewerPanel();
@@ -14,6 +14,17 @@ export async function detailsView(root, skinId) {
   const permanent = async () => {
     try {
       await copyAndTell((await get(`/api/skins/${skin.id}/link?style=commit`)).link);
+    } catch (error) {
+      toast(error.message, true);
+    }
+  };
+
+  const hide = async () => {
+    if (!window.confirm(`Ukryć „${skin.name}” w galerii? Plik i link zostaną. Cofnąć ukrycie może tylko administrator.`)) return;
+    try {
+      await postJson(`/api/skins/${skin.id}/hide`);
+      toast("Skin ukryty w galerii");
+      location.hash = "#/";
     } catch (error) {
       toast(error.message, true);
     }
@@ -42,7 +53,9 @@ export async function detailsView(root, skinId) {
           h("button", { type: "button", onclick: permanent, title: "Działa nawet, gdyby ktoś usunął plik" }, "Kopiuj link stały"),
           h("a", { class: "button", href: `/api/skins/${skin.id}/texture.png`, download: `${skin.name}.png` }, "Pobierz PNG"),
           h("a", { class: "button", href: `#/edit/${skin.id}` }, "Klonuj i edytuj"),
-          h("a", { class: "button", href: skin.page, target: "_blank", rel: "noopener noreferrer" }, "Otwórz na GitHubie")),
+          h("a", { class: "button", href: skin.page, target: "_blank", rel: "noopener noreferrer" }, "Otwórz na GitHubie"),
+          !skin.hidden && status.can_write && h("button", { type: "button", onclick: hide }, "Ukryj w galerii")),
+        skin.hidden && h("p", { class: "muted" }, "Ten skin jest ukryty w galerii. Jego link nadal działa."),
         h("dl", {}, rows.map(([label, value]) => [h("dt", {}, label), h("dd", {}, value)])))));
 
   viewer.load(`/api/skins/${skin.id}/texture.png`, skin.model);

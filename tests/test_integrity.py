@@ -1,0 +1,157 @@
+import io
+import json
+import zipfile
+
+import pytest
+from conftest import make_skin
+
+from norundria_skins import integrity
+from norundria_skins.app import App
+from norundria_skins.catalog import Catalog, git_blob_sha
+from norundria_skins.cli import Console
+from norundria_skins.github_store import ForbiddenOperation, GitHubError, GitHubStore, TreeEntry
+from norundria_skins.uploader import Uploader
+
+
+def make_app(settings, store):
+    """Jak przy starcie programu: nowy katalog i rejestr czytany z dysku."""
+    store._seen = None  # nowy proces nie ma ETaga, więc dostaje pełną listę
+    registry = integrity.Registry(settings.data_dir, settings.repo, settings.branch)
+    catalog = Catalog(store, settings.data_dir, registry)
+    return App(settings, store, catalog, Uploader(settings, store, catalog))
+
+
+@pytest.fixture
+def app(settings, store):
+    return make_app(settings, store)
+
+
+def add(app, seed, name):
+    return app.uploader.add(lambda: make_skin(seed=seed), name=name).skin
+
+
+def test_deleted_skin_is_noticed_after_restart_and_restored(app, settings, store):
+    skin = add(app, 1, "Kowal")
+    original = store.files.pop(skin.path)
+
+    fresh = make_app(settings, store)
+    report = integrity.check(store, fresh.catalog)
+    assert report.missing == [skin.path] and report.total == 0
+
+    assert integrity.restore(store, fresh.catalog) == ([skin.path], [])
+    assert store.files[skin.path] == original
+    assert integrity.check(store, fresh.catalog).missing == []
+
+
+def test_restore_without_local_copy_uses_repository_history(app, settings, store):
+    skin = add(app, 2, "Bez kopii")
+    app.catalog.refresh()
+    original = store.files.pop(skin.path)
+    app.catalog.cache_file(skin.sha).unlink()
+    fresh = make_app(settings, store)
+    integrity.check(store, fresh.catalog)
+    assert integrity.restore(store, fresh.catalog) == ([skin.path], [])
+    assert store.files[skin.path] == original
+
+
+def test_changed_skin_is_reported_but_never_overwritten(app, store):
+    skin = add(app, 3, "Podmieniony")
+    store.files[skin.path] = make_skin(seed=99)
+    report = integrity.check(store, app.catalog)
+    assert report.changed == [skin.path] and report.missing == []
+    assert integrity.restore(store, app.catalog) == ([], [])
+    assert store.files[skin.path] == make_skin(seed=99)
+
+
+def test_fresh_upload_is_not_missing_while_github_lags(app, store):
+    skin = add(app, 4, "Świeży")
+    listing = store.get_tree
+    store.get_tree = lambda: ([TreeEntry("README.md", "0" * 40)], True)  # drzewo jeszcze bez nowego pliku
+    assert integrity.check(store, app.catalog).missing == []
+    store.get_tree = listing
+    assert integrity.check(store, app.catalog).missing == [] and skin.path in store.files
+
+
+def test_broken_registry_is_set_aside(app, settings, store):
+    registry = app.catalog.registry
+    registry.path.parent.mkdir(parents=True, exist_ok=True)
+    registry.path.write_text("{to nie json", encoding="utf-8")
+    skin = add(app, 5, "Po awarii")
+    assert registry.path.with_suffix(".uszkodzony").is_file()
+    assert skin.path in json.loads(registry.path.read_text(encoding="utf-8"))[registry.key]
+
+
+def test_registry_is_separate_for_each_repository(app, settings, store):
+    add(app, 6, "Tutaj")
+    other = integrity.Registry(settings.data_dir, "ktos/inne", "main")
+    other.observe({})
+    assert other.missing == {}
+
+
+def test_backup_contains_all_skins(app, settings, store):
+    add(app, 7, "Pierwszy")
+    add(app, 8, "Drugi")
+    target, count = integrity.backup(store, settings.data_dir)
+    assert count == 2 and target.parent == settings.data_dir / "backup"
+    with zipfile.ZipFile(target) as archive:
+        assert len(archive.namelist()) == 2
+
+
+def test_broken_backup_is_not_saved(settings, store):
+    store.download_zipball = lambda: b"<html>"
+    with pytest.raises(GitHubError):
+        integrity.backup(store, settings.data_dir)
+    assert not (settings.data_dir / "backup").exists()
+
+
+def test_hiding_only_adds_a_marker(app, store):
+    skin = add(app, 9, "Pomyłka")
+    before = dict(store.files)
+    integrity.hide(store, app.catalog, skin, "Tester")
+    integrity.hide(store, app.catalog, skin, "Tester")  # drugi raz niczego nie psuje
+    assert {path: data for path, data in store.files.items() if path in before} == before
+    marker = json.loads(store.files[f"skins/.hidden/{skin.id}.json"])
+    assert marker["id"] == skin.id and marker["hidden_by"] == "Tester"
+    assert app.catalog.skins() == []
+    assert app.catalog.skins(include_hidden=True)[0].path == skin.path
+
+
+def test_console_check_and_backup(app, settings, store):
+    skin = add(app, 10, "Konsolowy")
+    del store.files[skin.path]
+    said, answers = [], iter(["t"])
+    console = Console(make_app(settings, store), ask=lambda _: next(answers), say=said.append)
+    console.greet()
+    assert any(":sprawdz" in line for line in said)
+    console.handle(":sprawdź")
+    assert skin.path in store.files and any("Przywrócono: 1" in line for line in said)
+    console.handle(":sprawdz")
+    assert any("Nic nie zniknęło" in line for line in said)
+    console.handle(":kopia")
+    assert any("Kopia zapasowa (skinów: 1)" in line for line in said)
+
+
+def test_history_blobs_may_only_be_read():
+    github = GitHubStore("a/b", "main", "t")
+    github._check_allowed("GET", "/git/blobs/" + "a" * 40, None)
+    for method in ("DELETE", "PATCH"):
+        with pytest.raises(ForbiddenOperation):
+            github._check_allowed(method, "/git/blobs/" + "a" * 40, None)
+
+
+def test_get_blob_decodes_wrapped_base64():
+    data = bytes(range(200))
+
+    class Response:
+        status_code = 200
+        headers = {}
+
+        def json(self):
+            import base64
+            return {"content": base64.encodebytes(data).decode()}  # z podziałem na linie, jak GitHub
+
+    class Session:
+        def request(self, *args, **kwargs):
+            return Response()
+
+    assert GitHubStore("a/b", "main", session=Session()).get_blob(git_blob_sha(data)) == data

@@ -2,6 +2,7 @@
 
 import base64
 import binascii
+import dataclasses
 import io
 import time
 from pathlib import Path
@@ -12,7 +13,7 @@ from fastapi.staticfiles import StaticFiles
 from PIL import Image
 from pydantic import BaseModel, Field
 
-from .. import __version__, history, imaging
+from .. import __version__, history, imaging, integrity
 from ..app import App, key_status, log_error
 from ..catalog import Skin
 from ..config import LINK_STYLES
@@ -143,7 +144,7 @@ def create_app(app: App) -> FastAPI:
     def status():
         if protection["checked"] is None or time.monotonic() - protection["checked"] > _PROTECTION_AGE:
             try:
-                protection["ok"] = not ({"deletion", "non_fast_forward"} - app.store.rules())
+                protection["ok"] = integrity.is_protected(app.store)
                 protection["checked"] = time.monotonic()
             except GitHubError:
                 pass
@@ -155,10 +156,45 @@ def create_app(app: App) -> FastAPI:
             problems.append("Ochrona repozytorium jest wyłączona! Powiadom administratora.")
         if key.startswith("UWAGA"):
             problems.append(f"Klucz: {key}")
+        try:
+            refresh()
+        except GitHubError as exc:
+            problems.append(str(exc))
+        registry = catalog.registry
         return {
             "version": __version__, "repo": settings.repo, "can_write": app.store.can_write, "key": key,
             "folder": settings.skin_folder, "link_style": settings.link_style, "problems": problems,
+            "damaged": len(registry.missing) + len(registry.changed),
         }
+
+    # ---------------------------------------------------------------- narzędzia
+
+    @api.post("/api/tools/check")
+    def check_repository():
+        report = integrity.check(app.store, catalog)
+        protection.update(ok=report.protected, checked=time.monotonic())
+        return dataclasses.asdict(report)
+
+    @api.post("/api/tools/restore")
+    def restore_missing():
+        if not app.store.can_write:
+            raise UploadError(NO_KEY)
+        restored, failed = integrity.restore(app.store, catalog)
+        return {"restored": restored, "failed": failed}
+
+    @api.post("/api/tools/backup")
+    def make_backup():
+        target, count = integrity.backup(app.store, settings.data_dir)
+        return {"file": str(target), "skins": count}
+
+    @api.post("/api/skins/{skin_id}/hide")
+    def hide_skin(skin_id: str):
+        if not app.store.can_write:
+            raise UploadError(NO_KEY)
+        skin = require(skin_id)
+        catalog.load_details([skin])
+        integrity.hide(app.store, catalog, skin, settings.uploader_name)
+        return {"hidden": True}
 
     @api.get("/api/history")
     def upload_history():

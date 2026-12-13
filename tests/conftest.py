@@ -10,6 +10,7 @@ from PIL import Image
 from norundria_skins.catalog import Catalog, git_blob_sha
 from norundria_skins.config import Settings
 from norundria_skins.github_store import FileExists, TreeEntry
+from norundria_skins.integrity import Registry
 from norundria_skins.uploader import Uploader
 
 SLIM_UNUSED = ((50, 16, 2, 4), (54, 20, 2, 12), (42, 48, 2, 4), (46, 52, 2, 12))
@@ -47,10 +48,12 @@ class FakeStore:
         self.commits = 0
         self.downloads = 0
         self.zipballs = 0
+        self.blobs: dict[str, bytes] = {}  # historia: treści zostają nawet po usunięciu plików
         self._seen = None
 
     def get_tree(self):
         entries = [TreeEntry(path, git_blob_sha(data), len(data)) for path, data in sorted(self.files.items())]
+        self.blobs.update({git_blob_sha(data): data for data in self.files.values()})
         changed = entries != self._seen
         self._seen = entries
         return entries, changed
@@ -63,6 +66,7 @@ class FakeStore:
         if path in self.files:
             raise FileExists("Plik o tej nazwie już istnieje.", 422)
         self.files[path] = content
+        self.blobs[git_blob_sha(content)] = content
         return self._commit(), git_blob_sha(content)
 
     def commit_files(self, files, message, progress=None):
@@ -70,6 +74,9 @@ class FakeStore:
         for path in added:
             self.files[path] = files[path]
         return self._commit(), added
+
+    def get_blob(self, sha):
+        return self.blobs[sha]
 
     def commit_of(self, path):
         return "c" * 40
@@ -103,4 +110,5 @@ def store():
 
 @pytest.fixture
 def uploader(settings, store):
-    return Uploader(settings, store, Catalog(store, settings.data_dir))
+    registry = Registry(settings.data_dir, settings.repo, settings.branch)
+    return Uploader(settings, store, Catalog(store, settings.data_dir, registry))
