@@ -83,6 +83,8 @@ class Handler(BaseHTTPRequestHandler):
         self.hits[self.path] = self.hits.get(self.path, 0) + 1
         if self.path == "/raz-przeciazony":  # pierwszy raz 503, potem działa
             status, headers, body = (503, {}, b"") if self.hits[self.path] == 1 else self.routes["/skin.png"]
+        elif self.path == "/pusty":
+            status, headers, body = 200, {}, b""
         elif self.path == "/przeciazony":
             status, headers, body = 503, {}, b""
         else:
@@ -124,6 +126,14 @@ def test_fetch_retries_when_server_is_busy(server, monkeypatch):
     with pytest.raises(imaging.ImageError, match="chwilowo") as caught:
         imaging.fetch_url(server + "/przeciazony", allow_private=True, attempts=3)
     assert caught.value.temporary and Handler.hits["/przeciazony"] == 3
+
+
+def test_fetch_retries_empty_answer(server, monkeypatch):
+    monkeypatch.setattr(imaging.time, "sleep", lambda seconds: None)
+    Handler.hits.clear()
+    with pytest.raises(imaging.ImageError, match="pusty") as caught:
+        imaging.fetch_url(server + "/pusty", allow_private=True, attempts=3)
+    assert caught.value.temporary and Handler.hits["/pusty"] == 3
 
 
 def test_fetch_marks_silent_server_as_temporary():

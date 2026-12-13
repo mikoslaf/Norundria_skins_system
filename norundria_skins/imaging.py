@@ -106,6 +106,9 @@ def _fetch_once(url: str, allow_private: bool, timeout: float) -> bytes:
                         data += chunk
                         if len(data) > MAX_DOWNLOAD_BYTES:
                             raise ImageError("Plik jest za duży (limit 5 MB).")
+                    if not data:  # imgbb potrafi odpowiedzieć „OK” i nic nie przysłać
+                        raise ImageError("Serwer z obrazkiem przysłał pusty plik. Spróbuj ponownie za chwilę.",
+                                         temporary=True)
                     return bytes(data)
             except requests.RequestException as error:
                 raise ImageError("Serwer z obrazkiem nie odpowiada (albo nie ma internetu). Spróbuj ponownie za chwilę.",
