@@ -1,10 +1,18 @@
 # Norundria Skins — plan projektu
 
-> **Status:** do akceptacji · **Wersja planu:** 1.1 · **Data:** 2026-12-13
+> **Status:** kierunek zaakceptowany, otwarte pytania Q2–Q4 · **Wersja planu:** 1.2 · **Data:** 2026-12-13
 > **Repozytorium skinów:** [mikoslaf/Norundria_skins](https://github.com/mikoslaf/Norundria_skins)
 > **Powiązane pliki:** [PORADNIK.md](PORADNIK.md) (dla użytkowników) · [.env.example](.env.example) (wzór ustawień)
 
 Ten dokument opisuje, **co** budujemy, **jak** to działa i **w jakiej kolejności** powstaje. Otwarte pytania są w [rozdziale 18](#18-decyzje-i-otwarte-pytania).
+
+## Co się zmieniło w wersji 1.2
+
+| Temat | Decyzja |
+|---|---|
+| Sposób wysyłania | **tryb szybki zaakceptowany** (bezpośredni commit, ~2 s) |
+| Repo na kod | założone: [mikoslaf/Norundria_skins_system](https://github.com/mikoslaf/Norundria_skins_system) |
+| Testy | bez osobnego repo testowego. Testujemy na tymczasowych gałęziach `test-*` w `Norundria_skins` (rozdział 15) |
 
 ## Co się zmieniło w wersji 1.1
 
@@ -81,8 +89,9 @@ Ten dokument opisuje, **co** budujemy, **jak** to działa i **w jakiej kolejnoś
 
 | Element | Stan (2026-12-13) | Co z nim robimy |
 |---|---|---|
-| Ten folder | kopia starego projektu, `origin` wskazuje na `mikoslaf/CustomNpcFixer` | będzie tu kod nowego systemu w nowym repo `Norundria_skins_system` (pytanie Q1) |
-| `main.py` (obecny) | klient imgbb: wykrywanie formatu po magic bytes, konwersja WebP→PNG | `fetch_image`, `detect_format`, `convert_to_png` i `safe_name` przenosimy do `imaging.py` i `naming.py` |
+| Ten folder | `origin` wskazuje na `mikoslaf/Norundria_skins_system`; stare repo zostało jako `customnpcfixer` | tu powstaje kod nowego systemu |
+| `README.md` | opisuje stary CustomNpcFixer | napiszemy od nowa przy budowie programu |
+| `main.py` (obecny, niezacommitowany) | klient imgbb: wykrywanie formatu po magic bytes, konwersja WebP→PNG | `fetch_image`, `detect_format`, `convert_to_png` i `safe_name` przenosimy do `imaging.py` i `naming.py` |
 | `main.py` z wersji 1.0 (commit `503ba4a`) | szuka linii z `"SkinUrl"` w plikach `clones/**/*.json`, wysyła link do imgbb i podmienia go tekstowo; między wysyłkami czeka 3 s | ta logika wraca w module migracji (rozdział 9) |
 | `pyproject.toml`, `poetry.lock` | Poetry | przechodzimy na `uv` (potwierdzone); `poetry.lock` usuwamy |
 | `.env` | stary klucz imgbb (`API_KEY`) | nieużywany. Program rozpozna go i podpowie, co zrobić (rozdział 12) |
@@ -132,7 +141,7 @@ Razem **około 1,5–2,5 s**.
 | Historia | nienaruszalna (blokada force-push) | nienaruszalna |
 | Złożoność | niska | wysoka: PR-y, auto-merge, śledzenie scalania w tle |
 
-**Rekomendacja: tryb szybki.** Daje oczekiwane ~2 s. Rezygnujemy w nim tylko z twardej blokady usuwania plików z `main` i zastępujemy ją dwiema rzeczami:
+**Decyzja: tryb szybki** (zaakceptowany 2026-12-13). Daje oczekiwane ~2 s. Rezygnujemy w nim tylko z twardej blokady usuwania plików z `main` i zastępujemy ją dwiema rzeczami:
 
 - **nienaruszalną historią:** żadnego skina nie da się wymazać z historii repo;
 - **automatycznym przywracaniem:** strażnik cofa każde usunięcie lub podmianę pliku.
@@ -169,7 +178,7 @@ MINECRAFT / CUSTOMNPC: pobiera skin z linku
 
 | Repo | Zawartość | Kto do niego pisze |
 |---|---|---|
-| `Norundria_skins_system` (kod, nowe) | program, strona, poradnik, szablon strażnika | Ty, ręcznie |
+| `Norundria_skins_system` (kod) | program, strona, poradnik, szablon strażnika | Ty, ręcznie |
 | `Norundria_skins` (magazyn) | `skins/**` oraz strażnik w `.github/workflows/` | program (nowe skiny) i strażnik (przywrócenia) |
 
 ---
@@ -292,15 +301,15 @@ GitHub nie potrafi zablokować usuwania plików i jednocześnie pozwalać na bez
 
 Bez wymaganego PR i bez wymaganych checków: to właśnie daje ~2 s. Skoro historii nie da się przepisać, **każdy skin, który kiedykolwiek trafił do repo, zostaje w nim na zawsze**, a linki w stylu `commit` nie mogą przestać działać.
 
-Ruleset zakłada skrypt `tools/setup_skins_repo.py` przez API. Ten sam skrypt konfiguruje repo testowe i produkcyjne.
+Ruleset zakłada skrypt `tools/setup_skins_repo.py` przez API. Na czas testów ten sam skrypt zakłada drugi, tymczasowy ruleset z tymi samymi regułami dla gałęzi `test-*`.
 
 ### W4: strażnik `append-only-guard.yml`
 
-- **Wyzwalacze:** `push` na `main`, `schedule` (raz w tygodniu) i `workflow_dispatch` (uruchomienie ręczne).
+- **Wyzwalacze:** `push` na `main` i na gałęzie testowe `test-*`, `schedule` (raz w tygodniu) oraz `workflow_dispatch` (uruchomienie ręczne). Strażnik działa zawsze na tej gałęzi, która go uruchomiła. Zgłoszenia z gałęzi testowych mają dopisek `[TEST]`, a test je zamyka. Przy tworzeniu gałęzi nie ma czego porównać, więc strażnik nic nie robi.
 - **Uprawnienia `GITHUB_TOKEN`:** `contents: write` (do przywracania) i `issues: write` (do zgłoszeń). Kolejne uruchomienia czekają na siebie (`concurrency`), więc nie przywracają tego samego dwa razy.
 - **Działanie po pushu:**
   1. `git diff --name-status --no-renames <before> <after> -- skins/` wskazuje pliki o statusie `D` (usunięty), `M` (zmieniony) albo `T` (zmieniony typ).
-  2. Strażnik przywraca je poleceniem `git checkout <before> -- <pliki>`, robi commit „Przywrócono skiny usunięte lub zmienione w <commit>” i wypycha go. Jeśli `main` w międzyczasie się przesunął, ponawia próbę z rebase.
+  2. Strażnik przywraca je poleceniem `git checkout <before> -- <pliki>`, robi commit „Przywrócono skiny usunięte lub zmienione w <commit>” i wypycha go. Jeśli gałąź w międzyczasie się przesunęła, ponawia próbę z rebase.
   3. Zakłada zgłoszenie (issue) „🚨 Naruszenie zasady append-only” z listą plików, commitem i autorem.
   4. Dodane pliki z błędną nazwą albo niebędące PNG trafiają do zgłoszenia jako ostrzeżenie. Strażnik ich nie usuwa, bo obowiązuje zasada append-only.
 - **Cały kod strażnika siedzi w pliku YAML**, a nie w osobnym skrypcie. Pliki w `.github/workflows/` są chronione uprawnieniem `Workflows`, którego klucze nie mają. Osobny skrypt, np. w `.github/scripts/`, mógłby zmienić każdy, kto ma klucz.
@@ -669,7 +678,14 @@ Przy kolejnych uruchomieniach konsola jest gotowa po około sekundzie. Nie ma me
   - kopia powstaje przed zmianami;
   - zamiana nie rusza innych pól ani końców linii;
   - drugie uruchomienie niczego nie zmienia.
-- **Integracyjne** na osobnym repo testowym `mikoslaf/Norundria_skins_test`, z tym samym rulesetem i strażnikiem. Nigdy na produkcji, bo wszystko, co tam trafi, zostaje w historii na zawsze. Scenariusze:
+- **Integracyjne** w `Norundria_skins`, na tymczasowych gałęziach `test-*` (bez osobnego repo testowego):
+  - test tworzy gałąź od `main`, ustawia na nią `GITHUB_BRANCH`, a na końcu ją usuwa;
+  - **nigdy nie pisze na `main`**: skrypt testowy odmawia działania, gdy gałąź to `main`;
+  - galeria czyta tylko `main`, więc testowe skiny się w niej nie pojawiają;
+  - obrazy testowe są sztuczne (np. losowe piksele), bo po usunięciu gałęzi commit może dalej być dostępny pod swoim SHA;
+  - do testu force-push służy tymczasowy ruleset dla `test-*`, usuwany przed skasowaniem gałęzi.
+
+  Scenariusze:
   - wysyłka trwa poniżej 3 s w 95% prób;
   - duplikat zwraca ten sam link;
   - jednoczesne wysyłki;
@@ -684,8 +700,8 @@ Przy kolejnych uruchomieniach konsola jest gotowa po około sekundzie. Nie ma me
 | Faza | Zakres | Kryterium ukończenia | Rozmiar |
 |---|---|---|---|
 | **0. Test w grze** (Ty, 5 minut) | wklejenie w CustomNPC linku przypiętego do `skin1.png` (109 znaków) i sprawdzenie, czy pole przyjmie link dwa razy dłuższy | wiemy, że linki z GitHuba działają w grze, i znamy limit długości pola | XS |
-| **1. Repo skinów** | szablon `skins_repo/` (README, strażnik), `tools/setup_skins_repo.py`, ruleset; `skin1.png` już usunięty | usunięcie pliku na `main` jest cofane automatycznie; force-push jest odrzucany; czas przywrócenia zmierzony | S |
-| **2. Rdzeń** | `config`, `imaging`, `metadata`, `naming`, `github_store`, `catalog`, `uploader` z testami | wysyłka na repo testowe trwa poniżej 3 s | M |
+| **1. Repo skinów** | szablon `skins_repo/` (README, strażnik), `tools/setup_skins_repo.py`, ruleset; `skin1.png` już usunięty | na gałęzi testowej usunięcie pliku jest cofane, a force-push odrzucany; czas przywrócenia zmierzony; aktywne reguły na `main` potwierdzone przez API | S |
+| **2. Rdzeń** | `config`, `imaging`, `metadata`, `naming`, `github_store`, `catalog`, `uploader` z testami | wysyłka na gałąź testową trwa poniżej 3 s | M |
 | **3. Konsola i `start.bat`** (MVP) | pętla „wklej link”, polecenia, historia, instalacja `uv` | osoba nietechniczna przechodzi PORADNIK od ZIP-a do pierwszego linku | S |
 | **4. Migracja NPC** | `migrate.py` i polecenie `:migruj` | próba na sucho, kopia, zamiana i raport działają; drugie uruchomienie niczego nie psuje | M |
 | **5. Pomocnik w przeglądarce** | serwer, galeria, szczegóły z 3D, dodawanie, narzędzia, `galeria.bat` | wszystko z rozdziału 10 działa | M |
@@ -713,6 +729,7 @@ Przy kolejnych uruchomieniach konsola jest gotowa po około sekundzie. Nie ma me
 | GitHub ogranicza raw przy dużym ruchu | skiny się nie ładują | każdy gracz pobiera skin raz; zapas: `LINK_STYLE=jsdelivr` |
 | Klucz fine-grained działa tylko dla jednego właściciela zasobów | inni nie wystawią sobie klucza sami | klucze wystawiasz Ty (potwierdzone) |
 | Właściciel wyłączy ruleset | ochrona słabnie | ostrzeżenie w programie, cotygodniowa kontrola, kopie zapasowe |
+| Testy działają w tym samym repo co prawdziwe skiny | błąd w teście mógłby zostawić śmieci na `main` na zawsze | testy tylko na gałęziach `test-*`, blokada zapisu na `main` w skrypcie testowym |
 | Zmiany w API GitHuba albo w skinview3d | coś przestaje działać | wersje przypięte w `uv.lock` i `vendor/`; testy integracyjne |
 
 ---
@@ -729,13 +746,14 @@ Przy kolejnych uruchomieniach konsola jest gotowa po około sekundzie. Nie ma me
 | Migracja plików NPC | w zakresie |
 | Narzędzie | `uv` zamiast Poetry |
 | Zakres | dwie funkcje na komputerze: konsola + strona-pomocnik; bez telefonu, QR i PIN-u |
-| Szybkość | ~2 s w konsoli; tryb szybki zamiast PR (rekomendacja z rozdziału 3, do Twojej akceptacji) |
+| Szybkość | ~2 s w konsoli; tryb szybki zamiast PR (zaakceptowany) |
+| Repozytoria | kod w `Norundria_skins_system` (założone), skiny w `Norundria_skins`; `CustomNpcFixer` bez zmian |
+| Testy | bez repo testowego, na gałęziach `test-*` |
 
 **Otwarte**
 
 | # | Pytanie | Rekomendacja |
 |---|---|---|
-| Q1 | Czy założyć nowe publiczne repo `mikoslaf/Norundria_skins_system` na kod (i podłączyć do niego ten folder) oraz repo testowe `mikoslaf/Norundria_skins_test`? | tak. `CustomNpcFixer` zostaje bez zmian |
 | Q2 | Co znaczy „stary klucz w pliku env”? Zrozumiałem: strona ma używać tego samego klucza z `.env` co konsola, bez PIN-u. Czy chodziło też o zachowanie nazwy zmiennej `API_KEY` z dawnej wersji? | nowa nazwa `GITHUB_TOKEN`; stara `API_KEY` rozpoznawana (rozdział 12) |
 | Q3 | Czy wystarczy migracja plików klonów (jak w wersji 1.0), czy trzeba też zmienić NPC już postawione w świecie (pliki regionu)? | tylko klony; NPC w świecie można odświeżyć z klonów |
 | Q4 | Domyślny styl linku: `raw` (~103 znaki) czy niezniszczalny `commit` (~139)? | `raw`; `commit` jako domyślny, jeśli Faza 0 pokaże, że pole przyjmuje 139 znaków, a wolisz pewność ponad krótszy link |
