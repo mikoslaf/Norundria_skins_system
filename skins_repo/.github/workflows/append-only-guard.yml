@@ -1,0 +1,191 @@
+# Strażnik zasady "tylko dodawanie" w repozytorium skinów.
+#
+# Każdy plik, który kiedykolwiek trafił do skins/, musi tam nadal być i mieć tę samą treść.
+# Strażnik sprawdza CAŁĄ historię (nie tylko ostatni push), więc pominięte albo anulowane
+# uruchomienie niczego nie gubi: następne i tak znajdzie i przywróci brakujące pliki.
+#
+# Cały kod celowo siedzi w tym pliku: plików w .github/workflows/ nie da się zmienić kluczem
+# bez uprawnienia "Workflows", a takich kluczy nie rozdajemy.
+#
+# Źródło: https://github.com/mikoslaf/Norundria_skins_system (skins_repo/)
+name: Strażnik skinów
+
+on:
+  push:
+    branches: [main, "test-*"]
+  schedule:
+    - cron: "17 4 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  issues: write
+
+jobs:
+  straznik:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Sprawdź i przywróć skiny
+        shell: python
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          GUARD_BRANCH: ${{ github.ref_name }}
+          # Pliki usunięte CELOWO przez właściciela (jedna ścieżka w linii), np. treść,
+          # którą trzeba było usunąć ze względów prawnych. Strażnik ich nie przywróci.
+          WYJATKI: ""
+        run: |
+          import json
+          import os
+          import re
+          import subprocess
+          import sys
+          import urllib.request
+
+          BRANCH = os.environ["GUARD_BRANCH"]
+          REPO = os.environ.get("GITHUB_REPOSITORY", "")
+          TOKEN = os.environ.get("GITHUB_TOKEN", "")
+          EVENT = os.environ.get("GITHUB_EVENT_NAME", "")
+          EXCEPTIONS = {line.strip() for line in os.environ.get("WYJATKI", "").splitlines() if line.strip()}
+          PREFIX = "[TEST] " if BRANCH.startswith("test-") else ""
+          VALID = re.compile(
+              r"skins/(\.hidden/[0-9a-f]{12}\.json|([a-z0-9_-]{1,32}/){1,3}[a-z0-9-]{1,32}--[0-9a-f]{12}\.png)"
+          )
+          for name, value in (("NAME", "github-actions[bot]"), ("EMAIL", "41898282+github-actions[bot]@users.noreply.github.com")):
+              os.environ["GIT_AUTHOR_" + name] = value
+              os.environ["GIT_COMMITTER_" + name] = value
+
+
+          def git(*args):
+              return subprocess.run(["git", *args], check=True, capture_output=True).stdout
+
+
+          def text(raw):
+              return raw.decode("utf-8", "surrogateescape")
+
+
+          def first_versions():
+              """Każdy plik kiedykolwiek dodany w skins/: ścieżka -> (tryb, sha) pierwszej wersji."""
+              out = git("log", "--topo-order", "--reverse", "--full-history", "--no-renames", "--diff-filter=A",
+                        "--raw", "--no-abbrev", "-z", "--format=", "--", "skins")
+              tokens = iter(out.split(b"\0"))
+              first = {}
+              for token in tokens:
+                  meta = token.strip()
+                  if meta.startswith(b":"):
+                      path = text(next(tokens))
+                      fields = meta.split()
+                      first.setdefault(path, (text(fields[1]), text(fields[3])))
+              return first
+
+
+          def current_files():
+              files = {}
+              for entry in filter(None, git("ls-tree", "-r", "-z", "--full-tree", "HEAD", "--", "skins").split(b"\0")):
+                  meta, path = entry.split(b"\t", 1)
+                  mode, _, sha = meta.split()
+                  files[text(path)] = (text(mode), text(sha))
+              return files
+
+
+          def find_violations():
+              now = current_files()
+              return {
+                  path: (original, "usunięty" if path not in now else "zmieniony")
+                  for path, original in first_versions().items()
+                  if path not in EXCEPTIONS and now.get(path) != original
+              }
+
+
+          def restore():
+              for _ in range(5):
+                  if subprocess.run(["git", "fetch", "--quiet", "origin", BRANCH]).returncode != 0:
+                      print(f"Gałąź {BRANCH} już nie istnieje.")
+                      return {}
+                  git("reset", "--quiet", "--hard", "FETCH_HEAD")
+                  bad = find_violations()
+                  if not bad:
+                      return {}
+                  for path, ((mode, sha), _) in bad.items():
+                      git("update-index", "--add", "--replace", "--cacheinfo", f"{mode},{sha},{path}")
+                  git("commit", "--quiet", "-m", f"Strażnik: przywrócono skiny ({len(bad)})")
+                  if subprocess.run(["git", "push", "--quiet", "origin", f"HEAD:refs/heads/{BRANCH}"]).returncode == 0:
+                      return bad
+              sys.exit("Nie udało się wypchnąć przywróconych plików po 5 próbach.")
+
+
+          def api(method, path, body=None):
+              request = urllib.request.Request(
+                  f"https://api.github.com/repos/{REPO}/{path}",
+                  data=None if body is None else json.dumps(body).encode(),
+                  method=method,
+                  headers={"Authorization": f"Bearer {TOKEN}", "Accept": "application/vnd.github+json",
+                           "User-Agent": "norundria-guard"},
+              )
+              with urllib.request.urlopen(request, timeout=30) as response:
+                  return json.load(response)
+
+
+          def report(title, body):
+              """Zakłada zgłoszenie (issue), a jeśli takie jest już otwarte, dopisuje komentarz."""
+              title = PREFIX + title
+              print(f"::warning::{title}")
+              print(body)
+              if not (REPO and TOKEN):
+                  return
+              for issue in api("GET", "issues?state=open&per_page=100"):
+                  if issue["title"] == title:
+                      api("POST", f"issues/{issue['number']}/comments", {"body": body})
+                      return
+              api("POST", "issues", {"title": title, "body": body})
+
+
+          def check_new_files():
+              """Ostrzega o plikach, których nie dodał program (zła nazwa albo to nie PNG)."""
+              event_path = os.environ.get("GITHUB_EVENT_PATH")
+              if EVENT != "push" or not event_path:
+                  return
+              with open(event_path, encoding="utf-8") as handle:
+                  event = json.load(handle)
+              before, after = event.get("before", ""), event.get("after", "")
+              if not before.strip("0"):
+                  return
+              diff = subprocess.run(["git", "diff", "--no-renames", "--diff-filter=A", "--name-only", "-z",
+                                     before, after, "--", "skins"], capture_output=True)
+              if diff.returncode != 0:
+                  return
+              strange = []
+              for path in map(text, filter(None, diff.stdout.split(b"\0"))):
+                  if not VALID.fullmatch(path):
+                      strange.append(path)
+                  elif path.endswith(".png") and not git("cat-file", "blob", f"{after}:{path}").startswith(b"\x89PNG"):
+                      strange.append(path)
+              if strange:
+                  report("⚠️ Nietypowe pliki w skins/",
+                         "Te pliki nie wyglądają na dodane przez program. Zostają (zasada tylko dodawania):\n\n"
+                         + "\n".join(f"- `{path}`" for path in strange))
+
+
+          def check_ruleset():
+              missing = {"deletion", "non_fast_forward"} - {rule["type"] for rule in api("GET", "rules/branches/main")}
+              if missing:
+                  report("⚠️ Ochrona repozytorium jest wyłączona",
+                         f"Na gałęzi main brakuje reguł: {', '.join(sorted(missing))}. "
+                         "Włącz je w Settings → Rules → Rulesets.")
+
+
+          check_new_files()
+          restored = restore()
+          if restored:
+              report("🚨 Naruszenie zasady append-only",
+                     f"Strażnik przywrócił pliki: {len(restored)}.\n\n"
+                     + "\n".join(f"- `{path}`: {kind}" for path, (_, kind) in sorted(restored.items()))
+                     + f"\n\nCommit, który uruchomił strażnika: {os.environ.get('GITHUB_SHA', '?')}. "
+                     "Sprawdź, kto ma klucze, i w razie potrzeby je unieważnij.")
+          else:
+              print("Wszystkie skiny są na miejscu.")
+          if EVENT in ("schedule", "workflow_dispatch"):
+              check_ruleset()
