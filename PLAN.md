@@ -1,0 +1,752 @@
+# Norundria Skins — plan projektu
+
+> **Status:** do akceptacji · **Wersja planu:** 1.1 · **Data:** 2026-12-13
+> **Repozytorium skinów:** [mikoslaf/Norundria_skins](https://github.com/mikoslaf/Norundria_skins)
+> **Powiązane pliki:** [PORADNIK.md](PORADNIK.md) (dla użytkowników) · [.env.example](.env.example) (wzór ustawień)
+
+Ten dokument opisuje, **co** budujemy, **jak** to działa i **w jakiej kolejności** powstaje. Otwarte pytania są w [rozdziale 18](#18-decyzje-i-otwarte-pytania).
+
+## Co się zmieniło w wersji 1.1
+
+| Temat | Wersja 1.0 | Wersja 1.1 (po Twoich odpowiedziach) |
+|---|---|---|
+| Zakres | konsola + galeria także na telefonie | dwie funkcje, obie na komputerze: **konsola** (główna) i **strona-pomocnik** w przeglądarce. Bez telefonu, kodu QR i PIN-u |
+| Dostęp do strony | PIN w sieci Wi-Fi | tylko ten komputer (`localhost`); strona używa tego samego klucza z `.env` co konsola |
+| Czas wysyłki | ~30 s (PR + strażnik w GitHub Actions) | **~1,5–2,5 s**, potwierdzone pomiarem (rozdział 3). Bezpośredni commit, ochrona przebudowana (rozdział 6) |
+| Metadane | osobny plik JSON obok PNG | wbudowane w PNG (blok iTXt): jeden skin = jeden plik = jedno zapytanie |
+| Formaty | 64×64 i 64×32; HD opcjonalnie | wszystkie: 64×32, 64×64 i HD; nietypowe wymiary po potwierdzeniu |
+| Migracja plików NPC | opcjonalna | w zakresie (rozdział 9) |
+| Klucze dostępu | do decyzji | osobny klucz dla każdej osoby |
+| Narzędzie | `uv` albo Poetry | `uv` |
+| `skin1.png` | zostaje na zawsze | usunięty 2026-12-13 (był plikiem testowym) |
+
+**Spis treści**
+
+1. Cel i zakres
+2. Stan wyjściowy
+3. Pomiar czasu i sposób wysyłania
+4. Architektura
+5. Repozytorium skinów: struktura i nazwy
+6. Zasada „tylko dodawanie”
+7. Aplikacja: moduły Pythona
+8. Funkcja A: konsola
+9. Funkcja A: migracja plików NPC
+10. Funkcja B: pomocnik w przeglądarce
+11. Edytor skinów
+12. Konfiguracja (`.env`)
+13. Uruchamianie i dystrybucja
+14. Bezpieczeństwo
+15. Testy
+16. Etapy prac
+17. Ryzyka
+18. Decyzje i otwarte pytania
+19. Materiały
+
+---
+
+## 1. Cel i zakres
+
+**Problem.** Linki do skinów z darmowych hostingów obrazów przestają działać albo prowadzą do innego pliku niż wysłany. Na przykład imgbb zapisuje PNG jako WebP, którego Minecraft nie wczyta. NPC w CustomNPC tracą wtedy wygląd.
+
+**Rozwiązanie.** Skiny trzymamy w publicznym repozytorium GitHub `mikoslaf/Norundria_skins`, a do gry wklejamy ich bezpośredni link z `raw.githubusercontent.com`. Program uruchamiany na komputerze użytkownika ma dwie funkcje:
+
+- **A. Konsola (funkcja główna).** Działa jak poprzednia wersja programu: wklejasz link albo przeciągasz plik, a po około 2 sekundach masz w schowku trwały link z GitHuba. Do tego hurtowa zamiana linków w plikach NPC, tak jak w wersji 1.0.
+- **B. Pomocnik w przeglądarce.** Strona otwierana na tym samym komputerze. Są w niej:
+  - galeria wszystkich skinów;
+  - podgląd 3D;
+  - kopiowanie linków;
+  - dodawanie skinów;
+  - klonowanie i edycja;
+  - narzędzia: sprawdzanie, kopia zapasowa, historia.
+
+**Zasady nadrzędne**
+
+1. **Nic nie znika.** Raz wydany link działa zawsze. Program nie potrafi usunąć ani podmienić skina. Repo nie pozwala przepisać historii, a każde usunięcie pliku jest automatycznie cofane (rozdział 6).
+2. **Szybko.** Wysłanie skina z konsoli zajmuje około 2 s.
+3. **Wszystko lokalnie.** Program i strona działają na komputerze użytkownika. Jedyną usługą zewnętrzną jest GitHub.
+4. **Prosto.** Uruchomienie to dwuklik w `start.bat` lub `galeria.bat`, a wszystkie ustawienia są w jednym pliku `.env`.
+5. **Ten sam obraz daje ten sam link.** Nazwa pliku zawiera skrót (hash) pikseli, więc duplikaty nie powstają.
+
+**Poza zakresem:**
+
+- telefon i dostęp z innych urządzeń w sieci;
+- hostowanie strony w internecie;
+- konta i logowanie;
+- usuwanie i podmiana skinów;
+- zmiana NPC już postawionych w świecie, zapisanych w plikach regionu (pytanie Q3).
+
+---
+
+## 2. Stan wyjściowy
+
+| Element | Stan (2026-12-13) | Co z nim robimy |
+|---|---|---|
+| Ten folder | kopia starego projektu, `origin` wskazuje na `mikoslaf/CustomNpcFixer` | będzie tu kod nowego systemu w nowym repo `Norundria_skins_system` (pytanie Q1) |
+| `main.py` (obecny) | klient imgbb: wykrywanie formatu po magic bytes, konwersja WebP→PNG | `fetch_image`, `detect_format`, `convert_to_png` i `safe_name` przenosimy do `imaging.py` i `naming.py` |
+| `main.py` z wersji 1.0 (commit `503ba4a`) | szuka linii z `"SkinUrl"` w plikach `clones/**/*.json`, wysyła link do imgbb i podmienia go tekstowo; między wysyłkami czeka 3 s | ta logika wraca w module migracji (rozdział 9) |
+| `pyproject.toml`, `poetry.lock` | Poetry | przechodzimy na `uv` (potwierdzone); `poetry.lock` usuwamy |
+| `.env` | stary klucz imgbb (`API_KEY`) | nieużywany. Program rozpozna go i podpowie, co zrobić (rozdział 12) |
+| Repo `Norundria_skins` | publiczne, gałąź `main`, 2 commity, **puste** (`skin1.png` usunięty), bez rulesetów | konfigurujemy w Fazie 1 |
+
+**Sprawdzone:**
+
+- `raw.githubusercontent.com` zwraca `Content-Type: image/png`, `Cache-Control: max-age=300` i `Access-Control-Allow-Origin: *`. Minecraft dostaje więc prawdziwy PNG, a przeglądarka może czytać piksele (podgląd 3D, edytor).
+- **Link przypięty do commita przetrwał usunięcie pliku.** Po usunięciu `skin1.png` z `main` adres `https://raw.githubusercontent.com/mikoslaf/Norundria_skins/028204855be91fede80ca8a4a4c1e28a2fcfbc3d/skin1.png` dalej zwraca 200.
+- Dla pustego repo API drzewa plików zwraca 404. Katalog traktuje to jako „brak skinów”.
+
+**Środowisko:** Python nie jest dostępny w PATH (są tylko skróty Microsoft Store). Zainstalowane są `uv`, Poetry i Node.js. Użytkownicy końcowi najpewniej nie mają Pythona, dlatego uruchamianie idzie przez `uv` (rozdział 13).
+
+---
+
+## 3. Pomiar czasu i sposób wysyłania
+
+Pomiar wykonano 2026-12-13 z tego komputera na repo `Norundria_skins`. Użyto tymczasowych gałęzi, które potem usunięto; `main` nie został zmieniony.
+
+| Operacja | Wynik |
+|---|---|
+| Wysłanie skina jednym zapytaniem (Contents API, commit od razu na gałęzi) | **1,06–1,19 s** (5 prób) |
+| Link `raw` zaraz po wysłaniu | działa od pierwszego zapytania (~0,4 s) |
+| Ponowne wysłanie na tę samą ścieżkę bez `sha` | **odrzucone, HTTP 422**: nadpisanie jest niemożliwe |
+| Commit przez Git Data API (blob + drzewo + commit + gałąź, 4 zapytania), czyli podstawa wariantu z PR | 2,43–2,60 s |
+| Link przypięty do commita (pełny SHA albo skrócony do 12 znaków) | działa od razu |
+| Odczyt drzewa repo (sprawdzenie duplikatów) | 0,45 s; warunkowy z ETag: 0,40 s (HTTP 304, nie zużywa limitu API) |
+
+**Wniosek.** Pół minuty w wersji 1.0 brało się wyłącznie z czekania na strażnika w GitHub Actions. Samo wysłanie trwa około 1,1 s.
+
+**Czas w konsoli** (szacunek na podstawie pomiarów):
+
+- pobranie obrazu ze źródła: 0,2–1 s, zależnie od hostingu;
+- sprawdzenie duplikatu: 0,45 s, równolegle z pobieraniem;
+- wysłanie: 1,1 s.
+
+Razem **około 1,5–2,5 s**.
+
+### Dwa sposoby wysyłania
+
+| | **Tryb szybki** (wybrany) | Tryb pancerny (opcja na później) |
+|---|---|---|
+| Jak działa | jedno zapytanie: commit prosto na `main` | commit na gałęzi `upload/<id>`, potem PR, strażnik i auto-merge w tle |
+| Czas do linku | ~1,5–2,5 s | ~2,5–3,5 s |
+| Link | `raw` z `main` (~103 znaki) | przypięty do commita (~139 znaków) |
+| Usunięcie pliku z `main` | możliwe tylko dla osoby z kluczem, poza programem; strażnik cofa je automatycznie w około minutę | zablokowane przez repo |
+| Historia | nienaruszalna (blokada force-push) | nienaruszalna |
+| Złożoność | niska | wysoka: PR-y, auto-merge, śledzenie scalania w tle |
+
+**Rekomendacja: tryb szybki.** Daje oczekiwane ~2 s. Rezygnujemy w nim tylko z twardej blokady usuwania plików z `main` i zastępujemy ją dwiema rzeczami:
+
+- **nienaruszalną historią:** żadnego skina nie da się wymazać z historii repo;
+- **automatycznym przywracaniem:** strażnik cofa każde usunięcie lub podmianę pliku.
+
+Najważniejsze zostaje: sam program fizycznie nie może niczego usunąć ani nadpisać. Kto potrzebuje linków odpornych nawet na chwilowe usunięcie pliku, ustawia `LINK_STYLE=commit` (5.5). Tryb pancerny można włączyć później bez zmiany układu repo i bez psucia wydanych linków (6.3).
+
+**Skrócony SHA w linku** (12 znaków) działa, ale GitHub tego nie dokumentuje, więc się na nim nie opieramy.
+
+---
+
+## 4. Architektura
+
+```
+KOMPUTER UŻYTKOWNIKA
+  start.bat ──┐
+  galeria.bat ┴─► norundria_skins (jeden proces Python)
+                   ├─ A. konsola: „wklej link”, „:migruj”        ← główne okno programu
+                   ├─ B. pomocnik: serwer 127.0.0.1:8765  ◄────── przeglądarka na tym komputerze
+                   └─ wspólny rdzeń: obrazy, nazwy, katalog, wysyłanie, cache w data/
+        │
+        │  zapis: GitHub API (klucz z .env) · odczyt: API + raw.githubusercontent.com
+        ▼
+GITHUB: mikoslaf/Norundria_skins (publiczne)
+  commit prosto na main (1 zapytanie, ~1,1 s)
+  ruleset: bez force-push · bez usuwania gałęzi       → historia nienaruszalna
+  strażnik (GitHub Actions): usunięcie lub zmiana skina → automatyczne przywrócenie + zgłoszenie
+        │
+        │  https://raw.githubusercontent.com/mikoslaf/Norundria_skins/main/skins/…/….png
+        ▼
+MINECRAFT / CUSTOMNPC: pobiera skin z linku
+```
+
+**Dwa repozytoria**
+
+| Repo | Zawartość | Kto do niego pisze |
+|---|---|---|
+| `Norundria_skins_system` (kod, nowe) | program, strona, poradnik, szablon strażnika | Ty, ręcznie |
+| `Norundria_skins` (magazyn) | `skins/**` oraz strażnik w `.github/workflows/` | program (nowe skiny) i strażnik (przywrócenia) |
+
+---
+
+## 5. Repozytorium skinów: struktura i nazwy
+
+```
+Norundria_skins/
+├── README.md                                  # zasady repo, opis linków
+├── skins/
+│   ├── <SKIN_FOLDER>/                         # np. npc, npc/miasto, gracze
+│   │   └── kowal-jozek--a3f9c1e07b42.png      # obraz z wbudowanymi metadanymi
+│   └── .hidden/                               # (Faza 7) znaczniki ukrycia: <id>.json
+└── .github/workflows/
+    └── append-only-guard.yml                  # strażnik; cały kod w pliku YAML (6, W4)
+```
+
+### 5.1 Nazwa pliku: `<slug>--<id>.png`
+
+- **id** to pierwsze 12 znaków hex skrótu SHA-256 liczonego z **pikseli**, a nie z bajtów pliku:
+  `sha256(b"NSK1" + szerokość.to_bytes(2,"big") + wysokość.to_bytes(2,"big") + piksele_RGBA)`.
+  Ten sam obraz zapisany innym programem daje to samo id. Przy 10 000 skinów szansa przypadkowej kolizji wynosi około 2·10⁻⁷. Mimo to przy zgodności id program porównuje jeszcze pełny hash zapisany w metadanych.
+- **slug** to nazwa czytelna dla człowieka. Bierzemy ją z nazwy podanej przez użytkownika. Gdy jej nie ma, z nazwy pliku w linku źródłowym, a w ostateczności używamy `skin`.
+  - Dozwolone znaki: `a-z`, `0-9` i `-`. Maksymalnie 32 znaki.
+  - Polskie znaki zamieniamy na łacińskie (ą→a, ł→l itd.). Litera `ł` nie rozkłada się przez Unicode NFKD, więc potrzebna jest ręczna tabela.
+- Separator `--` oddziela slug od id.
+
+### 5.2 Folder: `skins/<SKIN_FOLDER>/`
+
+- Domyślny folder ustawia `SKIN_FOLDER` w `.env`. W konsoli (`:folder`) i na stronie można go zmienić dla pojedynczego wysłania.
+- Ścieżka składa się z segmentów `[a-z0-9_-]{1,32}` oddzielonych `/`, maksymalnie 3 poziomy. Nie może zawierać `..` ani zaczynać się od `/`. Wielkie litery zamieniamy na małe.
+
+### 5.3 Metadane wbudowane w PNG
+
+Metadane zapisujemy w bloku `iTXt` o kluczu `norundria` jako JSON w UTF-8. Zwykły blok `tEXt` nie obsługuje polskich znaków. Minecraft i CustomNPC ignorują takie bloki, a id liczymy z pikseli, więc metadane go nie zmieniają.
+
+```json
+{
+  "schema": 1,
+  "id": "a3f9c1e07b42",
+  "sha256": "a3f9c1e07b42…(pełne 64 znaki)",
+  "name": "Kowal Józek",
+  "model": "classic",
+  "created_at": "2026-12-13T14:05:00Z",
+  "uploaded_by": "Miki",
+  "source": { "type": "url", "url": "https://i.ibb.co/…/kowal.png", "parent": null },
+  "tool": "norundria-skins/1.0.0"
+}
+```
+
+- `model` przyjmuje wartości `classic` (ręce 4 px), `slim` (3 px) albo `unknown`. Wykrywamy go automatycznie po przezroczystości pikseli, których model smukły nie używa (prawa ręka x = 50–51 i 54–55, lewa x = 42–43 i 46–47). To ta sama heurystyka, której używa skinview3d.
+- `source.type` przyjmuje wartości:
+  - `url`: skin z linku;
+  - `file`: skin z dysku;
+  - `editor`: skin sklonowany i zmieniony, wtedy `parent` zawiera id oryginału;
+  - `migration`: skin z pliku NPC, wtedy dodatkowe pole `npc_file` zawiera nazwę pliku.
+- `uploaded_by` to pseudonim z `.env`. Jest widoczny publicznie.
+- **Dlaczego nie osobny plik JSON?** Jeden plik to jedno zapytanie (~1,1 s) zamiast kilku. Do tego metadane nigdy nie odłączą się od obrazu.
+
+### 5.4 Formaty
+
+- **Zapis:** PNG RGBA 8-bit z naszym blokiem metadanych. Inne bloki (EXIF, cudze teksty) usuwamy. WebP, JPEG, GIF i BMP konwertujemy do PNG. Przy JPEG wyświetlamy ostrzeżenie o stratnej jakości.
+- **Przyjmowane bez pytań** są wszystkie typowe skiny: szerokość W = 64, 128, 256, 512 lub 1024 i wysokość W albo W/2. To obejmuje 64×64, 64×32 i HD.
+- **Inne wymiary**, np. tekstura innego modelu, przechodzą po potwierdzeniu. Konsola pyta „Wysłać mimo to? [t/N]”, strona pokazuje okno z pytaniem.
+- **Odrzucamy:** animacje, pliki większe niż 2 MB i obrazy szersze lub wyższe niż 2048 px.
+- **Nie normalizujemy przezroczystych pikseli.** Gra rysuje warstwę bazową jako nieprzezroczystą, więc „niewidoczny” kolor może być widoczny.
+
+### 5.5 Linki
+
+| `LINK_STYLE` | Przykład | Długość | Uwagi |
+|---|---|---|---|
+| `raw` (domyślny) | `https://raw.githubusercontent.com/mikoslaf/Norundria_skins/main/skins/npc/kowal-jozek--a3f9c1e07b42.png` | ~103 | działa od razu. Wymaga, żeby plik był na `main`, czego pilnuje strażnik (W4) |
+| `commit` | `https://raw.githubusercontent.com/mikoslaf/Norundria_skins/<pełny SHA commita>/skins/npc/kowal-jozek--a3f9c1e07b42.png` | ~139 | **niezniszczalny:** działa nawet po usunięciu lub podmianie pliku na `main` (sprawdzone na `skin1.png`) |
+| `jsdelivr` | `https://cdn.jsdelivr.net/gh/mikoslaf/Norundria_skins@<SHA>/skins/npc/kowal-jozek--a3f9c1e07b42.png` | ~140 | zapasowy CDN |
+
+- W stylu `commit` przy duplikacie program ustala commit, który dodał plik (`GET /commits?path=…`). Wynik zapamiętuje w cache na zawsze.
+- Długość akceptowaną przez pole URL w CustomNPC sprawdzamy w Fazie 0. Jeśli pole przyjmie 139 znaków, styl `commit` można rozważyć jako domyślny (pytanie Q4).
+
+---
+
+## 6. Zasada „tylko dodawanie”
+
+GitHub nie potrafi zablokować usuwania plików i jednocześnie pozwalać na bezpośrednie commity. Wariant z PR z wersji 1.0 blokował usuwanie, ale kosztował około 30 s na każde wysłanie. W trybie szybkim zastępujemy tę blokadę nienaruszalną historią i automatycznym przywracaniem. To jest ta rezygnacja z części zabezpieczeń, na którą się zgodziłeś. Pozostałe warstwy działają tak jak wcześniej.
+
+| # | Warstwa | Co robi |
+|---|---|---|
+| W1 | Program | może tylko dodawać nowe pliki. Nadpisanie odrzuca sam GitHub (HTTP 422, zmierzone), a usuwania nie ma w kodzie |
+| W2 | Klucze | osobny klucz dla każdej osoby, z minimalnymi uprawnieniami. Osoba z kluczem nie zmieni ani nie wyłączy strażnika |
+| W3 | Ruleset na `main` | blokuje force-push i usunięcie gałęzi, więc historii nie da się przepisać |
+| W4 | Strażnik (GitHub Actions) | po każdym pushu na `main` przywraca usunięte lub zmienione skiny i zakłada zgłoszenie |
+| W5 | Kontrola w programie | rejestr znanych skinów, alarm, przywracanie z kopii lokalnej, kopia zapasowa |
+
+### W1: program
+
+- Moduł `github_store.py` jest **jedynym** miejscem, które pisze do GitHuba.
+- Skin wysyłamy przez `PUT /contents/…` **bez pola `sha`**. GitHub przyjmuje takie zapytanie tylko dla nowej ścieżki. Istniejącej nie da się w ten sposób nadpisać, co sprawdziliśmy: HTTP 422. Funkcja wysyłająca nie ma nawet parametru `sha`.
+- Klient HTTP ma listę dozwolonych wywołań (7.2). `DELETE`, `PUT` ze `sha` i `PATCH` z `force: true` rzucają wyjątek jeszcze przed wysłaniem. Pilnuje tego test jednostkowy.
+- Strona nie ma żadnego endpointu usuwania ani edycji. Metody inne niż GET, HEAD i POST dostają 405.
+
+### W2: klucze (fine-grained personal access tokens)
+
+- Każda osoba dostaje **własny** klucz, wystawiony przez Ciebie (potwierdzone).
+- Klucz ma dostęp tylko do repo `Norundria_skins`, z uprawnieniami:
+  - `Contents: Read and write`;
+  - `Metadata: Read` (ustawia się samo);
+  - **nic więcej**.
+- Bez `Workflows` właściciel klucza nie może zmienić ani usunąć pliku strażnika, bo GitHub odrzuca zmiany w `.github/workflows/` od kluczy bez tego uprawnienia. Bez `Actions` nie może wyłączyć workflow. Bez `Administration` nie zmieni rulesetu.
+- Program odczytuje datę wygaśnięcia klucza z nagłówka odpowiedzi `github-authentication-token-expiration` i ostrzega na 14 dni przed końcem.
+- Jeśli klucz wycieknie, unieważniasz tylko ten jeden. Pozostali pracują dalej.
+
+### W3: ruleset „Ochrona main” (Settings → Rules → Rulesets)
+
+| Ustawienie | Wartość |
+|---|---|
+| Enforcement status | Active |
+| Bypass list | pusta |
+| Target branches | domyślna gałąź (`main`) |
+| Restrict deletions | ✔ |
+| Block force pushes | ✔ |
+
+Bez wymaganego PR i bez wymaganych checków: to właśnie daje ~2 s. Skoro historii nie da się przepisać, **każdy skin, który kiedykolwiek trafił do repo, zostaje w nim na zawsze**, a linki w stylu `commit` nie mogą przestać działać.
+
+Ruleset zakłada skrypt `tools/setup_skins_repo.py` przez API. Ten sam skrypt konfiguruje repo testowe i produkcyjne.
+
+### W4: strażnik `append-only-guard.yml`
+
+- **Wyzwalacze:** `push` na `main`, `schedule` (raz w tygodniu) i `workflow_dispatch` (uruchomienie ręczne).
+- **Uprawnienia `GITHUB_TOKEN`:** `contents: write` (do przywracania) i `issues: write` (do zgłoszeń). Kolejne uruchomienia czekają na siebie (`concurrency`), więc nie przywracają tego samego dwa razy.
+- **Działanie po pushu:**
+  1. `git diff --name-status --no-renames <before> <after> -- skins/` wskazuje pliki o statusie `D` (usunięty), `M` (zmieniony) albo `T` (zmieniony typ).
+  2. Strażnik przywraca je poleceniem `git checkout <before> -- <pliki>`, robi commit „Przywrócono skiny usunięte lub zmienione w <commit>” i wypycha go. Jeśli `main` w międzyczasie się przesunął, ponawia próbę z rebase.
+  3. Zakłada zgłoszenie (issue) „🚨 Naruszenie zasady append-only” z listą plików, commitem i autorem.
+  4. Dodane pliki z błędną nazwą albo niebędące PNG trafiają do zgłoszenia jako ostrzeżenie. Strażnik ich nie usuwa, bo obowiązuje zasada append-only.
+- **Cały kod strażnika siedzi w pliku YAML**, a nie w osobnym skrypcie. Pliki w `.github/workflows/` są chronione uprawnieniem `Workflows`, którego klucze nie mają. Osobny skrypt, np. w `.github/scripts/`, mógłby zmienić każdy, kto ma klucz.
+- Commity przywracające robione przez `GITHUB_TOKEN` nie uruchamiają kolejnych workflow, więc nie powstaje pętla.
+- **Raz w tygodniu** strażnik sprawdza przez `GET /repos/{owner}/{repo}/rules/branches/main`, czy ruleset nadal działa. Jeśli nie, zakłada zgłoszenie. GitHub wyłącza zaplanowane workflow po 60 dniach bez aktywności w repo, ale wyzwalacz `push` działa zawsze, a każde wysłanie skina jest aktywnością.
+- **Spodziewany czas przywrócenia:** około 30–60 s. Zmierzymy go w Fazie 1.
+
+### W5: kontrola w programie
+
+- **Lokalny rejestr** `data/known_skins.json` przechowuje ścieżkę i sha bloba każdego skina, jaki program kiedykolwiek widział.
+  - Przy starcie i przy każdym odświeżeniu katalogu program porównuje rejestr z repo.
+  - Brakujący lub zmieniony plik wywołuje czerwony komunikat i przycisk „Przywróć z kopii lokalnej”. Przywrócenie to zwykłe dodanie pliku.
+- **Kontrola reguł:** program sprawdza aktywne reguły `main`. Gdy którejś brakuje, wyświetla ostrzeżenie „Ochrona repozytorium jest wyłączona”.
+- **Kopia zapasowa:** polecenie `:kopia` (albo przycisk na stronie) pobiera archiwum całego repo do `data/backup/`.
+
+### Kto może co
+
+| Kto | Czy usunie lub podmieni skin? | Co się wtedy dzieje |
+|---|---|---|
+| Każdy użytkownik programu (konsola, strona, migracja) | **nie**, to technicznie niemożliwe (W1) | nic |
+| Osoba z kluczem, która napisze własny skrypt | może dodać commit usuwający lub zmieniający plik na `main` | strażnik przywraca plik w około minutę i zakłada zgłoszenie. Linki `commit` działają cały czas, linki `raw` mogą nie działać do chwili przywrócenia |
+| Ktokolwiek, przez przepisanie historii albo usunięcie gałęzi `main` | **nie** (W3) | nic |
+| Ktoś, kto zdobył cudzy klucz | jak wyżej, do tego może dodawać niechciane skiny | unieważniasz ten jeden klucz |
+| Właściciel repo | może wyłączyć ruleset albo usunąć repo | 2FA na koncie, kopie zapasowe, alarm w programie i cotygodniowa kontrola |
+
+### 6.3 Tryb pancerny (do włączenia w przyszłości)
+
+Jeśli kiedyś twarda blokada okaże się ważniejsza niż sekunda różnicy:
+
+- ruleset dostaje „Require a pull request” oraz wymagany check strażnika (`pull_request_target`);
+- program wysyła commit na gałąź `upload/<id>` i od razu zwraca link przypięty do tego commita (~2,5–3,5 s);
+- PR ze scaleniem typu merge commit powstaje i scala się w tle;
+- klucze dostają dodatkowo uprawnienie `Pull requests: Read and write`.
+
+Układ repo się nie zmienia, a wszystkie wcześniej wydane linki działają dalej.
+
+---
+
+## 7. Aplikacja: moduły Pythona
+
+```
+Norundria_skins_system/
+├── PLAN.md · PORADNIK.md · README.md
+├── .env.example                        # wzór ustawień; start.bat kopiuje go do .env
+├── pyproject.toml · uv.lock · .python-version
+├── start.bat · galeria.bat · start.sh  # uruchamianie dwuklikiem
+├── norundria_skins/
+│   ├── __main__.py                     # python -m norundria_skins [--galeria]
+│   ├── config.py                       # .env → Settings, walidacja, komunikaty po polsku
+│   ├── imaging.py                      # pobieranie, format, PNG RGBA, wymiary, model, hash
+│   ├── metadata.py                     # zapis i odczyt bloku iTXt „norundria”
+│   ├── naming.py                       # slug (polskie znaki), folder, ścieżki, linki
+│   ├── github_store.py                 # JEDYNY moduł piszący do GitHuba (W1), z allowlistą
+│   ├── catalog.py                      # lista skinów, metadane, cache w data/, ETag
+│   ├── uploader.py                     # wysyłanie: wspólne dla konsoli, migracji i strony
+│   ├── migrate.py                      # migracja plików NPC (rozdział 9)
+│   ├── integrity.py                    # rejestr, kontrola reguł, przywracanie, kopia
+│   ├── cli.py                          # funkcja A: konsola
+│   └── web/                            # funkcja B: pomocnik
+│       ├── server.py                   # FastAPI: API + pliki statyczne, tylko 127.0.0.1
+│       ├── security.py                 # sprawdzanie Host/Origin, limit metod
+│       ├── thumbnails.py               # miniatury: widok z przodu (Pillow)
+│       └── static/
+│           ├── index.html · app.css
+│           ├── js/ app.js · gallery.js · viewer.js · editor.js · skin-layout.js
+│           └── vendor/ skinview3d.bundle.js + LICENSE (MIT)
+├── skins_repo/                         # szablon repo skinów: README + strażnik
+│   ├── README.md
+│   └── .github/workflows/append-only-guard.yml
+├── tools/
+│   └── setup_skins_repo.py             # wgrywa szablon, zakłada ruleset
+├── tests/
+└── data/                               # w .gitignore: cache, rejestr, historia, kopie, raporty
+```
+
+`.gitignore` dostaje dodatkowo `.venv/`, `data/` i `__pycache__/`.
+
+### 7.1 `imaging.py`
+
+- `fetch(url)`:
+  - przyjmuje tylko `http` i `https`;
+  - wysyła nagłówki „przeglądarkowe” z obecnego `main.py`, bez `image/webp` w `Accept`;
+  - ma timeout 20 s i pobiera strumieniowo z limitem 5 MB;
+  - blokuje adresy prywatne i lokalne (ochrona przed SSRF, ważna przy migracji, bo linki z plików NPC mogą prowadzić gdziekolwiek).
+- `load(bytes)` wykrywa format po magic bytes, ustawia `Image.MAX_IMAGE_PIXELS` jako ochronę przed „bombą dekompresyjną” i odrzuca animacje.
+- `normalize(img)` zapisuje RGBA 8-bit z `optimize=True`.
+- `classify(img)` zwraca „typowy skin” albo „nietypowe wymiary” (5.4).
+- `detect_model(img)` i `pixel_hash(img)` działają według 5.3 i 5.1.
+
+### 7.2 `github_store.py`: pełna lista dozwolonych wywołań
+
+| Operacja | Wywołanie |
+|---|---|
+| sprawdzenie duplikatów | `GET /repos/{o}/{r}/git/trees/{branch}?recursive=1` z `If-None-Match` |
+| głowa gałęzi | `GET /repos/{o}/{r}/git/ref/heads/{branch}` |
+| aktywne reguły | `GET /repos/{o}/{r}/rules/branches/{branch}` |
+| **wysłanie skina** | `PUT /repos/{o}/{r}/contents/skins/…` **bez `sha`**, tylko ścieżki w `skins/` |
+| migracja hurtowa (jeden commit) | `POST …/git/blobs`, `POST …/git/trees` (z `base_tree`), `POST …/git/commits`, `PATCH …/git/refs/heads/{branch}` z `force: false` |
+| commit, który dodał plik (styl `commit`) | `GET /repos/{o}/{r}/commits?path=…&per_page=1` |
+| kopia zapasowa | `GET /repos/{o}/{r}/zipball/{branch}` |
+
+- Konflikt przy jednoczesnych wysyłkach (HTTP 409) kończy się jedną ponowną próbą. HTTP 422 oznacza, że plik o tej ścieżce już jest, więc program zwraca jego link.
+- Odpowiedzi 304 nie zużywają limitu API. Limit z kluczem wynosi 5000 zapytań na godzinę. Bez klucza program działa w trybie „tylko podgląd” (60 zapytań na godzinę wystarcza dzięki cache).
+- GitHub osobno ogranicza zapytania tworzące treść, według dokumentacji do około 80 na minutę i 500 na godzinę. Pojedyncze wysyłki są daleko od tego limitu. Migracja hurtowa tworzy bloby w tempie najwyżej 60 na minutę (rozdział 9).
+
+### 7.3 `catalog.py`
+
+- Lista skinów to drzewo `main` przefiltrowane do `skins/**/*.png`. Metadane program czyta z bloku iTXt.
+- **Pierwsze uruchomienie:** jedno pobranie archiwum `zipball` wypełnia cache `data/cache/` wszystkimi skinami naraz. Później program dociąga tylko nowe pliki.
+- Pliki w repo się nie zmieniają, więc cache nigdy nie wymaga unieważniania.
+- Odświeżanie: przy starcie, po każdym wysłaniu i w tle co 60 s, z ETag.
+- Puste repo, dla którego API zwraca 404 na drzewo, oznacza pusty katalog.
+
+---
+
+## 8. Funkcja A: konsola
+
+```
+Norundria Skins
+Repo: mikoslaf/Norundria_skins · folder: npc · klucz: OK (ważny do 2027-12-01)
+Pomocnik w przeglądarce: http://localhost:8765  (wpisz :g, żeby otworzyć)
+Wklej link albo przeciągnij plik PNG do okna. Pomoc: :pomoc
+
+Link do zamiany: https://i.ibb.co/abc123/kowal.png Kowal Józek
+  ✓ WebP 64×64 → PNG (3,1 KB), model: klasyczny
+  ✓ Wysłano w 1,8 s — link skopiowany do schowka:
+    https://raw.githubusercontent.com/mikoslaf/Norundria_skins/main/skins/npc/kowal-jozek--a3f9c1e07b42.png
+
+Link do zamiany: https://i.imgur.com/xyz.png
+  ✓ Ten skin już jest w repo („Kowal Józek”, 2026-12-13) — link skopiowany do schowka.
+```
+
+**Co dzieje się w tych ~2 sekundach:**
+
+1. Pobranie obrazu. Równolegle program odświeża katalog warunkowym zapytaniem z ETag.
+2. Sprawdzenie formatu, konwersja do PNG RGBA, policzenie id, wbudowanie metadanych.
+3. Szukanie id w katalogu. Jeśli skin już jest, program od razu zwraca jego link.
+4. Jedno zapytanie `PUT` (~1,1 s).
+5. Link do schowka, wpis w `data/history.csv` i w rejestrze.
+
+**Wejście:**
+
+- `link [nazwa]` albo ścieżka pliku. Przeciągnięcie pliku do okna wkleja jego ścieżkę; program obcina wtedy cudzysłowy.
+- Obraz o nietypowych wymiarach wywołuje pytanie „Wysłać mimo to? [t/N]”.
+
+**Polecenia:**
+
+| Polecenie | Działanie |
+|---|---|
+| `:folder <nazwa>` | zmienia folder do końca sesji |
+| `:g` lub `:galeria` | otwiera pomocnika w przeglądarce |
+| `:migruj [ścieżka]` | migracja plików NPC (rozdział 9) |
+| `:sprawdz` | integralność repo i stan ochrony |
+| `:kopia` | kopia zapasowa |
+| `:ustawienia` | otwiera `.env` w Notatniku |
+| `:pomoc` | lista poleceń |
+| `:koniec` albo pusta linia | koniec pracy |
+
+- **Komunikaty błędów** piszemy prostym językiem, np. „Ten link nie prowadzi do obrazka (serwer zwrócił stronę HTML)” albo „Brak klucza w pliku .env — działa tylko podgląd”.
+- **Polskie znaki:** `start.bat` ustawia w konsoli UTF-8 (`chcp 65001`, `PYTHONUTF8=1`).
+
+---
+
+## 9. Funkcja A: migracja plików NPC
+
+Migracja zamienia stare linki (imgur, imgbb i inne) w plikach klonów CustomNPC na linki z GitHuba. Logika pochodzi z wersji 1.0: szukamy wpisów `"SkinUrl"` w plikach `*.json`.
+
+```
+Link do zamiany: :migruj
+  Folder: D:\Serwer\world\customnpcs\clones
+  Przeszukano 97 plików — znaleziono 120 różnych linków do skinów:
+    96 do przeniesienia · 8 już z GitHuba (pomijam) · 16 nie działa (te pliki zostaną bez zmian)
+  Zrobić kopię folderu i zamienić linki? [t/N] t
+  ✓ Kopia folderu: D:\Serwer\world\customnpcs\clones_kopia_2026-12-13_1530
+  ✓ Pobrano i sprawdzono 96 skinów
+  ✓ Wysłano w jednym commicie (2 min 10 s — tempo ogranicza GitHub)
+  ✓ Zamieniono linki w 81 plikach. Raport: data\migracje\2026-12-13_1530.csv
+```
+
+**Zasady:**
+
+1. **Skąd:** folder z `NPC_FOLDER` w `.env` albo podany w poleceniu. Można też przeciągnąć folder do okna. Program przeszukuje go rekurencyjnie, tak jak wersja 1.0.
+2. **Co:** pliki klonów to tekstowy zapis NBT (np. `"ReturnToStart": 1b`), a **nie** czysty JSON. Dlatego nie parsujemy ich jako JSON, tylko szukamy tekstowo każdego wystąpienia `"SkinUrl"\s*:\s*"…"`. Wersja 1.0 brała tylko pierwsze wystąpienie w pliku.
+3. **Pomijamy:** puste wpisy, linki, które już prowadzą do naszego repo, i adresy inne niż http(s).
+4. **Najpierw podsumowanie** bez zmian w plikach (próba na sucho), potem pytanie o zgodę.
+5. **Kopia całego folderu** przed jakąkolwiek zmianą.
+6. **Pobieranie** najwyżej 4 linków naraz. Różne linki z tym samym obrazem dostają ten sam skin, a skin już obecny w repo nie jest wysyłany drugi raz.
+7. **Wysyłanie jednym commitem** przez Git Data API. Bloby tworzymy w tempie najwyżej 60 na minutę ze względu na limity GitHuba. Commit dodaje wyłącznie nowe pliki (`base_tree`), a gałąź przesuwamy bez wymuszania (`force: false`).
+8. **Zamiana tekstowa:** dokładny stary link zamieniamy na nowy. Zachowujemy kodowanie UTF-8 i końce linii. Każdy plik zapisujemy atomowo: najpierw do pliku tymczasowego, potem podmiana.
+9. **Raport CSV** w `data/migracje/` z kolumnami: plik, stary link, nowy link, status (`zamieniono`, `już z GitHuba`, `nie działa`, `pominięto`). Na ekranie podsumowanie liczbowe, jak w wersji 1.0.
+10. **Ponowne uruchomienie jest bezpieczne:** linki już przeniesione są pomijane.
+
+**Uwagi:**
+
+- Najlepiej migrować przy **wyłączonym serwerze**, bo CustomNPC może trzymać klony w pamięci i nadpisać pliki.
+- Skiny, które imgbb zapisał jako stratny WebP, mogą mieć lekko gorszą jakość. W raporcie oznaczamy je jako „źródło WebP”. Jeśli masz oryginał, lepiej wysłać go osobno.
+- NPC już postawione w świecie są zapisane w plikach regionu (binarny NBT) i tej migracji nie podlegają (pytanie Q3).
+
+---
+
+## 10. Funkcja B: pomocnik w przeglądarce
+
+**Otwieranie:**
+
+- Serwer startuje automatycznie razem z konsolą, w tle, tylko na `127.0.0.1`.
+- `galeria.bat` uruchamia program i od razu otwiera przeglądarkę. Jeśli program już działa, tylko otwiera przeglądarkę.
+- W konsoli wystarczy polecenie `:g`. Adres `http://localhost:8765` można też dodać do zakładek.
+- Strona korzysta z tego samego klucza z `.env` co konsola. Nie ma PIN-u, kodu QR ani logowania, a sam klucz nigdy nie trafia do przeglądarki.
+
+**Ekrany**, zaprojektowane pod komputer (mysz i klawiatura):
+
+- **Galeria:**
+  - siatka miniatur, wyszukiwarka (`/` przenosi do niej kursor), filtr folderów, sortowanie: najnowsze albo nazwa;
+  - na każdej karcie wymiary (64×64, 64×32, HD) i przycisk „Kopiuj link”, widoczny po najechaniu myszą;
+  - wklejenie linku (**Ctrl+V**) w dowolnym miejscu strony otwiera „Dodaj” z tym linkiem;
+  - przeciągnięcie pliku PNG na stronę też otwiera „Dodaj”.
+- **Szczegóły skina:**
+  - podgląd 3D: obrót myszą, przybliżanie kółkiem;
+  - przełączniki: animacja (stoi / idzie / biegnie), warstwa zewnętrzna, model klasyczny lub smukły;
+  - dane: nazwa, folder, data, autor, „sklonowany z …”;
+  - przyciski: Kopiuj link · Kopiuj link stały (styl `commit`) · Pobierz PNG · Klonuj i edytuj · Otwórz na GitHubie.
+- **Dodaj:** link albo plik → podgląd 3D → nazwa i folder → Wyślij → link po około 2 s.
+- **Narzędzia:** sprawdzanie integralności, kopia zapasowa, historia wysyłek, raporty migracji, stan klucza (data wygaśnięcia).
+- **Pasek stanu:** tryb tylko-podgląd, wyłączona ochrona repo, brakujące skiny, zbliżające się wygaśnięcie klucza.
+
+**Technika:**
+
+- Czysty HTML, CSS i JavaScript, bez kroku budowania.
+- Podgląd 3D robi **skinview3d** (licencja MIT, oparta na three.js), dołączona do projektu w `vendor/`.
+- Naraz działa jeden podgląd 3D. Miniatury w galerii są obrazkami 2D generowanymi przez serwer.
+- `localhost` jest dla przeglądarki bezpiecznym kontekstem, więc kopiowanie do schowka (`navigator.clipboard`) działa bez obejść.
+
+**API:**
+
+| Metoda | Ścieżka | Opis |
+|---|---|---|
+| GET | `/` | aplikacja |
+| GET | `/api/status` | wersja, repo, tryb, stan ochrony, alerty, wygaśnięcie klucza |
+| GET | `/api/folders` | foldery i domyślny folder z `.env` |
+| GET | `/api/skins?folder=&q=&sort=` | lista skinów |
+| GET | `/api/skins/{id}` | metadane i linki (`raw`, `commit`) |
+| GET | `/api/skins/{id}/texture.png` | oryginalny PNG z cache |
+| GET | `/api/skins/{id}/thumb.png` | miniatura: widok z przodu, obie warstwy |
+| POST | `/api/import/url` | `{url, name, folder, model, confirm_unusual}` |
+| POST | `/api/import/file` | PNG oraz `name`, `folder`, `model`, `parent`, `confirm_unusual` |
+| GET | `/api/history` | historia wysyłek i migracji |
+| POST | `/api/tools/check` | sprawdzenie integralności |
+| POST | `/api/tools/backup` | kopia zapasowa |
+
+Wysyłanie trwa około 2 s, więc `POST /api/import/*` zwraca od razu wynik z linkiem. Nie są potrzebne zadania w tle.
+
+---
+
+## 11. Edytor skinów
+
+**Przepływ:**
+
+1. W szczegółach skina klikasz „Klonuj i edytuj”.
+2. Edytor otwiera się z kopią pikseli.
+3. Po zmianach klikasz „Zapisz jako nowy skin” i podajesz nazwę, folder i model.
+4. Wysyłanie trwa około 2 s, z `source.type = "editor"` i `parent = <id oryginału>`.
+
+Oryginał nigdy się nie zmienia.
+
+**MVP (Faza 6), na komputer:**
+
+- **Układ:** po lewej płótno 2D z teksturą, po prawej podgląd 3D na żywo (odświeżany najwyżej 10 razy na sekundę).
+- **Wybór obszaru:** część ciała, ściana i warstwa (wewnętrzna / zewnętrzna). Wybór podświetla obszar na teksturze i blokuje malowanie poza nim. Domyślnie edytujesz całą teksturę.
+- **Narzędzia i skróty klawiszowe:**
+  - ołówek (B);
+  - gumka (E), tylko na warstwie zewnętrznej;
+  - wiadro (G), wypełnia w obrębie ściany;
+  - pipeta (I albo Alt+klik);
+  - lustro lewej i prawej strony (M);
+  - cofnij i ponów (Ctrl+Z / Ctrl+Y, 100 kroków).
+- **Widok:** przybliżanie kółkiem myszy, przesuwanie spacją z przeciąganiem, siatka pikseli.
+- **Kolory:** próbnik, ostatnio używane kolory i paleta wyciągnięta ze skina.
+- **Wszystkie formaty:** edycja w natywnej rozdzielczości (tabela UV skalowana dla HD). Skin 64×32 zostaje 64×32; opcjonalnie przycisk „Konwertuj do 64×64”, który tworzy lewe kończyny jako lustro prawych, tak jak Minecraft.
+- **Szkic zapisuje się sam** w przeglądarce (`localStorage`).
+- **Zapis bez zmian:** program pokazuje komunikat „To ten sam skin co oryginał” i niczego nie wysyła.
+
+**Później (Faza 8):**
+
+- malowanie bezpośrednio po modelu 3D (raycasting; wymaga wersji ESM skinview3d i three.js);
+- rozmiar pędzla;
+- warstwy robocze.
+
+Moduł `skin-layout.js` zawiera tabelę regionów UV dla formatów 64×64 i 64×32 oraz dla rąk 3 px modelu smukłego. Generator miniatur w Pythonie ma kopię tej tabeli, pilnowaną testem zgodności.
+
+---
+
+## 12. Konfiguracja (`.env`)
+
+Pełny, skomentowany wzór jest w [.env.example](.env.example). Program przy starcie sprawdza wszystkie wartości i pisze po polsku, co jest nie tak i jak to poprawić.
+
+| Zmienna | Domyślnie | Znaczenie |
+|---|---|---|
+| `GITHUB_TOKEN` | (puste) | osobisty klucz dostępu; puste oznacza tryb tylko-podgląd |
+| `SKIN_FOLDER` | `npc` | folder w `skins/`, do którego trafiają nowe skiny |
+| `UPLOADER_NAME` | (puste) | pseudonim zapisywany w metadanych, widoczny publicznie |
+| `NPC_FOLDER` | (puste) | domyślny folder z plikami klonów do migracji |
+| `WEB_PORT` | `8765` | port pomocnika w przeglądarce |
+| `GITHUB_REPO` | `mikoslaf/Norundria_skins` | repozytorium skinów |
+| `GITHUB_BRANCH` | `main` | gałąź |
+| `LINK_STYLE` | `raw` | `raw`, `commit` albo `jsdelivr` (5.5) |
+| `COPY_TO_CLIPBOARD` | `true` | kopiowanie nowego linku do schowka |
+| `DATA_DIR` | `data` | folder na cache, historię, raporty i kopie |
+
+**Zgodność ze starym plikiem `.env`:** jeśli w `.env` jest stara zmienna `API_KEY` (klucz imgbb), program wypisze, że jest nieużywana i można ją usunąć. Jeśli `API_KEY` zawiera klucz GitHuba (`github_pat_…`), program go użyje i zaproponuje zmianę nazwy na `GITHUB_TOKEN` (pytanie Q2).
+
+---
+
+## 13. Uruchamianie i dystrybucja
+
+**Dwa pliki do dwukliku:**
+
+| Plik | Co robi |
+|---|---|
+| `start.bat` | otwiera konsolę (funkcja A); pomocnik działa w tle |
+| `galeria.bat` | to samo, a do tego od razu otwiera pomocnika w przeglądarce (funkcja B) |
+
+**Pierwsze uruchomienie** (każdego z tych plików):
+
+1. Ustawia w konsoli UTF-8.
+2. Sprawdza, czy jest `uv`. Jeśli go nie ma, pyta o zgodę i instaluje go oficjalnym instalatorem (`irm https://astral.sh/uv/install.ps1 | iex`).
+3. Uruchamia `uv sync`: `uv` sam pobiera Pythona i biblioteki do `.venv`. Nie trzeba ręcznie instalować Pythona ani zaznaczać „Add to PATH”.
+4. Jeśli nie ma `.env`, kopiuje `.env.example` do `.env` i otwiera go w Notatniku.
+
+Przy kolejnych uruchomieniach konsola jest gotowa po około sekundzie. Nie ma menu, od razu można wklejać link, tak jak w poprzedniej wersji.
+
+- **Dystrybucja:** po wypchnięciu tagu `v*` GitHub Actions w repo kodu buduje `Norundria_Skins.zip` i publikuje go w Releases.
+- **Aktualizacja:** użytkownik rozpakowuje nową paczkę i przenosi do niej `.env` oraz, opcjonalnie, folder `data/`.
+- **Później (Faza 8):** pojedynczy plik `.exe` (PyInstaller).
+- **Biblioteki:** `requests`, `Pillow`, `pyperclip`, `python-dotenv`, `fastapi`, `uvicorn`, `python-multipart`. Python ≥ 3.12; `uv` przypina 3.13.
+
+---
+
+## 14. Bezpieczeństwo
+
+- **Klucz:**
+  - jest tylko w `.env`, który jest w `.gitignore`;
+  - nigdy nie trafia do logów, przeglądarki ani odpowiedzi API, a komunikaty błędów go maskują;
+  - poradnik ostrzega przed udostępnianiem folderu programu.
+- **Serwer pomocnika:**
+  - słucha wyłącznie na `127.0.0.1`;
+  - chroni przed złośliwymi stronami otwartymi w tej samej przeglądarce (CSRF, DNS rebinding): sprawdza nagłówki `Host` i `Origin`, `POST` przyjmuje tylko jako JSON albo `multipart` z nagłówkiem `X-Requested-With` i nie wysyła nagłówków CORS.
+- **SSRF:** pobieramy obrazy tylko z adresów publicznych.
+- **Obrazy:** obowiązują limity rozmiaru i `MAX_IMAGE_PIXELS`, a dekoduje je wyłącznie Pillow.
+- **Strażnik:** jego kod jest w pliku workflow, chronionym przed kluczami użytkowników (W2, W4).
+- **Prywatność:** do publicznego repo trafiają tylko obraz, nazwa, pseudonim, link źródłowy i nazwa pliku NPC. Nie trafiają tam adresy IP, e-maile ani nazwy kont systemowych.
+
+---
+
+## 15. Testy
+
+- **Jednostkowe (pytest):**
+  - slug z polskimi znakami (`Józef Łucznik` → `jozef-lucznik`);
+  - walidacja folderów;
+  - hash pikseli: ten sam obraz jako PNG i jako WebP daje to samo id;
+  - metadane iTXt: zapis i odczyt, polskie znaki;
+  - klasyfikacja wymiarów i detekcja modelu;
+  - allowlista klienta GitHub: `DELETE`, `PUT` ze `sha` i `force: true` muszą rzucić wyjątek;
+  - zgodność tabel UV w Pythonie i JavaScripcie.
+- **Migracja:**
+  - przygotowane pliki klonów w formacie NBT-tekst: próba na sucho niczego nie zmienia;
+  - kopia powstaje przed zmianami;
+  - zamiana nie rusza innych pól ani końców linii;
+  - drugie uruchomienie niczego nie zmienia.
+- **Integracyjne** na osobnym repo testowym `mikoslaf/Norundria_skins_test`, z tym samym rulesetem i strażnikiem. Nigdy na produkcji, bo wszystko, co tam trafi, zostaje w historii na zawsze. Scenariusze:
+  - wysyłka trwa poniżej 3 s w 95% prób;
+  - duplikat zwraca ten sam link;
+  - jednoczesne wysyłki;
+  - usunięcie pliku zostaje przywrócone przez strażnika w mniej niż 2 minuty, razem ze zgłoszeniem;
+  - force-push jest odrzucany.
+- **Ręczne** przed wydaniem: przejście PORADNIKA na czystym Windowsie oraz link wklejony w CustomNPC, który pokazuje skin w grze.
+
+---
+
+## 16. Etapy prac
+
+| Faza | Zakres | Kryterium ukończenia | Rozmiar |
+|---|---|---|---|
+| **0. Test w grze** (Ty, 5 minut) | wklejenie w CustomNPC linku przypiętego do `skin1.png` (109 znaków) i sprawdzenie, czy pole przyjmie link dwa razy dłuższy | wiemy, że linki z GitHuba działają w grze, i znamy limit długości pola | XS |
+| **1. Repo skinów** | szablon `skins_repo/` (README, strażnik), `tools/setup_skins_repo.py`, ruleset; `skin1.png` już usunięty | usunięcie pliku na `main` jest cofane automatycznie; force-push jest odrzucany; czas przywrócenia zmierzony | S |
+| **2. Rdzeń** | `config`, `imaging`, `metadata`, `naming`, `github_store`, `catalog`, `uploader` z testami | wysyłka na repo testowe trwa poniżej 3 s | M |
+| **3. Konsola i `start.bat`** (MVP) | pętla „wklej link”, polecenia, historia, instalacja `uv` | osoba nietechniczna przechodzi PORADNIK od ZIP-a do pierwszego linku | S |
+| **4. Migracja NPC** | `migrate.py` i polecenie `:migruj` | próba na sucho, kopia, zamiana i raport działają; drugie uruchomienie niczego nie psuje | M |
+| **5. Pomocnik w przeglądarce** | serwer, galeria, szczegóły z 3D, dodawanie, narzędzia, `galeria.bat` | wszystko z rozdziału 10 działa | M |
+| **6. Edytor** | klonowanie, edytor MVP, zapis jako nowy skin | sklonowany i zmieniony skin trafia do repo z polem `parent` | L |
+| **7. Integralność i porządek** | rejestr, przywracanie z kopii lokalnej, kopia zapasowa, alerty, ukrywanie przez dopisanie znacznika | symulowane usunięcie zostaje wykryte i odwrócone | S |
+| **8. Opcje** | tryb pancerny, `.exe`, malowanie po modelu 3D | według potrzeb | — |
+
+- **MVP to Fazy 0–3.** Wersja 1.0 to Fazy 0–7.
+- **PORADNIK.md jest jednocześnie specyfikacją zachowania programu.** Każda faza kończy się sprawdzeniem, czy opisane tam kroki działają dokładnie tak, jak napisano.
+
+**Ukrywanie przez dopisanie znacznika** (Faza 7): dodanie pliku `skins/.hidden/<id>.json` domyślnie chowa skin w galerii. Plik skina i jego link zostają na zawsze. To rozwiązuje problem pomyłek bez łamania zasady „nic nie znika”.
+
+---
+
+## 17. Ryzyka
+
+| Ryzyko | Skutek | Zabezpieczenie |
+|---|---|---|
+| Pole URL w CustomNPC ma limit długości | link się nie mieści | test w Fazie 0; krótsze slugi i foldery albo GitHub Pages (około 20 znaków krócej) |
+| Osoba z kluczem celowo usunie plik poza programem | link `raw` nie działa przez około minutę | strażnik przywraca plik i zakłada zgłoszenie; styl `commit` jest odporny; osobne klucze pozwalają odebrać dostęp |
+| Awaria GitHub Actions w chwili usunięcia | przywrócenie się opóźnia | historia jest nienaruszona, program ostrzega i przywraca z kopii lokalnej; strażnika można uruchomić ręcznie |
+| Zaplanowany workflow wyłączony po 60 dniach bez aktywności | brak cotygodniowej kontroli reguł | wyzwalacz `push` działa dalej, a program sprawdza reguły przy każdym starcie |
+| Limity GitHuba przy migracji wielu skinów | migracja trwa dłużej | tempo 60 blobów na minutę, jeden commit na partię |
+| Źródła w stratnym WebP (imgbb) | lekko gorsza jakość skina | oznaczenie w raporcie migracji, możliwość wysłania oryginału |
+| GitHub ogranicza raw przy dużym ruchu | skiny się nie ładują | każdy gracz pobiera skin raz; zapas: `LINK_STYLE=jsdelivr` |
+| Klucz fine-grained działa tylko dla jednego właściciela zasobów | inni nie wystawią sobie klucza sami | klucze wystawiasz Ty (potwierdzone) |
+| Właściciel wyłączy ruleset | ochrona słabnie | ostrzeżenie w programie, cotygodniowa kontrola, kopie zapasowe |
+| Zmiany w API GitHuba albo w skinview3d | coś przestaje działać | wersje przypięte w `uv.lock` i `vendor/`; testy integracyjne |
+
+---
+
+## 18. Decyzje i otwarte pytania
+
+**Potwierdzone**
+
+| Temat | Decyzja |
+|---|---|
+| Klucze | osobny klucz dla każdej osoby, wystawiany przez Ciebie |
+| Formaty | wszystkie: 64×32, 64×64, HD; nietypowe wymiary po potwierdzeniu |
+| `skin1.png` | usunięty |
+| Migracja plików NPC | w zakresie |
+| Narzędzie | `uv` zamiast Poetry |
+| Zakres | dwie funkcje na komputerze: konsola + strona-pomocnik; bez telefonu, QR i PIN-u |
+| Szybkość | ~2 s w konsoli; tryb szybki zamiast PR (rekomendacja z rozdziału 3, do Twojej akceptacji) |
+
+**Otwarte**
+
+| # | Pytanie | Rekomendacja |
+|---|---|---|
+| Q1 | Czy założyć nowe publiczne repo `mikoslaf/Norundria_skins_system` na kod (i podłączyć do niego ten folder) oraz repo testowe `mikoslaf/Norundria_skins_test`? | tak. `CustomNpcFixer` zostaje bez zmian |
+| Q2 | Co znaczy „stary klucz w pliku env”? Zrozumiałem: strona ma używać tego samego klucza z `.env` co konsola, bez PIN-u. Czy chodziło też o zachowanie nazwy zmiennej `API_KEY` z dawnej wersji? | nowa nazwa `GITHUB_TOKEN`; stara `API_KEY` rozpoznawana (rozdział 12) |
+| Q3 | Czy wystarczy migracja plików klonów (jak w wersji 1.0), czy trzeba też zmienić NPC już postawione w świecie (pliki regionu)? | tylko klony; NPC w świecie można odświeżyć z klonów |
+| Q4 | Domyślny styl linku: `raw` (~103 znaki) czy niezniszczalny `commit` (~139)? | `raw`; `commit` jako domyślny, jeśli Faza 0 pokaże, że pole przyjmuje 139 znaków, a wolisz pewność ponad krótszy link |
+
+---
+
+## 19. Materiały
+
+- GitHub: [dostępne reguły rulesetów](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/available-rules-for-rulesets)
+- GitHub: [klucze fine-grained](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/managing-your-personal-access-tokens)
+- GitHub: [tworzenie i aktualizacja pliku (Contents API)](https://docs.github.com/en/rest/repos/contents#create-or-update-file-contents)
+- GitHub: [Git Data API: drzewa](https://docs.github.com/en/rest/git/trees)
+- [skinview3d](https://github.com/bs-community/skinview3d): podgląd 3D skinów (MIT)
+- [uv](https://docs.astral.sh/uv/): instalacja Pythona i bibliotek
