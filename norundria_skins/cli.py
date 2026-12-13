@@ -253,6 +253,9 @@ class Console:
                  f"nie działa: {len(plan.dead)} (te pliki zostaną bez zmian)")
         if plan.invalid:
             self.say(f"    pominięte, bo to nie linki: {len(plan.invalid)}")
+        if plan.busy:
+            self.say(f"    serwer nie odpowiadał: {len(plan.busy)} (te pliki też zostaną bez zmian; "
+                     "uruchom :migruj później jeszcze raz, przeniesie resztę)")
         include_unusual = False
         if plan.unusual:
             sample = next(iter(plan.unusual.values()))

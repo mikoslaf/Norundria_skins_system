@@ -1,7 +1,9 @@
 """Obrazy i metadane."""
 
+import contextlib
 import io
 import json
+import socket
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
@@ -75,8 +77,16 @@ class Handler(BaseHTTPRequestHandler):
         "/strona-bez-obrazka": (200, {}, b"<html><title>Nic</title></html>"),
     }
 
+    hits: dict[str, int] = {}
+
     def do_GET(self):
-        status, headers, body = self.routes[self.path]
+        self.hits[self.path] = self.hits.get(self.path, 0) + 1
+        if self.path == "/raz-przeciazony":  # pierwszy raz 503, potem działa
+            status, headers, body = (503, {}, b"") if self.hits[self.path] == 1 else self.routes["/skin.png"]
+        elif self.path == "/przeciazony":
+            status, headers, body = 503, {}, b""
+        else:
+            status, headers, body = self.routes[self.path]
         self.send_response(status)
         for key, value in headers.items():
             self.send_header(key, value)
@@ -101,8 +111,37 @@ def test_fetch_follows_redirects(server):
 
 
 def test_fetch_reports_missing_file(server):
-    with pytest.raises(imaging.ImageError, match="404"):
+    Handler.hits.clear()
+    with pytest.raises(imaging.ImageError, match="404") as caught:
         imaging.fetch_url(server + "/brak", allow_private=True)
+    assert not caught.value.temporary and Handler.hits["/brak"] == 1  # brak pliku: nie ma po co ponawiać
+
+
+def test_fetch_retries_when_server_is_busy(server, monkeypatch):
+    monkeypatch.setattr(imaging.time, "sleep", lambda seconds: None)
+    Handler.hits.clear()
+    assert imaging.fetch_url(server + "/raz-przeciazony", allow_private=True) == make_skin(seed=5)
+    with pytest.raises(imaging.ImageError, match="chwilowo") as caught:
+        imaging.fetch_url(server + "/przeciazony", allow_private=True, attempts=3)
+    assert caught.value.temporary and Handler.hits["/przeciazony"] == 3
+
+
+def test_fetch_marks_silent_server_as_temporary():
+    with socket_server() as port, pytest.raises(imaging.ImageError, match="nie odpowiada") as caught:
+        imaging.fetch_url(f"http://127.0.0.1:{port}/a.png", allow_private=True, timeout=0.3, attempts=1)
+    assert caught.value.temporary
+
+
+@contextlib.contextmanager
+def socket_server():
+    """Serwer, który przyjmuje połączenie i nic nie odpowiada (jak imgbb w złej chwili)."""
+    listener = socket.socket()
+    listener.bind(("127.0.0.1", 0))
+    listener.listen()
+    try:
+        yield listener.getsockname()[1]
+    finally:
+        listener.close()
 
 
 @pytest.mark.parametrize("url", ["http://127.0.0.1:1/a.png", "http://localhost/a.png", "http://[::1]/a.png",

@@ -21,6 +21,16 @@ SKIN_URL = re.compile(rb'"SkinUrl"\s*:\s*"((?:[^"\\\r\n]|\\.)*)"')
 REPORT_FIELDS = ("plik", "stary link", "nowy link", "status")
 
 
+def npc_name(path: Path) -> str:
+    """Nazwa z pliku klonu bez znaków, którymi ktoś ustawiał kolejność w Mob Clonerze („!!!Kowal”, „.Kowal”)."""
+    return path.stem.lstrip("!._-#~ ")
+
+
+def name_source(paths: list[Path]) -> Path:
+    """Plik, z którego bierzemy nazwę: pierwszy z prawdziwą nazwą (nie same wykrzykniki)."""
+    return next((path for path in paths if any(char.isalnum() for char in npc_name(path))), paths[0])
+
+
 def _url(raw: bytes) -> str:
     return re.sub(r"\\(.)", r"\1", raw.decode("utf-8", errors="replace")).strip()
 
@@ -33,6 +43,7 @@ class MigrationPlan:
     own: set[str] = field(default_factory=set)
     invalid: set[str] = field(default_factory=set)
     dead: dict[str, str] = field(default_factory=dict)          # link -> powód
+    busy: dict[str, str] = field(default_factory=dict)          # serwer chwilowo nie odpowiadał: spróbować później
     ready: dict[str, Prepared] = field(default_factory=dict)
 
     @property
@@ -82,8 +93,8 @@ def analyze(uploader: Uploader, folder: Path, progress: Callable[[int, int], Non
             wanted.append(url)
 
     def load(url: str) -> Prepared:
-        npc = plan.links[url][0]
-        return uploader.prepare(imaging.fetch_url(url), name=npc.stem, source_type="migration",
+        npc = name_source(plan.links[url])
+        return uploader.prepare(imaging.fetch_url(url, attempts=4), name=npc_name(npc), source_type="migration",
                                 source_url=url, npc_file=npc.name, allow_unusual=True)
 
     with ThreadPoolExecutor(max_workers=4) as pool:
@@ -92,7 +103,9 @@ def analyze(uploader: Uploader, folder: Path, progress: Callable[[int, int], Non
             url = tasks[task]
             try:
                 plan.ready[url] = task.result()
-            except (imaging.ImageError, UploadError) as error:
+            except imaging.ImageError as error:
+                (plan.busy if error.temporary else plan.dead)[url] = str(error)
+            except UploadError as error:
                 plan.dead[url] = str(error)
             if progress:
                 progress(done, len(wanted))
@@ -140,7 +153,8 @@ def apply(uploader: Uploader, plan: MigrationPlan, include_unusual: bool = False
     if selected:
         backup = backup_folder(plan.folder)  # najpierw kopia, dopiero potem jakiekolwiek zmiany
         skins = uploader.upload_many(list(selected.values()),
-                                     f"Migracja NPC: {len(selected)} skinów", progress)
+                                     f"Migracja NPC: {len({item.skin_id for item in selected.values()})} skinów",
+                                     progress)
         new_links = {url: uploader.link(skins[item.skin_id])
                      for url, item in selected.items() if item.skin_id in skins}
         for path in sorted({path for url in new_links for path in plan.links[url]}):
@@ -165,6 +179,8 @@ def _write_report(uploader: Uploader, plan: MigrationPlan, new_links: dict[str, 
             status = "pominięto: to nie jest link"
         elif url in plan.dead:
             status = f"nie działa: {plan.dead[url]}"
+        elif url in plan.busy:
+            status = "serwer nie odpowiadał: uruchom :migruj jeszcze raz później"
         elif url in plan.unusual:
             item = plan.ready[url]
             status = f"pominięto: nietypowe wymiary {item.width}×{item.height}"

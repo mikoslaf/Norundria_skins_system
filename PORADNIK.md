@@ -368,6 +368,7 @@ Twój klucz (plik `.env`), historia i kopie (folder `data`) nie są w paczce, wi
 | „Port 8765 jest zajęty przez inny program” | Zmień `WEB_PORT` w `.env`, np. na `8766`, i uruchom program ponownie. |
 | Ostrzeżenie o zniknięciu skinów | Wpisz `:sprawdz` (rozdział 13) i powiadom administratora. Skiny usunięte celowo przez administratora (rozdział 17) nie są zgłaszane. |
 | Migracja: „nie działa” przy wielu linkach | Te linki są martwe (np. obrazek usunięty z imgur). Pliki tych NPC zostały bez zmian. Wyślij skiny ręcznie (rozdział 5) i wklej nowe linki w grze. |
+| Migracja: „serwer nie odpowiadał” | Serwer z obrazkami (np. imgbb) chwilowo nie odpowiada, ale linki zwykle są dobre. Te pliki zostały bez zmian. Uruchom `:migruj` jeszcze raz za jakiś czas: przeniesione już linki program pominie i spróbuje przenieść resztę. |
 | Migracja zmieniła coś nie tak | Zamknij program i przywróć folder z kopii, którą program zrobił przed zmianami (folder z datą w nazwie). |
 | Program prosi o klucz, a chcę tylko oglądać | Naciśnij sam Enter. Galeria, podgląd 3D i kopiowanie linków będą działać. |
 

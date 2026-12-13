@@ -6,6 +6,7 @@ import io
 import ipaddress
 import re
 import socket
+import time
 from urllib.parse import urljoin, urlparse, urlunparse
 
 import requests
@@ -33,7 +34,14 @@ _MAGIC = (
 
 
 class ImageError(Exception):
-    """Problem z obrazkiem lub linkiem; komunikat jest przeznaczony dla użytkownika."""
+    """Problem z obrazkiem lub linkiem; komunikat jest przeznaczony dla użytkownika.
+
+    temporary: serwer chwilowo nie odpowiada (warto spróbować później), a nie „pliku nie ma”.
+    """
+
+    def __init__(self, message: str = "", temporary: bool = False):
+        super().__init__(message)
+        self.temporary = temporary
 
 
 def detect_format(raw: bytes) -> str:
@@ -58,18 +66,36 @@ def _check_url(url: str, allow_private: bool) -> None:
             raise ImageError("Ten link prowadzi do sieci lokalnej, więc ze względów bezpieczeństwa go nie pobieram.")
 
 
-def fetch_url(url: str, *, allow_private: bool = False, timeout: float = 20) -> bytes:
-    """Pobiera plik z publicznego adresu http(s), sprawdzając także każde przekierowanie."""
+def fetch_url(url: str, *, allow_private: bool = False, timeout: float = 15, attempts: int = 2) -> bytes:
+    """Pobiera plik z publicznego adresu http(s), sprawdzając także każde przekierowanie.
+
+    Gdy serwer chwilowo nie odpowiada (np. imgbb potrafi milczeć kilkanaście sekund), próbuje ponownie;
+    attempts to liczba wszystkich prób.
+    """
+    for attempt in range(1, attempts + 1):
+        try:
+            return _fetch_once(url, allow_private, timeout)
+        except ImageError as error:
+            if not error.temporary or attempt == attempts:
+                raise
+            time.sleep(min(2 * attempt, 6))
+    raise AssertionError("nieosiągalne")
+
+
+def _fetch_once(url: str, allow_private: bool, timeout: float) -> bytes:
     current = url
     with requests.Session() as session:
         for _ in range(6):
             _check_url(current, allow_private)
             try:
-                with session.get(current, headers=HEADERS, timeout=timeout, stream=True,
+                with session.get(current, headers=HEADERS, timeout=(min(timeout, 6), timeout), stream=True,
                                  allow_redirects=False) as response:
                     if response.status_code in (301, 302, 303, 307, 308) and response.headers.get("Location"):
                         current = urljoin(current, response.headers["Location"])
                         continue
+                    if response.status_code == 429 or response.status_code >= 500:
+                        raise ImageError(f"Serwer odpowiedział błędem {response.status_code} (chwilowo nie działa). "
+                                         "Spróbuj ponownie za chwilę.", temporary=True)
                     if response.status_code != 200:
                         raise ImageError(f"Serwer odpowiedział błędem {response.status_code} "
                                          "(plik usunięty albo niedostępny).")
@@ -82,7 +108,8 @@ def fetch_url(url: str, *, allow_private: bool = False, timeout: float = 20) -> 
                             raise ImageError("Plik jest za duży (limit 5 MB).")
                     return bytes(data)
             except requests.RequestException as error:
-                raise ImageError("Nie udało się pobrać pliku. Sprawdź link i internet.") from error
+                raise ImageError("Serwer z obrazkiem nie odpowiada (albo nie ma internetu). Spróbuj ponownie za chwilę.",
+                                 temporary=True) from error
     raise ImageError("Zbyt wiele przekierowań.")
 
 

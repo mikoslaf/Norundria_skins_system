@@ -1,6 +1,7 @@
 """Migracja plików klonów CustomNPC."""
 
 import csv
+from pathlib import Path
 
 import pytest
 from conftest import make_skin
@@ -28,6 +29,8 @@ def clone(url: str, extra: str = "") -> bytes:
 @pytest.fixture(autouse=True)
 def fake_downloads(monkeypatch):
     def fetch(url, **_):
+        if "przeciazony" in url:
+            raise imaging.ImageError("Serwer z obrazkiem nie odpowiada.", temporary=True)
         if url not in LINKS:
             raise imaging.ImageError("Serwer odpowiedział błędem 404.")
         return LINKS[url]
@@ -121,3 +124,25 @@ def test_console_requires_key(settings, store, uploader, clones):
     script = Script(f":migruj {clones}", ":koniec")
     Console(App(settings, store, uploader.catalog, uploader), ask=script.ask, say=script.say).run()
     assert "GITHUB_TOKEN" in script.text
+
+
+def test_silent_server_is_not_called_dead(settings, store, uploader, clones):
+    (clones / "3").mkdir()
+    (clones / "3" / "Cichy.json").write_bytes(clone("https://i.ibb.co/x/przeciazony.png"))
+    plan = migrate.analyze(uploader, clones)
+    assert list(plan.busy) == ["https://i.ibb.co/x/przeciazony.png"] and "przeciazony" not in str(plan.dead)
+    report = migrate.apply(uploader, plan)
+    rows = {row["plik"]: row["status"] for row in report_rows(report.report)}
+    assert "jeszcze raz" in rows[str(Path("3/Cichy.json"))]
+    assert b"przeciazony" in (clones / "3" / "Cichy.json").read_bytes()  # plik bez zmian
+
+    script = Script(f':migruj "{clones}"', "n", "n", ":koniec")
+    Console(App(settings, store, uploader.catalog, uploader), ask=script.ask, say=script.say).run()
+    assert "serwer nie odpowiadał: 1" in script.text
+
+
+def test_names_skip_ordering_marks(tmp_path):
+    files = [tmp_path / "!!!!!!.json", tmp_path / ".Rewolucjonista2.json", tmp_path / "!!!Gorrot Mumrit.json"]
+    assert [migrate.npc_name(path) for path in files] == ["", "Rewolucjonista2", "Gorrot Mumrit"]
+    assert migrate.name_source(files) == files[1]
+    assert migrate.name_source(files[:1]) == files[0]
