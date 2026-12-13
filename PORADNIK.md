@@ -149,6 +149,8 @@ Skrót **Norundria w tle** (plik `w_tle.bat`) uruchamia program bez czarnego okn
 
 Ikonka pojawia się także przy zwykłym czarnym oknie. Wtedy program kończysz jak zwykle, zamykając okno (w menu nie ma pozycji **Zakończ**).
 
+Klucz wpisujesz w czarnym oknie poleceniem `:klucz` (rozdział 3), także gdy program działa w tle: program w tle sam użyje nowego klucza przy następnym naciśnięciu skrótu.
+
 Ikonka i skrót należą zawsze do jednego uruchomienia programu. Jeśli program działa w tle, a otworzysz czarne okno, skrót dalej obsługuje program w tle (skiny trafiają wtedy do folderu z ustawień, nie z `:folder`), a okno o tym napisze.
 
 Wolisz inny skrót? Wpisz go w ustawieniach, np. `HOTKEY=ctrl+shift+f9` (rozdział 3). Program nie przyjmie skrótów typu **Ctrl+Alt+A**, **Ctrl+Alt+S** czy **Ctrl+Alt+L**, bo na polskiej klawiaturze to te same klawisze co prawy Alt, którym piszesz „ą”, „ś” czy „ł”.

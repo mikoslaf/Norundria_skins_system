@@ -3,13 +3,14 @@
 import sys
 import threading
 from collections.abc import Callable
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 import pyperclip
 
 from . import clipboard
 from .app import App, log_error
+from .config import ConfigError, load_settings
 from .github_store import GitHubError
 from .imaging import MAX_DOWNLOAD_BYTES, ImageError
 from .uploader import Result, UnusualSize, UploadError
@@ -78,6 +79,7 @@ class QuickSender:
         if source.kind == "bitmap":
             return _failure("W schowku jest obrazek bez przezroczystości (np. zrzut ekranu), a skin by na tym "
                             f"stracił. {HOW_TO}")
+        self._reload_key()
         if not self.app.store.can_write:
             return _failure("Brak klucza dostępu, więc można tylko oglądać. Wpisz go w konsoli poleceniem :klucz")
         try:
@@ -85,6 +87,18 @@ class QuickSender:
         except UnusualSize as unusual:
             return _failure(f"Obrazek {unusual.width}×{unusual.height} nie wygląda na skin Minecrafta. Jeśli to na "
                             "pewno skin, wyślij go przez konsolę albo stronę.")
+
+    def _reload_key(self) -> None:
+        """Klucz mógł zostać wpisany w innym oknie (:klucz), gdy ten proces działa w tle."""
+        settings = self.app.settings
+        try:
+            token = load_settings(settings.base_dir).token
+        except (ConfigError, OSError):
+            return
+        if token and token != self.app.store.token:
+            self.app.store.token = token
+            self.app.store.token_expiration = ""
+            self.app.settings = replace(settings, token=token)
 
     def _upload(self, source: clipboard.Source) -> Result:
         uploader, folder = self.app.uploader, self.folder()

@@ -2,15 +2,18 @@
 
 import pyperclip
 import pytest
-from conftest import make_image, make_skin
+from conftest import FakeStore, make_image, make_skin
 
 from norundria_skins import background, imaging, quick, wizard
 from norundria_skins.app import App
+from norundria_skins.catalog import Catalog
 from norundria_skins.cli import Console
 from norundria_skins.clipboard import Clip, classify, html_fragment, img_src
 from norundria_skins.config import ConfigError, load_settings
 from norundria_skins.hotkey import MOD_ALT, MOD_CONTROL, MOD_SHIFT, parse_hotkey
 from norundria_skins.imaging import ImageError
+from norundria_skins.integrity import Registry
+from norundria_skins.uploader import Uploader
 
 OWN = "https://raw.githubusercontent.com/mikoslaf/Norundria_skins/main/skins/npc/kowal--0123456789ab.png"
 
@@ -220,6 +223,30 @@ def test_problems_become_messages(app, store, settings, tmp_path, monkeypatch):
     assert not outcome.ok and "Nieoczekiwany błąd" in outcome.text
     assert "ZeroDivisionError" in (settings.data_dir / "errors.log").read_text(encoding="utf-8")
     assert store.files == {}
+
+
+class KeyedStore(FakeStore):
+    """Jak prawdziwy: może pisać tylko z kluczem."""
+    can_write = property(lambda self: bool(self.token), lambda self, value: None)
+
+    def __init__(self):
+        self.token = ""
+        super().__init__()
+
+
+def test_key_typed_in_another_window_is_picked_up(settings, monkeypatch):
+    for name in ("NORUNDRIA_GITHUB_TOKEN", "NORUNDRIA_GITHUB_BRANCH", "NORUNDRIA_GITHUB_REPO"):
+        monkeypatch.delenv(name, raising=False)
+    settings = settings.__class__(**{**settings.__dict__, "token": ""})
+    store = KeyedStore()
+    catalog = Catalog(store, settings.data_dir, Registry(settings.data_dir, settings.repo, settings.branch))
+    app = App(settings, store, catalog, Uploader(settings, store, catalog))
+    sender, _ = sender_for(app, Clip(png=make_skin(seed=11)))
+    assert ":klucz" in sender.send().text
+
+    wizard.set_env_value(settings.env_file, "GITHUB_TOKEN", "github_pat_nowy_klucz_123")  # :klucz w czarnym oknie
+    outcome = sender.send()
+    assert outcome.ok and store.token == app.settings.token == "github_pat_nowy_klucz_123"
 
 
 def test_copy_failure_is_reported_but_link_kept(app):
