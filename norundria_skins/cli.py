@@ -9,6 +9,7 @@ from pathlib import Path
 
 import pyperclip
 
+from . import migrate
 from .app import App
 from .github_store import GitHubError
 from .imaging import MAX_DOWNLOAD_BYTES, ImageError
@@ -26,6 +27,7 @@ HELP = """
 
   Polecenia:
     :folder nazwa    zapisuj kolejne skiny w innym folderze
+    :migruj folder   zamień stare linki w plikach NPC
     :ustawienia      otwórz plik ustawień (.env)
     :pomoc           ta lista
     :koniec          wyjście"""
@@ -198,11 +200,52 @@ class Console:
             self.say(HELP)
         elif name == "folder":
             self.set_folder(argument)
+        elif name == "migruj":
+            self.migrate_folder(argument)
         elif name == "ustawienia":
             self.open_settings()
         else:
             self.say(f"  × Nie znam polecenia „:{name}”. Lista: :pomoc")
         return True
+
+    def progress(self, label: str) -> Callable[[int, int], None]:
+        def report(done: int, total: int) -> None:
+            if done == total or done % 10 == 0:
+                self.say(f"    {label} {done}/{total}")
+        return report
+
+    def migrate_folder(self, argument: str) -> None:
+        if not self.app.store.can_write:
+            self.say(f"  × {NO_KEY}")
+            return
+        folder = argument.strip().strip("\"'") or str(self.app.settings.npc_folder or "")
+        if not folder:
+            folder = self.ask("  Przeciągnij tu folder z klonami NPC i naciśnij Enter: ").strip().strip("\"'")
+        if not folder:
+            return
+        self.say(f"  Folder: {folder}\n  Sprawdzam pliki i linki (nic jeszcze nie zmieniam)...")
+        plan = migrate.analyze(self.app.uploader, Path(folder), self.progress("Sprawdzono linków:"))
+        self.say(f"  Przeszukano plików: {plan.files}. Różnych linków do skinów: {len(plan.links)}")
+        self.say(f"    do przeniesienia: {len(plan.ready)} · już z GitHuba: {len(plan.own)} (pomijam) · "
+                 f"nie działa: {len(plan.dead)} (te pliki zostaną bez zmian)")
+        if plan.invalid:
+            self.say(f"    pominięte, bo to nie linki: {len(plan.invalid)}")
+        include_unusual = False
+        if plan.unusual:
+            sample = next(iter(plan.unusual.values()))
+            include_unusual = self.confirm(f"Obrazki o nietypowych wymiarach: {len(plan.unusual)} "
+                                           f"(np. {sample.width}×{sample.height}). Przenieść też je?")
+        if not plan.selected(include_unusual):
+            report = migrate.apply(self.app.uploader, plan, include_unusual)
+            self.say("  Nie ma czego przenosić." + (f" Raport: {report.report}" if report.report else ""))
+            return
+        if not self.confirm("Zrobić kopię folderu i zamienić linki?"):
+            self.say("  Nic nie zmieniono.")
+            return
+        report = migrate.apply(self.app.uploader, plan, include_unusual, self.progress("Wysłano skinów:"))
+        self.say(f"  √ Kopia folderu: {report.backup}")
+        self.say(f"  √ Zamieniono linków: {report.moved}, zmienionych plików: {report.files_changed}")
+        self.say(f"  √ Raport: {report.report}")
 
     def set_folder(self, argument: str) -> None:
         if argument:

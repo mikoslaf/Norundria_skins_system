@@ -1,0 +1,123 @@
+"""Migracja plików klonów CustomNPC."""
+
+import csv
+
+import pytest
+from conftest import make_skin
+from test_cli import Script
+
+from norundria_skins import imaging, migrate
+from norundria_skins.app import App
+from norundria_skins.cli import Console
+
+OWN = "https://raw.githubusercontent.com/mikoslaf/Norundria_skins/main/skins/npc/x--0123456789ab.png"
+LINKS = {
+    "https://i.imgur.com/a.png": make_skin(1),
+    "https://i.ibb.co/x/a-kopia.png": make_skin(1),      # ten sam obraz pod innym adresem
+    "https://i.ibb.co/x/b.png": make_skin(2),
+    "https://i.imgur.com/removed-like.png": make_skin(3, width=161, height=81),
+}
+
+
+def clone(url: str, extra: str = "") -> bytes:
+    """Tak wygląda klon CustomNPC: tekstowy NBT, nie JSON (1b bez cudzysłowów)."""
+    return ('{\r\n    "Name": "Józek",\r\n    "ReturnToStart": 1b,\r\n'
+            f'    "SkinUrl": "{url}",\r\n{extra}    "Size": 5\r\n}}\r\n').encode("utf-8")
+
+
+@pytest.fixture(autouse=True)
+def fake_downloads(monkeypatch):
+    def fetch(url, **_):
+        if url not in LINKS:
+            raise imaging.ImageError("Serwer odpowiedział błędem 404.")
+        return LINKS[url]
+
+    monkeypatch.setattr(imaging, "fetch_url", fetch)
+
+
+@pytest.fixture
+def clones(tmp_path):
+    folder = tmp_path / "serwer" / "clones"
+    files = {
+        "1/Kowal.json": clone("https://i.imgur.com/a.png"),
+        "1/Kowal Drugi.json": clone("https://i.ibb.co/x/a-kopia.png"),
+        "2/Straz.json": clone("https://i.ibb.co/x/b.png",
+                              extra='    "Riders": [{"SkinUrl": "https://i.imgur.com/a.png"}],\r\n'),
+        "2/Martwy.json": clone("https://i.imgur.com/brak.png"),
+        "2/Nasz.json": clone(OWN),
+        "2/Pusty.json": clone(""),
+        "2/Nietypowy.json": clone("https://i.imgur.com/removed-like.png"),
+    }
+    for name, content in files.items():
+        (folder / name).parent.mkdir(parents=True, exist_ok=True)
+        (folder / name).write_bytes(content)
+    return folder
+
+
+def snapshot(folder):
+    return {path.relative_to(folder).as_posix(): path.read_bytes() for path in folder.rglob("*") if path.is_file()}
+
+
+def report_rows(path):
+    with path.open(encoding="utf-8-sig", newline="") as handle:
+        return list(csv.DictReader(handle, delimiter=";"))
+
+
+def test_analysis_changes_nothing(uploader, store, clones):
+    before = snapshot(clones)
+    plan = migrate.analyze(uploader, clones)
+    assert plan.files == 7 and len(plan.links) == 6
+    assert len(plan.ready) == 4 and len(plan.dead) == 1 and plan.own == {OWN}
+    assert list(plan.unusual) == ["https://i.imgur.com/removed-like.png"]
+    assert snapshot(clones) == before and not store.files
+
+
+def test_apply_replaces_only_the_address(uploader, store, clones):
+    before = snapshot(clones)
+    plan = migrate.analyze(uploader, clones)
+    report = migrate.apply(uploader, plan)
+
+    assert snapshot(report.backup) == before
+    assert store.commits == 1 and len(store.files) == 2  # dwa różne obrazy
+    assert report.moved == 3 and report.files_changed == 3
+
+    after = snapshot(clones)
+    link_a = next(row["nowy link"] for row in report_rows(report.report) if row["stary link"].endswith("/a.png"))
+    assert after["1/Kowal.json"] == before["1/Kowal.json"].replace(b"https://i.imgur.com/a.png", link_a.encode())
+    assert after["2/Straz.json"].count(b"raw.githubusercontent.com/mikoslaf/Norundria_skins/main/skins/npc/") == 2
+    for unchanged in ("Martwy.json", "Nasz.json", "Pusty.json", "Nietypowy.json"):
+        assert after[f"2/{unchanged}"] == before[f"2/{unchanged}"]
+    assert not list(clones.rglob("*.tmp"))
+
+    statuses = {row["stary link"]: row["status"] for row in report_rows(report.report)}
+    assert statuses[OWN] == "już z GitHuba"
+    assert statuses["https://i.imgur.com/brak.png"].startswith("nie działa")
+    assert statuses["https://i.imgur.com/removed-like.png"] == "pominięto: nietypowe wymiary 161×81"
+
+
+def test_second_run_finds_nothing_to_move(uploader, store, clones):
+    migrate.apply(uploader, migrate.analyze(uploader, clones), include_unusual=True)
+    before = snapshot(clones)
+    plan = migrate.analyze(uploader, clones)
+    assert not plan.ready and len(plan.own) >= 3
+    report = migrate.apply(uploader, plan)
+    assert report.moved == 0 and report.backup is None and snapshot(clones) == before and store.commits == 1
+
+
+@pytest.mark.parametrize("answers,changed", [(("t", "t"), 4), (("n", "t"), 3), (("n", "n"), 0)])
+def test_console_command(settings, store, uploader, clones, answers, changed):
+    script = Script(f':migruj "{clones}"', *answers, ":koniec")
+    console = Console(App(settings, store, uploader.catalog, uploader), ask=script.ask, say=script.say)
+    before = snapshot(clones)
+    console.run()
+    after = snapshot(clones)
+    assert sum(before[key] != after[key] for key in before) == changed
+    if not changed:
+        assert "Nic nie zmieniono" in script.text and not list(clones.parent.glob("clones_kopia_*"))
+
+
+def test_console_requires_key(settings, store, uploader, clones):
+    store.can_write = False
+    script = Script(f":migruj {clones}", ":koniec")
+    Console(App(settings, store, uploader.catalog, uploader), ask=script.ask, say=script.say).run()
+    assert "GITHUB_TOKEN" in script.text
