@@ -2,6 +2,7 @@
 import { get } from "./api.js";
 import { addView } from "./add.js";
 import { detailsView } from "./details.js";
+import { editorView } from "./editor.js";
 import { galleryView } from "./gallery.js";
 import { toolsView } from "./tools.js";
 import { h, webUrl } from "./ui.js";
@@ -14,6 +15,7 @@ let renders = 0;
 
 const routes = [
   [/^#\/skin\/([0-9a-f]{12})$/, "gallery", (root, id) => detailsView(root, id)],
+  [/^#\/edit\/([0-9a-f]{12})$/, "gallery", (root, id) => editorView(root, id, status)],
   [/^#\/add$/, "add", (root) => { const taken = pending; pending = null; return addView(root, taken, status); }],
   [/^#\/tools$/, "tools", (root) => toolsView(root, null, status)],
   [/^/, "gallery", (root) => galleryView(root)],

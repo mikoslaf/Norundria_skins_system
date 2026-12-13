@@ -9,7 +9,7 @@ const ANIMATIONS = [
 const toViewerModel = (model) => ({ slim: "slim", classic: "default" })[model] || "auto-detect";
 
 /** Panel z postacią 3D i przełącznikami. Zwraca { element, load(źródło, model), dispose }. */
-export function viewerPanel({ height = 420, width = 340 } = {}) {
+export function viewerPanel({ height = 420, width = 340, onModel } = {}) {
   const canvas = h("canvas");
   const element = h("div", { class: "viewer" }, canvas);
   let viewer;
@@ -30,9 +30,13 @@ export function viewerPanel({ height = 420, width = 340 } = {}) {
 
   function show() {
     if (!source) return;
-    const loading = viewer.loadSkin(source, { model: toViewerModel(model) });
-    if (loading) loading.then(applyOuter).catch(() => {});
-    else applyOuter();
+    try {
+      const loading = viewer.loadSkin(source, { model: toViewerModel(model) });
+      if (loading) loading.then(applyOuter).catch(() => {});
+      else applyOuter();
+    } catch {
+      // Nietypowe wymiary: biblioteka 3D ich nie przyjmuje, zostaje poprzedni widok.
+    }
   }
 
   const animationButtons = ANIMATIONS.map(([label, create], index) =>
@@ -47,7 +51,7 @@ export function viewerPanel({ height = 420, width = 340 } = {}) {
 
   const modelSelect = h("select", {
     title: "Grubość rąk w podglądzie",
-    onchange: () => { model = modelSelect.value; show(); },
+    onchange: () => { model = modelSelect.value; show(); onModel?.(model); },
   }, h("option", { value: "classic" }, "Klasyczny"), h("option", { value: "slim" }, "Smukły"));
 
   const outerBox = h("input", {

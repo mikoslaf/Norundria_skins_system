@@ -13,6 +13,7 @@
 }
 
 * { box-sizing: border-box; }
+[hidden] { display: none !important; }
 body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.5 "Segoe UI", system-ui, sans-serif; }
 a { color: var(--accent); text-decoration: none; }
 h1 { font-size: 22px; margin: 0 0 16px; }
@@ -78,3 +79,20 @@ th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line
 #toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: var(--panel-2); border: 1px solid var(--accent); border-radius: 8px; padding: 10px 16px; max-width: 90vw; opacity: 0; pointer-events: none; transition: opacity .2s; z-index: 20; }
 #toast.show { opacity: 1; }
 #toast.error { border-color: var(--danger); }
+
+.editor { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 20px; align-items: start; }
+@media (max-width: 900px) { .editor { grid-template-columns: minmax(0, 1fr); } }
+.editor .toolbar { margin-bottom: 8px; }
+.editor select:disabled { opacity: .5; }
+.editor canvas.board { display: block; width: 100%; height: clamp(360px, calc(100vh - 290px), 900px); background: #0d0e11; border: 1px solid var(--line); border-radius: 10px; touch-action: none; cursor: crosshair; }
+.editor canvas.board.panning { cursor: grabbing; }
+.editor .hint { font-size: 13px; }
+.editor .side > * + * { margin-top: 12px; }
+.editor .actions { margin-bottom: 0; }
+.editor .row.center { align-items: center; }
+.editor input[type="color"] { height: 34px; padding: 2px; cursor: pointer; }
+.editor .label { margin: 10px 0 4px; font-size: 13px; }
+.sep { width: 1px; align-self: stretch; background: var(--line); margin: 0 4px; }
+.swatches { display: flex; flex-wrap: wrap; gap: 4px; }
+.swatches button.swatch { width: 22px; height: 22px; padding: 0; border-radius: 4px; }
+.alert.draft { margin: 0 0 16px; }

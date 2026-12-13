@@ -1,12 +1,17 @@
 """Miniatury galerii: postać widziana z przodu (obie warstwy), tak jak rysuje ją gra."""
 
 import io
+import json
+from pathlib import Path
 
 from PIL import Image
 
 from ..imaging import is_standard_size
 
 SIZE = (160, 320)
+# Ten sam układ tekstury, z którego korzysta edytor w przeglądarce.
+_LAYOUT = Path(__file__).parent / "static" / "skin-layout.json"
+PARTS = {part["id"]: part for part in json.loads(_LAYOUT.read_text(encoding="utf-8"))["parts"]}
 
 
 def front_view(png: bytes, model: str) -> bytes:
@@ -22,8 +27,14 @@ def front_view(png: bytes, model: str) -> bytes:
     arm = 3 if model == "slim" and not legacy else 4
     canvas = Image.new("RGBA", (16 * scale, 32 * scale))
 
-    def part(x, y, w, h):
-        return image.crop((x * scale, y * scale, (x + w) * scale, (y + h) * scale))
+    def front(name, layer):
+        """Przednia ściana części: za górną i boczną ścianą w siatce."""
+        width_, height_, depth = PARTS[name]["box"]
+        if PARTS[name].get("arm"):
+            width_ = arm
+        u, v = PARTS[name][layer]
+        x, y = u + depth, v + depth
+        return image.crop((x * scale, y * scale, (x + width_) * scale, (y + height_) * scale))
 
     def base(piece, x, y):
         piece.putalpha(255)  # warstwa podstawowa jest w grze zawsze nieprzezroczysta
@@ -32,30 +43,24 @@ def front_view(png: bytes, model: str) -> bytes:
     def overlay(piece, x, y):
         canvas.alpha_composite(piece, (x * scale, y * scale))
 
-    right_arm, right_leg = part(44, 20, arm, 12), part(4, 20, 4, 12)
-    if legacy:  # stary format: lewe kończyny to lustro prawych
-        left_arm = right_arm.transpose(Image.Transpose.FLIP_LEFT_RIGHT)
-        left_leg = right_leg.transpose(Image.Transpose.FLIP_LEFT_RIGHT)
-    else:
-        left_arm, left_leg = part(36, 52, arm, 12), part(20, 52, 4, 12)
+    places = {"head": (4, 0), "body": (4, 8), "rightArm": (4 - arm, 8), "leftArm": (12, 8),
+              "rightLeg": (4, 20), "leftLeg": (8, 20)}
+    inner = {}
+    for name in PARTS:  # prawe kończyny są w pliku układu przed lewymi
+        if legacy and name.startswith("left"):  # stary format: lewe to lustro prawych
+            inner[name] = inner[name.replace("left", "right")].transpose(Image.Transpose.FLIP_LEFT_RIGHT)
+        else:
+            inner[name] = front(name, "inner")
+        base(inner[name], *places[name])
 
-    base(part(8, 8, 8, 8), 4, 0)
-    base(part(20, 20, 8, 12), 4, 8)
-    base(right_arm, 4 - arm, 8)
-    base(left_arm, 12, 8)
-    base(right_leg, 4, 20)
-    base(left_leg, 8, 20)
-
-    hat = part(40, 8, 8, 8)
+    hat = front("head", "outer")
     # W starym formacie w pełni zamalowana „czapka” jest przez grę ignorowana.
     if not legacy or hat.getchannel("A").getextrema()[0] < 255:
-        overlay(hat, 4, 0)
+        overlay(hat, *places["head"])
     if not legacy:
-        overlay(part(20, 36, 8, 12), 4, 8)
-        overlay(part(44, 36, arm, 12), 4 - arm, 8)
-        overlay(part(52, 52, arm, 12), 12, 8)
-        overlay(part(4, 36, 4, 12), 4, 20)
-        overlay(part(4, 52, 4, 12), 8, 20)
+        for name in PARTS:
+            if name != "head":
+                overlay(front(name, "outer"), *places[name])
     return _png(canvas.resize(SIZE, Image.Resampling.NEAREST))
 
 
