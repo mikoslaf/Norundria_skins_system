@@ -1,0 +1,177 @@
+"""Lista skinów z repozytorium i lokalny cache plików.
+
+Cache trzyma pliki pod sumą git ich treści, więc nigdy nie trzeba go unieważniać.
+"""
+
+import hashlib
+import io
+import threading
+import time
+import zipfile
+from concurrent.futures import ThreadPoolExecutor
+from dataclasses import dataclass, field
+from pathlib import Path
+
+from .github_store import GitHubError
+from .imaging import MAX_SKIN_BYTES
+from .metadata import png_size, read_metadata
+from .naming import HIDDEN_PREFIX, parse_skin_path
+
+_PENDING_SECONDS = 600  # tyle pamiętamy świeżo dodany plik, którego drzewo GitHuba jeszcze nie pokazuje
+_ZIPBALL_THRESHOLD = 20
+
+
+def git_blob_sha(data: bytes) -> str:
+    return hashlib.sha1(b"blob %d\0" % len(data) + data).hexdigest()
+
+
+@dataclass
+class Skin:
+    path: str
+    sha: str
+    folder: str
+    slug: str
+    id: str
+    hidden: bool = False
+    commit: str | None = None
+    meta: dict = field(default_factory=dict)
+    width: int = 0
+    height: int = 0
+    loaded: bool = False
+
+    @property
+    def name(self) -> str:
+        return self.meta.get("name") or self.slug or self.id
+
+
+class Catalog:
+    def __init__(self, store, data_dir: Path, registry=None):
+        self.store = store
+        self.cache_dir = data_dir / "cache"
+        self.registry = registry
+        self._lock = threading.RLock()
+        self._skins: dict[str, Skin] = {}
+        self._pending: dict[str, tuple[float, Skin]] = {}
+        self._pending_hidden: set[str] = set()
+        self._last_refresh: float | None = None
+
+    # ---------------------------------------------------------------- lista
+
+    def refresh(self, max_age: float = 0) -> None:
+        with self._lock:
+            if self._last_refresh is not None and time.monotonic() - self._last_refresh < max_age:
+                return
+            tree, changed = self.store.get_tree()
+            self._last_refresh = time.monotonic()
+            if changed:
+                self._rebuild({entry.path: entry.sha for entry in tree if entry.path.startswith("skins/")})
+
+    def _rebuild(self, files: dict[str, str]) -> None:
+        hidden = {path.removeprefix(HIDDEN_PREFIX).removesuffix(".json")
+                  for path in files if path.startswith(HIDDEN_PREFIX)}
+        self._pending_hidden -= hidden
+        hidden |= self._pending_hidden
+        skins = {}
+        for path, sha in files.items():
+            if not path.lower().endswith(".png") or path.startswith(HIDDEN_PREFIX):
+                continue
+            skin = self._skins.get(path)
+            if skin is None or skin.sha != sha:
+                folder, slug, skin_id = parse_skin_path(path, sha)
+                skin = Skin(path, sha, folder, slug, skin_id)
+            skin.hidden = skin.id in hidden
+            skins[path] = skin
+        now = time.monotonic()
+        for path, (added, skin) in list(self._pending.items()):
+            if path in skins or now - added > _PENDING_SECONDS:
+                del self._pending[path]
+            else:
+                skins[path] = skin
+        self._skins = skins
+        if self.registry:
+            self.registry.observe(files)
+
+    def skins(self, include_hidden: bool = False) -> list[Skin]:
+        with self._lock:
+            return [skin for skin in self._skins.values() if include_hidden or not skin.hidden]
+
+    def find(self, skin_id: str) -> Skin | None:
+        with self._lock:
+            return next((skin for skin in self._skins.values() if skin.id == skin_id), None)
+
+    def folders(self) -> list[str]:
+        return sorted({skin.folder for skin in self.skins() if skin.folder})
+
+    def add(self, path: str, sha: str, png: bytes, commit: str | None = None) -> Skin:
+        folder, slug, skin_id = parse_skin_path(path, sha)
+        skin = Skin(path, sha, folder, slug, skin_id, commit=commit)
+        self._write_cache(sha, png)
+        self._fill(skin, png)
+        with self._lock:
+            self._skins[path] = skin
+            self._pending[path] = (time.monotonic(), skin)
+        return skin
+
+    def mark_hidden(self, skin_id: str) -> None:
+        with self._lock:
+            self._pending_hidden.add(skin_id)
+            for skin in self._skins.values():
+                if skin.id == skin_id:
+                    skin.hidden = True
+
+    # ---------------------------------------------------------------- pliki
+
+    def cache_file(self, sha: str) -> Path:
+        return self.cache_dir / f"{sha}.png"
+
+    def _write_cache(self, sha: str, data: bytes) -> None:
+        self.cache_dir.mkdir(parents=True, exist_ok=True)
+        temporary = self.cache_dir / f"{sha}.{threading.get_ident()}.tmp"
+        temporary.write_bytes(data)
+        temporary.replace(self.cache_file(sha))
+
+    def png(self, skin: Skin) -> bytes:
+        cached = self.cache_file(skin.sha)
+        if cached.is_file():
+            return cached.read_bytes()
+        data = self.store.download_raw(skin.path)
+        if git_blob_sha(data) != skin.sha:
+            raise GitHubError("Pobrany plik różni się od tego w repozytorium. Spróbuj za kilka minut.")
+        self._write_cache(skin.sha, data)
+        return data
+
+    @staticmethod
+    def _fill(skin: Skin, data: bytes) -> None:
+        skin.meta = read_metadata(data)
+        skin.width, skin.height = png_size(data) or (0, 0)
+        skin.loaded = True
+
+    def load_details(self, skins: list[Skin]) -> None:
+        """Dociąga pliki i metadane dla skinów, których jeszcze nie znamy."""
+        missing = [skin for skin in skins if not skin.loaded]
+        uncached = {skin.sha for skin in missing if not self.cache_file(skin.sha).is_file()}
+        if len(uncached) > _ZIPBALL_THRESHOLD:
+            self._fill_cache_from_zipball(uncached)
+
+        def load(skin: Skin) -> None:
+            try:
+                self._fill(skin, self.png(skin))
+            except (GitHubError, OSError):
+                pass  # spróbujemy przy następnym odświeżeniu
+
+        if missing:
+            with ThreadPoolExecutor(max_workers=8) as pool:
+                list(pool.map(load, missing))
+
+    def _fill_cache_from_zipball(self, wanted: set[str]) -> None:
+        """Jedno pobranie całego repo zamiast setek małych. Nazw z archiwum nie używamy jako ścieżek."""
+        try:
+            with zipfile.ZipFile(io.BytesIO(self.store.download_zipball())) as archive:
+                for info in archive.infolist():
+                    if info.filename.lower().endswith(".png") and info.file_size <= MAX_SKIN_BYTES:
+                        data = archive.read(info)
+                        sha = git_blob_sha(data)
+                        if sha in wanted:
+                            self._write_cache(sha, data)
+        except (GitHubError, zipfile.BadZipFile):
+            pass  # pobierzemy pojedynczo
