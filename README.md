@@ -8,7 +8,7 @@ zasada **tylko dodawanie**: niczego nie da się podmienić, a usunięte pliki s�
 
 ## Co potrafi
 
-- **Konsola:** link albo plik → link z GitHuba w schowku; hurtowa zamiana starych linków w plikach klonów CustomNPC.
+- **Konsola:** link albo plik → link z GitHuba w schowku; hurtowa zamiana starych linków w plikach klonów CustomNPC i u NPC postawionych w świecie.
 - **Skrót klawiszowy (Windows):** skopiuj adres obrazka, naciśnij Ctrl+Alt+V → link w schowku. Także w tle, z ikonką przy zegarze.
 - **Pomocnik w przeglądarce** (tylko na tym komputerze): galeria, podgląd 3D, dodawanie, edytor skinów, narzędzia.
 - **Pilnowanie zasady „nic nie znika”:** strażnik w repozytorium, rejestr skinów, przywracanie, kopie zapasowe.

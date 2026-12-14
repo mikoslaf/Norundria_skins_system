@@ -11,7 +11,7 @@ from pathlib import Path
 
 import pyperclip
 
-from . import history, integrity, migrate, wizard
+from . import history, integrity, migrate, wizard, world
 from .app import App, key_status, log_error
 from .github_store import GitHubError
 from .imaging import MAX_DOWNLOAD_BYTES, ImageError
@@ -30,7 +30,7 @@ HELP = """
 
   Polecenia:
     :folder nazwa    zapisuj kolejne skiny w innym folderze
-    :migruj folder   zamień stare linki w plikach NPC
+    :migruj folder   zamień stare linki w klonach NPC albo w całym świecie
     :sprawdz         czy coś zniknęło z repo i czy ochrona działa
     :kopia           pobierz kopię zapasową wszystkich skinów
     :g               otwórz stronę z galerią w przeglądarce
@@ -237,25 +237,48 @@ class Console:
                 self.say(f"    {label} {done}/{total}")
         return report
 
+    def scan_progress(self) -> Callable[[int, int], None]:
+        """Postęp przeglądania świata: przy dużym świecie co 10%, przy małym nic."""
+        def report(done: int, total: int) -> None:
+            if total >= 100 and (done == total or done % (total // 10) == 0):
+                self.say(f"    Przejrzano plików świata: {done}/{total}")
+        return report
+
     def migrate_folder(self, argument: str) -> None:
         if not self.app.store.can_write:
             self.say(f"  × {NO_KEY}")
             return
         folder = argument.strip().strip("\"'") or str(self.app.settings.npc_folder or "")
         if not folder:
-            folder = self.ask("  Przeciągnij tu folder z klonami NPC i naciśnij Enter: ").strip().strip("\"'")
+            folder = self.ask("  Przeciągnij tu folder z klonami NPC albo folder świata i naciśnij Enter: ")
+            folder = folder.strip().strip("\"'")
         if not folder:
             return
-        self.say(f"  Folder: {folder}\n  Sprawdzam pliki i linki (nic jeszcze nie zmieniam)...")
-        plan = migrate.analyze(self.app.uploader, Path(folder), self.progress("Sprawdzono linków:"))
-        self.say(f"  Przeszukano plików: {plan.files}. Różnych linków do skinów: {len(plan.links)}")
+        path = Path(folder)
+        in_world = world.is_world(path)
+        self.say(f"  {'Świat' if in_world else 'Folder'}: {folder}\n  Sprawdzam pliki i linki "
+                 "(nic jeszcze nie zmieniam)...")
+        plan = migrate.analyze(self.app.uploader, path, self.progress("Sprawdzono linków:"), self.scan_progress())
+        what = "NPC" if plan.world else "pliki"
+        if plan.world:
+            self.say(f"  Przeszukano plików świata: {plan.files}. NPC z linkiem do skina: {plan.places}. "
+                     f"Różnych linków: {len(plan.links)}")
+        else:
+            self.say(f"  Przeszukano plików: {plan.files}. Różnych linków do skinów: {len(plan.links)}")
+            worlds = world.worlds_inside(path)
+            if worlds:
+                self.say(f"  ! W tym folderze są zapisy świata. Żeby zmienić NPC postawione w świecie, podaj "
+                         f"folder jednego świata, np.:\n    :migruj \"{worlds[0]}\"")
         self.say(f"    do przeniesienia: {len(plan.ready)} · już z GitHuba: {len(plan.own)} (pomijam) · "
-                 f"nie działa: {len(plan.dead)} (te pliki zostaną bez zmian)")
+                 f"nie działa: {len(plan.dead)} (te {what} zostaną bez zmian)")
         if plan.invalid:
             self.say(f"    pominięte, bo to nie linki: {len(plan.invalid)}")
         if plan.busy:
-            self.say(f"    serwer nie odpowiadał: {len(plan.busy)} (te pliki też zostaną bez zmian; "
+            self.say(f"    serwer nie odpowiadał: {len(plan.busy)} (te {what} też zostaną bez zmian; "
                      "uruchom :migruj później jeszcze raz, przeniesie resztę)")
+        if plan.unreadable:
+            self.say(f"  ! Nie udało się odczytać fragmentów świata: {len(plan.unreadable)}. Jeśli są tam NPC, "
+                     "zostaną bez zmian. Lista będzie w raporcie.")
         include_unusual = False
         if plan.unusual:
             sample = next(iter(plan.unusual.values()))
@@ -265,12 +288,17 @@ class Console:
             report = migrate.apply(self.app.uploader, plan, include_unusual)
             self.say("  Nie ma czego przenosić." + (f" Raport: {report.report}" if report.report else ""))
             return
-        if not self.confirm("Zrobić kopię folderu i zamienić linki?"):
+        question = ("Zrobić kopię zmienianych plików świata i zamienić linki?" if plan.world
+                    else "Zrobić kopię folderu i zamienić linki?")
+        if not self.confirm(question):
             self.say("  Nic nie zmieniono.")
             return
         report = migrate.apply(self.app.uploader, plan, include_unusual, self.progress("Wysłano skinów:"))
-        self.say(f"  √ Kopia folderu: {report.backup}")
-        self.say(f"  √ Zamieniono linków: {report.moved}, zmienionych plików: {report.files_changed}")
+        self.say(f"  √ Kopia {'zmienianych plików' if plan.world else 'folderu'}: {report.backup}")
+        npcs = f"NPC ze zmienionym skinem: {report.entries}, " if plan.world else ""
+        self.say(f"  √ Zamieniono linków: {report.moved}, {npcs}zmienionych plików: {report.files_changed}")
+        if report.failed:
+            self.say(f"  × Nie udało się zmienić plików: {len(report.failed)} (zostały bez zmian, powód w raporcie)")
         self.say(f"  √ Raport: {report.report}")
 
     def check_repository(self) -> None:

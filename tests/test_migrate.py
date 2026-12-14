@@ -144,5 +144,6 @@ def test_silent_server_is_not_called_dead(settings, store, uploader, clones):
 def test_names_skip_ordering_marks(tmp_path):
     files = [tmp_path / "!!!!!!.json", tmp_path / ".Rewolucjonista2.json", tmp_path / "!!!Gorrot Mumrit.json"]
     assert [migrate.npc_name(path) for path in files] == ["", "Rewolucjonista2", "Gorrot Mumrit"]
-    assert migrate.name_source(files) == files[1]
-    assert migrate.name_source(files[:1]) == files[0]
+    places = [migrate.Place(path, path.name, migrate.npc_name(path)) for path in files]
+    assert migrate.name_source(places) == places[1]
+    assert migrate.name_source(places[:1]) == places[0]

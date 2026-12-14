@@ -1,7 +1,9 @@
-"""Zamiana linków do skinów w plikach klonów CustomNPC na linki z GitHuba.
+"""Zamiana linków do skinów na linki z GitHuba: w plikach klonów CustomNPC albo w całym świecie.
 
 Pliki klonów to tekstowy zapis NBT (np. 1b), nie czysty JSON, więc ich nie parsujemy. Podmieniamy
 wyłącznie bajty adresu w polach "SkinUrl"; reszta pliku (kodowanie, końce linii) zostaje bez zmian.
+Folder z plikiem level.dat to świat: NPC postawione w grze są w binarnym NBT (moduł world), a pliki
+tekstowe w świecie (np. customnpcs/linkednpcs) zmieniamy tak jak klony.
 """
 
 import os
@@ -9,11 +11,12 @@ import re
 import shutil
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor, as_completed
+from contextlib import nullcontext
 from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
 
-from . import history, imaging
+from . import history, imaging, nbt, world
 from .naming import is_own_link
 from .uploader import Prepared, Uploader, UploadError
 
@@ -21,14 +24,22 @@ SKIN_URL = re.compile(rb'"SkinUrl"\s*:\s*"((?:[^"\\\r\n]|\\.)*)"')
 REPORT_FIELDS = ("plik", "stary link", "nowy link", "status")
 
 
+@dataclass(frozen=True)
+class Place:
+    """Jedno miejsce z linkiem do skina: plik klonu albo NPC zapisany w pliku świata."""
+    path: Path   # plik do zmiany
+    label: str   # do raportu
+    name: str    # nazwa NPC, z której powstaje nazwa skina
+
+
 def npc_name(path: Path) -> str:
     """Nazwa z pliku klonu bez znaków, którymi ktoś ustawiał kolejność w Mob Clonerze („!!!Kowal”, „.Kowal”)."""
     return path.stem.lstrip("!._-#~ ")
 
 
-def name_source(paths: list[Path]) -> Path:
-    """Plik, z którego bierzemy nazwę: pierwszy z prawdziwą nazwą (nie same wykrzykniki)."""
-    return next((path for path in paths if any(char.isalnum() for char in npc_name(path))), paths[0])
+def name_source(places: list[Place]) -> Place:
+    """Miejsce, z którego bierzemy nazwę: pierwsze z prawdziwą nazwą (nie same wykrzykniki)."""
+    return next((place for place in places if any(char.isalnum() for char in place.name)), places[0])
 
 
 def _url(raw: bytes) -> str:
@@ -38,13 +49,19 @@ def _url(raw: bytes) -> str:
 @dataclass
 class MigrationPlan:
     folder: Path
+    world: bool = False
     files: int = 0
-    links: dict[str, list[Path]] = field(default_factory=dict)  # link -> pliki, w których występuje
+    links: dict[str, list[Place]] = field(default_factory=dict)  # link -> miejsca, w których występuje
+    unreadable: list[tuple[str, str]] = field(default_factory=list)  # (miejsce w świecie, powód)
     own: set[str] = field(default_factory=set)
     invalid: set[str] = field(default_factory=set)
     dead: dict[str, str] = field(default_factory=dict)          # link -> powód
     busy: dict[str, str] = field(default_factory=dict)          # serwer chwilowo nie odpowiadał: spróbować później
     ready: dict[str, Prepared] = field(default_factory=dict)
+
+    @property
+    def places(self) -> int:
+        return sum(len(places) for places in self.links.values())
 
     @property
     def unusual(self) -> dict[str, Prepared]:
@@ -62,26 +79,47 @@ class MigrationReport:
     files_changed: int
     backup: Path | None
     report: Path | None
+    entries: int = 0                                         # zmienione wpisy SkinUrl (w świecie: NPC)
+    failed: dict[Path, str] = field(default_factory=dict)    # plik -> powód, gdy nie udało się go zmienić
 
 
-def scan(folder: Path) -> tuple[int, dict[str, list[Path]]]:
-    """(liczba plików, {link: pliki}) dla wszystkich *.json w folderze i podfolderach."""
+def scan(folder: Path) -> tuple[int, dict[str, list[Place]]]:
+    """(liczba plików, {link: miejsca}) dla wszystkich *.json w folderze i podfolderach."""
     files = sorted(path for path in folder.rglob("*.json") if path.is_file())
-    links: dict[str, list[Path]] = {}
+    links: dict[str, list[Place]] = {}
     for path in files:
+        place = Place(path, str(path.relative_to(folder)), npc_name(path))
         for match in SKIN_URL.finditer(path.read_bytes()):
             url = _url(match[1])
-            if url and path not in links.setdefault(url, []):
-                links[url].append(path)
+            if url and place not in links.setdefault(url, []):
+                links[url].append(place)
     return len(files), links
 
 
-def analyze(uploader: Uploader, folder: Path, progress: Callable[[int, int], None] | None = None) -> MigrationPlan:
-    """Pobiera i sprawdza wszystkie obrazki. Niczego nie zmienia."""
+def scan_world(folder: Path, progress: Callable[[int, int], None] | None = None
+               ) -> tuple[int, dict[str, list[Place]], list[tuple[str, str]]]:
+    """Jak scan(), ale dla świata: NPC z plików regionów i .dat, a potem pliki tekstowe."""
+    count, found, problems = world.scan(folder, progress)
+    links: dict[str, list[Place]] = {}
+    for item in found:
+        links.setdefault(item.url, []).append(Place(item.path, item.label, item.name))
+    text_count, text_links = scan(folder)
+    for url, places in text_links.items():
+        links.setdefault(url, []).extend(places)
+    return count + text_count, links, problems
+
+
+def analyze(uploader: Uploader, folder: Path, progress: Callable[[int, int], None] | None = None,
+            scanning: Callable[[int, int], None] | None = None) -> MigrationPlan:
+    """Pobiera i sprawdza wszystkie obrazki. Niczego nie zmienia. scanning: postęp przeglądania świata."""
     if not folder.is_dir():
         raise UploadError(f"Nie ma takiego folderu: {folder}")
-    plan = MigrationPlan(folder)
-    plan.files, plan.links = scan(folder)
+    plan = MigrationPlan(folder, world=world.is_world(folder))
+    if plan.world:
+        with world.locked(folder):  # w otwartym świecie pliki są nieaktualne, więc od razu przerywamy
+            plan.files, plan.links, plan.unreadable = scan_world(folder, scanning)
+    else:
+        plan.files, plan.links = scan(folder)
     repo = uploader.settings.repo
     wanted = []
     for url in plan.links:
@@ -93,9 +131,9 @@ def analyze(uploader: Uploader, folder: Path, progress: Callable[[int, int], Non
             wanted.append(url)
 
     def load(url: str) -> Prepared:
-        npc = name_source(plan.links[url])
-        return uploader.prepare(imaging.fetch_url(url, attempts=4), name=npc_name(npc), source_type="migration",
-                                source_url=url, npc_file=npc.name, allow_unusual=True)
+        place = name_source(plan.links[url])
+        return uploader.prepare(imaging.fetch_url(url, attempts=4), name=place.name, source_type="migration",
+                                source_url=url, npc_file=place.path.name, allow_unusual=True)
 
     with ThreadPoolExecutor(max_workers=4) as pool:
         tasks = {pool.submit(load, url): url for url in wanted}
@@ -113,35 +151,58 @@ def analyze(uploader: Uploader, folder: Path, progress: Callable[[int, int], Non
     return plan
 
 
-def backup_folder(folder: Path) -> Path:
+def _backup_target(folder: Path) -> Path:
     stamp = datetime.now().strftime("%Y-%m-%d_%H%M")
     target = folder.with_name(f"{folder.name}_kopia_{stamp}")
     number = 2
     while target.exists():
         target = folder.with_name(f"{folder.name}_kopia_{stamp}_{number}")
         number += 1
+    return target
+
+
+def backup_folder(folder: Path) -> Path:
+    target = _backup_target(folder)
     shutil.copytree(folder, target)
     return target
 
 
-def rewrite(path: Path, links: dict[str, str]) -> bool:
-    """Podmienia adresy w jednym pliku. Zapis przez plik tymczasowy, żeby nie zostawić połówki."""
+def backup_files(folder: Path, paths: list[Path]) -> Path:
+    """Kopia tylko tych plików świata, które zmienimy, w tych samych podfolderach (świat bywa ogromny)."""
+    target = _backup_target(folder)
+    for path in paths:
+        for source in world.files_to_back_up(path):
+            destination = target / source.relative_to(folder)
+            destination.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(source, destination)
+    return target
+
+
+def rewrite(path: Path, links: dict[str, str]) -> int:
+    """Podmienia adresy w jednym pliku tekstowym. Zapis przez plik tymczasowy, żeby nie zostawić połówki."""
     data = path.read_bytes()
+    count = 0
 
     def replace(match: re.Match) -> bytes:
+        nonlocal count
         new = links.get(_url(match[1]))
         if new is None:
             return match[0]
+        count += 1
         start, end = match.start(1) - match.start(0), match.end(1) - match.start(0)
         return match[0][:start] + new.encode() + match[0][end:]
 
     changed = SKIN_URL.sub(replace, data)
     if changed == data:
-        return False
+        return 0
     temporary = path.with_name(path.name + ".tmp")
     temporary.write_bytes(changed)
     os.replace(temporary, path)
-    return True
+    return count
+
+
+def _rewrite_any(path: Path, links: dict[str, str]) -> int:
+    return rewrite(path, links) if path.suffix == ".json" else world.rewrite(path, links)
 
 
 def apply(uploader: Uploader, plan: MigrationPlan, include_unusual: bool = False,
@@ -149,26 +210,39 @@ def apply(uploader: Uploader, plan: MigrationPlan, include_unusual: bool = False
     selected = plan.selected(include_unusual)
     new_links: dict[str, str] = {}
     backup = None
-    changed: set[Path] = set()
+    changed: dict[Path, int] = {}
+    failed: dict[Path, str] = {}
     if selected:
-        backup = backup_folder(plan.folder)  # najpierw kopia, dopiero potem jakiekolwiek zmiany
-        skins = uploader.upload_many(list(selected.values()),
-                                     f"Migracja NPC: {len({item.skin_id for item in selected.values()})} skinów",
-                                     progress)
-        new_links = {url: uploader.link(skins[item.skin_id])
-                     for url, item in selected.items() if item.skin_id in skins}
-        for path in sorted({path for url in new_links for path in plan.links[url]}):
-            if rewrite(path, new_links):
-                changed.add(path)
+        paths = sorted({place.path for url in selected for place in plan.links[url]})
+        with world.locked(plan.folder) if plan.world else nullcontext():  # świat zajęty do końca zmian
+            # najpierw kopia, dopiero potem jakiekolwiek zmiany
+            backup = backup_files(plan.folder, paths) if plan.world else backup_folder(plan.folder)
+            skins = uploader.upload_many(list(selected.values()),
+                                         f"Migracja NPC: {len({item.skin_id for item in selected.values()})} skinów",
+                                         progress)
+            new_links = {url: uploader.link(skins[item.skin_id])
+                         for url, item in selected.items() if item.skin_id in skins}
+            for path in sorted({place.path for url in new_links for place in plan.links[url]}):
+                try:
+                    count = _rewrite_any(path, new_links)
+                except nbt.NbtError as error:
+                    failed[path] = str(error)
+                except OSError as error:
+                    failed[path] = f"błąd zapisu ({error.strerror or error})"
+                else:
+                    if count:
+                        changed[path] = count
         for url, link in new_links.items():
             item = selected[url]
             history.record(uploader.settings.data_dir, url, link, item.folder, item.name, "migracja")
-    return MigrationReport(len(new_links), len(changed), backup, _write_report(uploader, plan, new_links))
+    report = _write_report(uploader, plan, new_links, failed)
+    return MigrationReport(len(new_links), len(changed), backup, report, sum(changed.values()), failed)
 
 
-def _write_report(uploader: Uploader, plan: MigrationPlan, new_links: dict[str, str]) -> Path | None:
+def _write_report(uploader: Uploader, plan: MigrationPlan, new_links: dict[str, str],
+                  failed: dict[Path, str]) -> Path | None:
     rows = []
-    for url, paths in plan.links.items():
+    for url, places in plan.links.items():
         if url in new_links:
             status = "zamieniono"
             if any("WEBP" in warning or "JPEG" in warning for warning in plan.ready[url].warnings):
@@ -186,7 +260,11 @@ def _write_report(uploader: Uploader, plan: MigrationPlan, new_links: dict[str, 
             status = f"pominięto: nietypowe wymiary {item.width}×{item.height}"
         else:
             status = "pominięto"
-        rows += [(path.relative_to(plan.folder), url, new_links.get(url, ""), status) for path in paths]
+        for place in places:
+            problem = failed.get(place.path) if url in new_links else None
+            rows.append((place.label, url, new_links.get(url, ""),
+                         f"nie zmieniono pliku: {problem}" if problem else status))
+    rows += [(where, "", "", f"nie udało się odczytać: {reason}") for where, reason in plan.unreadable]
     if not rows:
         return None
     report = uploader.settings.data_dir / "migracje" / f"{datetime.now():%Y-%m-%d_%H%M%S}.csv"

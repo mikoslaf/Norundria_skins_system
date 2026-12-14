@@ -1,10 +1,24 @@
 # Norundria Skins — plan projektu
 
-> **Status:** Fazy 1–7 i skrót klawiszowy zbudowane; test w grze (Faza 0) i wydanie paczki czekają na właściciela · **Wersja planu:** 1.4 · **Data:** 2026-12-13
+> **Status:** Fazy 1–7, skrót klawiszowy i migracja świata zbudowane; test w grze (Faza 0) i wydanie paczki czekają na właściciela · **Wersja planu:** 1.5 · **Data:** 2026-12-15
 > **Repozytorium skinów:** [mikoslaf/Norundria_skins](https://github.com/mikoslaf/Norundria_skins)
 > **Powiązane pliki:** [PORADNIK.md](PORADNIK.md) (dla użytkowników) · [.env.example](.env.example) (wzór ustawień)
 
 Ten dokument opisuje, **co** budujemy, **jak** to działa i **w jakiej kolejności** powstaje. Otwarte pytania są w [rozdziale 18](#18-decyzje-i-otwarte-pytania).
+
+## Co się zmieniło w wersji 1.5 (migracja NPC w świecie)
+
+| Temat | Jak jest zbudowane |
+|---|---|
+| Zakres | `:migruj` z folderem świata (rozpoznanym po `level.dat`) zmienia linki NPC postawionych w świecie. Pytanie Q3 rozstrzygnięte: tak |
+| Format | własny odczyt i zapis binarnego NBT oraz plików regionów (`nbt.py`), bez nowych bibliotek. Liczby, tablice i napisy zostają surowymi bajtami, więc zapis odtwarza dane bajt w bajt |
+| Gdzie szuka | wszystkie `*.mca` (regiony każdego wymiaru, od 1.17 także `entities`) i `*.dat` (np. ekwipunek graczy); pole `SkinUrl` w całym drzewie NBT, więc także NPC w spawnerach, w przedmiotach i jadące na innych bytach. Pliki tekstowe świata (np. `customnpcs/linkednpcs`) jak klony |
+| Świat otwarty w grze | blokada `session.lock` tak jak w grze (od 1.16): przy otwartym świecie program przerywa, a w trakcie zmian gra nie otworzy świata. Sprawdzone w obie strony z Javą 1.8.0_51 z gry |
+| Kontrole | zmieniany fragment musi po cofnięciu podmian dać dokładnie stare bajty; nowy plik regionu jest sprawdzany w pamięci przed zapisem (pozostałe chunki bajt w bajt); zapis przez plik tymczasowy z `fsync` |
+| Chunki | zmieniony chunk zostaje w miejscu, jeśli się mieści, inaczej trafia na koniec pliku (jak w grze); chunki ponad 1 MB w osobnych plikach `c.X.Z.mcc` też; nieczytelne (uszkodzone, LZ4) zostają bez zmian i trafiają do raportu |
+| Kopia i raport | kopia tylko zmienianych plików (z ich `.mcc`) w `<świat>_kopia_<data>` obok świata; w raporcie wiersz na każdego NPC: plik, imię, pozycja x y z |
+| Moduły | `nbt.py` (format), `world.py` (szukanie, blokada, podmiana); `migrate.py` prowadzi oba tryby |
+| Próba | kopia świata Test (1.16.5): 7 NPC, 2 zmienione, 1 plik; pozostałe 1023 chunki tego regionu bez zmian; po wcześniejszej ręcznej podmianie gra pobrała skin z nowego linku bez błędu |
 
 ## Co się zmieniło w wersji 1.4 (skrót klawiszowy i tryb w tle)
 
@@ -397,7 +411,9 @@ Norundria_skins_system/
 │   ├── github_store.py                 # JEDYNY moduł piszący do GitHuba (W1), z allowlistą
 │   ├── catalog.py                      # lista skinów, metadane, cache w data/, ETag
 │   ├── uploader.py                     # wysyłanie: wspólne dla konsoli, migracji i strony
-│   ├── migrate.py                      # migracja plików NPC (rozdział 9)
+│   ├── migrate.py                      # migracja plików NPC i świata (rozdział 9)
+│   ├── nbt.py                          # binarny NBT i pliki regionów, zapis bajt w bajt
+│   ├── world.py                        # świat: NPC w plikach .mca/.dat, blokada session.lock
 │   ├── integrity.py                    # rejestr, kontrola reguł, przywracanie, kopia
 │   ├── cli.py                          # funkcja A: konsola
 │   ├── wizard.py                       # pierwsze uruchomienie, :klucz, skróty na pulpicie
@@ -551,7 +567,19 @@ Link do zamiany: :migruj
 
 - Najlepiej migrować przy **wyłączonym serwerze**, bo CustomNPC może trzymać klony w pamięci i nadpisać pliki.
 - Skiny, które imgbb zapisał jako stratny WebP, mogą mieć lekko gorszą jakość. W raporcie oznaczamy je jako „źródło WebP”. Jeśli masz oryginał, lepiej wysłać go osobno.
-- NPC już postawione w świecie są zapisane w plikach regionu (binarny NBT) i tej migracji nie podlegają (pytanie Q3).
+- NPC już postawione w świecie: rozdział 9.1.
+
+### 9.1 NPC postawione w świecie
+
+Gdy podany folder zawiera `level.dat`, `:migruj` traktuje go jako świat. Przebieg jest ten sam (sprawdzenie na sucho, zgoda, kopia, wysyłka, zamiana, raport). Różnice:
+
+1. **Gdzie:** pliki `*.mca` i `*.dat` w całym folderze świata. W każdym chunku zawierającym `SkinUrl` czytamy całe drzewo NBT i bierzemy każdy COMPOUND z napisem `SkinUrl`. Nazwa skina pochodzi z pola `Name` NPC. Pliki `*.json` w świecie zmieniamy tekstowo, jak klony. Tylko pole o nazwie dokładnie `SkinUrl` (CustomNPC): skiny graczy z MorePlayerModels (`CustomSkinUrl`) zostają bez zmian.
+2. **Blokada:** od sprawdzenia do końca zmian program trzyma blokadę `session.lock`, tak jak gra (Java: `FileChannel.tryLock()`, u nas `msvcrt.locking` albo `fcntl.lockf`). Świat otwarty w grze lub na serwerze: komunikat i nic się nie dzieje. Gry sprzed 1.16 tego pliku nie blokują, więc wtedy trzeba po prostu pamiętać o wyłączeniu serwera.
+3. **Zapis bajt w bajt:** fragment, którego zapis nie odtwarza dokładnie oryginału, nie jest zmieniany. Po podmianie linków cofamy je na próbę i porównujemy z oryginałem. Nowy plik regionu sprawdzamy w pamięci: zmienione chunki mają mieć nową treść, a pozostałe te same bajty w tym samym miejscu.
+4. **Układ pliku jak w grze:** chunk, który się mieści, zostaje na miejscu, a większy idzie na koniec pliku. Ponad 255 sektorów: osobny plik `c.X.Z.mcc`. Zmienionym chunkom ustawiamy czas zapisu.
+5. **Kopia:** tylko pliki, które zmienimy (z ich `.mcc`), w tych samych podfolderach, w `<świat>_kopia_<data>` obok świata. W `saves` taka kopia nie pojawia się na liście światów, bo nie ma `level.dat`.
+6. **Raport:** wiersz na każdego NPC, np. `region\r.-1.0.mca: Adept (-246 66 181)`, a także fragmenty, których nie dało się odczytać.
+7. **Duże światy:** pliki czytamy równolegle (rozpakowywanie zlib działa poza GIL), a konsola przy ponad 100 plikach pokazuje postęp co 10%.
 
 ---
 
@@ -729,6 +757,11 @@ Przy kolejnych uruchomieniach konsola jest gotowa po około sekundzie. Nie ma me
   - kopia powstaje przed zmianami;
   - zamiana nie rusza innych pól ani końców linii;
   - drugie uruchomienie niczego nie zmienia.
+- **Migracja świata:**
+  - NBT: plik wzorcowy `hello_world.nbt`, wszystkie typy, zmodyfikowane UTF-8 Javy, odrzucanie uszkodzonych danych;
+  - regiony: chunk zostaje w miejscu albo idzie na koniec, pliki `.mcc`, uszkodzony układ pliku;
+  - sztuczny świat: NPC w chunkach, w spawnerze, jadący na zombie, w Netherze, w ekwipunku gracza, w `.mcc` i w `linkednpcs`; zmieniają się tylko linki, kopia ma tylko zmienione pliki, uszkodzony chunk trafia do raportu;
+  - świat otwarty w innym procesie: program odmawia, a w trakcie zmian drugi proces nie zajmie świata.
 - **Integracyjne** w `Norundria_skins`, na tymczasowych gałęziach `test-*` (bez osobnego repo testowego):
   - test tworzy gałąź od `main`, ustawia na nią `GITHUB_BRANCH`, a na końcu ją usuwa;
   - **nigdy nie pisze na `main`**: skrypt testowy odmawia działania, gdy gałąź to `main`;
@@ -758,6 +791,7 @@ Przy kolejnych uruchomieniach konsola jest gotowa po około sekundzie. Nie ma me
 | **5. Pomocnik w przeglądarce** | serwer, galeria, szczegóły z 3D, dodawanie, `galeria.bat` | wszystko z rozdziału 10 działa | ✔ |
 | **6. Edytor** | klonowanie, edytor MVP, zapis jako nowy skin | zmieniony skin trafia do repo z polem `parent` | ✔ |
 | **7. Integralność i porządek** | rejestr, przywracanie, kopia zapasowa, alerty, ukrywanie znacznikiem | usunięcie zostaje wykryte i odwrócone | ✔ sprawdzone na gałęzi testowej |
+| **Dodatek: migracja świata** | `nbt.py`, `world.py`, `:migruj` z folderem świata | NPC postawione w świecie dostają linki z GitHuba, reszta plików bez zmian | ✔ kopia świata Test: 2 NPC zmienione, reszta bajt w bajt |
 | **Dodatek: skrót klawiszowy** | `HOTKEY`, odczyt schowka, ikonka przy zegarze, tryb w tle, autostart | skopiowany adres obrazka + skrót = link w schowku, bez czarnego okna | ✔ prawdziwe naciśnięcie klawiszy: link po 1,8–2,0 s (gałąź testowa) |
 | **8. Opcje** | tryb pancerny, `.exe`, malowanie po modelu 3D, rozmiar pędzla | według potrzeb | — |
 
@@ -781,6 +815,7 @@ Przy kolejnych uruchomieniach konsola jest gotowa po około sekundzie. Nie ma me
 | GitHub ogranicza raw przy dużym ruchu | skiny się nie ładują | każdy gracz pobiera skin raz; zapas: `LINK_STYLE=jsdelivr` |
 | Klucz fine-grained działa tylko dla jednego właściciela zasobów | inni nie wystawią sobie klucza sami | klucze wystawiasz Ty (potwierdzone) |
 | Właściciel wyłączy ruleset | ochrona słabnie | ostrzeżenie w programie, cotygodniowa kontrola, kopie zapasowe |
+| Zmiana plików świata przy włączonym serwerze | serwer nadpisze zmiany albo uszkodzi plik | blokada `session.lock` (od 1.16), kopia zmienianych plików, kontrola bajt w bajt przed zapisem |
 | Testy działają w tym samym repo co prawdziwe skiny | błąd w teście mógłby zostawić śmieci na `main` na zawsze | testy tylko na gałęziach `test-*`, blokada zapisu na `main` w skrypcie testowym |
 | Zmiany w API GitHuba albo w skinview3d | coś przestaje działać | wersje przypięte w `uv.lock` i `vendor/`; testy integracyjne |
 
@@ -801,13 +836,13 @@ Przy kolejnych uruchomieniach konsola jest gotowa po około sekundzie. Nie ma me
 | Szybkość | ~2 s w konsoli; tryb szybki zamiast PR (zaakceptowany) |
 | Repozytoria | kod w `Norundria_skins_system` (założone), skiny w `Norundria_skins`; `CustomNpcFixer` bez zmian |
 | Testy | bez repo testowego, na gałęziach `test-*` |
+| Migracja NPC w świecie | tak: pliki regionów i `.dat`, od wersji 1.5 (dawne pytanie Q3) |
 
 **Otwarte** (program jest zbudowany według rekomendacji; każdą można jeszcze zmienić)
 
 | # | Pytanie | Przyjęte |
 |---|---|---|
 | Q2 | Co znaczy „stary klucz w pliku env”? Zrozumiałem: strona ma używać tego samego klucza z `.env` co konsola, bez PIN-u. Czy chodziło też o zachowanie nazwy zmiennej `API_KEY` z dawnej wersji? | nowa nazwa `GITHUB_TOKEN`; stara `API_KEY` rozpoznawana (rozdział 12) |
-| Q3 | Czy wystarczy migracja plików klonów (jak w wersji 1.0), czy trzeba też zmienić NPC już postawione w świecie (pliki regionu)? | tylko klony; NPC w świecie można odświeżyć z klonów |
 | Q4 | Domyślny styl linku: `raw` (~103 znaki) czy niezniszczalny `commit` (~139)? | `raw`; `commit` jako domyślny, jeśli Faza 0 pokaże, że pole przyjmuje 139 znaków, a wolisz pewność ponad krótszy link |
 
 ---
