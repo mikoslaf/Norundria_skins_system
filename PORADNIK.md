@@ -430,6 +430,7 @@ Skinów **nie da się usunąć ani podmienić** przez program, nawet jeśli masz
 - **Sprawdzanie:** wpisz `:sprawdz` albo na stronie wejdź w **Narzędzia** i kliknij **Sprawdź repozytorium**. Program porównuje skiny w repozytorium z tymi, które Twój komputer już kiedyś widział, i sprawdza, czy ochrona przed usuwaniem jest włączona. Jeśli wszystko jest w porządku, zobaczysz napis „Nic nie zniknęło”.
 - **Gdy czegoś brakuje:** program pokaże listę i zapyta, czy wgrać te pliki z powrotem (na stronie: przycisk **Wgraj je z powrotem**). Do tego potrzebny jest klucz. Zmienionych plików program nie nadpisze: przywróci je strażnik albo administrator.
 - **Kopia zapasowa:** wpisz `:kopia` albo kliknij **Narzędzia → Pobierz kopię zapasową**. Wszystkie skiny trafią do jednego pliku ZIP w folderze `data\backup`. Warto zrobić to raz na jakiś czas.
+- **Historia wysyłek:** w galerii na dole **Narzędzi** są wszystkie skiny wysłane z tego komputera, po 50 na stronie, najnowsze na pierwszej. Strony zmieniasz przyciskami nad tabelą i pod nią. Ostatnie 10 pokazuje też polecenie `:historia`, a całą historię otworzysz w Excelu z pliku `data\history.csv`.
 
 ---
 

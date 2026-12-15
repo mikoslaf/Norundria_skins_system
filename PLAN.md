@@ -657,7 +657,7 @@ Gdy podany folder zawiera `level.dat`, `:migruj` traktuje go jako świat. Przebi
   - dane: nazwa, folder, wymiary, model, data, „Dodane przez” (link do grupy w galerii), źródło, „sklonowany z …”;
   - przyciski: Kopiuj link · Kopiuj link stały (styl `commit`) · Pobierz PNG · Klonuj i edytuj · Otwórz na GitHubie.
 - **Dodaj:** link albo plik → podgląd 3D → nazwa i folder → Wyślij → link po około 2 s.
-- **Narzędzia:** panel „Konto na tym komputerze” (nick i stan klucza z datą wygaśnięcia; przyciski „Zmień nick”, „Zmień klucz”, „Utwórz skróty na pulpicie”, gdy ich brak, i „Usuń klucz z tego komputera”, który po potwierdzeniu usuwa klucz razem z nickiem), sprawdzanie integralności, kopia zapasowa, historia wysyłek, raporty migracji.
+- **Narzędzia:** panel „Konto na tym komputerze” (nick i stan klucza z datą wygaśnięcia; przyciski „Zmień nick”, „Zmień klucz”, „Utwórz skróty na pulpicie”, gdy ich brak, i „Usuń klucz z tego komputera”, który po potwierdzeniu usuwa klucz razem z nickiem), sprawdzanie integralności, kopia zapasowa, historia wysyłek po 50 wpisów na stronie (najnowsze na pierwszej; przyciski stron nad i pod tabelą; numer strony zostaje po przerysowaniu Narzędzi), raporty migracji.
 - **Pasek stanu:** wyłączona ochrona repo, brakujące skiny, zbliżające się wygaśnięcie klucza, nowa wersja programu. Stan odświeża się po powrocie do karty, więc klucz albo nick wpisany (albo usunięty) w czarnym oknie od razu zmienia stronę. Brak klucza albo nicku to nie ostrzeżenie, tylko ekran powitalny.
 
 **Technika:**
@@ -686,7 +686,7 @@ Gdy podany folder zawiera `level.dat`, `:migruj` traktuje go jako świat. Przebi
 | POST | `/api/preview` | podgląd linku przed wysłaniem |
 | POST | `/api/import/url` · `/file` · `/pixels` | wysłanie z linku, pliku albo z edytora (`parent`) |
 | POST | `/api/skins/{id}/hide` | ukrycie (dodanie znacznika) |
-| GET | `/api/history` | historia wysyłek |
+| GET | `/api/history?page=` | jedna strona historii wysyłek (50 wpisów, od 1, najnowsze na pierwszej): `rows`, `page`, `pages`, `total`, `per_page`; numer spoza zakresu daje najbliższą stronę |
 | POST | `/api/tools/check` · `/restore` · `/backup` · `/shortcuts` | sprawdzenie, przywrócenie, kopia zapasowa, skróty na pulpicie |
 | GET | `/api/drafts` | szkice edytora z dysku, bez pikseli, najnowszy pierwszy |
 | GET | `/api/drafts/{id}` | szkic z pikselami (base64); 404, gdy go nie ma |

@@ -8,7 +8,7 @@ from conftest import make_image, make_skin
 from fastapi.testclient import TestClient
 from PIL import Image
 
-from norundria_skins import imaging
+from norundria_skins import history, imaging
 from norundria_skins.app import App
 from norundria_skins.web.server import create_app
 from norundria_skins.web.thumbnails import front_view
@@ -53,6 +53,26 @@ def test_listing_and_files(client, one_skin):
     assert client.get("/api/skins/000000000000").status_code == 404
     assert client.get("/api/folders").json() == {"default": "npc", "folders": ["npc"]}
     assert client.get("/api/history").json()["rows"][0]["nazwa"] == "Kowal Józek"
+
+
+def test_history_comes_in_pages_of_50(client, settings):
+    for number in range(1, 121):
+        history.record(settings.data_dir, f"https://example.com/{number}.png",
+                       f"https://raw.example/{number}.png", "npc", f"Skin {number}")
+    first = client.get("/api/history").json()
+    assert (first["page"], first["pages"], first["total"], first["per_page"]) == (1, 3, 120, 50)
+    assert len(first["rows"]) == 50 and [row["nazwa"] for row in first["rows"][:2]] == ["Skin 120", "Skin 119"]
+    second = client.get("/api/history?page=2").json()
+    assert [second["rows"][0]["nazwa"], second["rows"][-1]["nazwa"]] == ["Skin 70", "Skin 21"]
+    last = client.get("/api/history?page=3").json()
+    assert len(last["rows"]) == 20 and last["rows"][-1]["nazwa"] == "Skin 1"
+    assert client.get("/api/history?page=99").json()["page"] == 3  # np. zapamiętany numer: najbliższa strona
+    assert client.get("/api/history?page=0").json()["page"] == 1
+    assert client.get("/api/history?page=x").status_code == 422
+
+
+def test_empty_history_has_one_page(client):
+    assert client.get("/api/history").json() == {"rows": [], "page": 1, "pages": 1, "total": 0, "per_page": 50}
 
 
 @pytest.mark.parametrize("headers,status", [

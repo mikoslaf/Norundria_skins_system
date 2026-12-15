@@ -5,6 +5,7 @@ from datetime import datetime
 from pathlib import Path
 
 HISTORY_FIELDS = ("data", "zrodlo", "link", "folder", "nazwa", "uwagi")
+PER_PAGE = 50  # wpisów na stronie historii w galerii: kilkaset wierszy naraz to długie czekanie
 
 
 def _safe(value) -> str:
@@ -31,11 +32,26 @@ def record(data_dir: Path, source: str, link: str, folder: str, name: str, note:
         pass  # np. plik otwarty w Excelu: historia nie może zatrzymać wysyłania
 
 
-def read_history(data_dir: Path, limit: int = 200) -> list[dict]:
-    """Najnowsze wpisy na początku."""
+def _newest_first(data_dir: Path) -> list[dict]:
     path = data_dir / "history.csv"
     if not path.is_file():
         return []
     with path.open(newline="", encoding="utf-8-sig") as handle:
         rows = list(csv.DictReader(handle, delimiter=";"))
-    return rows[::-1][:limit]
+    return rows[::-1]
+
+
+def read_history(data_dir: Path, limit: int = 200) -> list[dict]:
+    """Najnowsze wpisy na początku."""
+    return _newest_first(data_dir)[:limit]
+
+
+def history_page(data_dir: Path, page: int, per_page: int = PER_PAGE) -> dict:
+    """Jedna strona historii, liczona od 1; na pierwszej są najnowsze wpisy. Numer spoza zakresu daje
+    najbliższą istniejącą stronę (np. zapamiętany numer, gdy wpisów jest mniej)."""
+    rows = _newest_first(data_dir)
+    pages = max(1, -(-len(rows) // per_page))
+    page = min(max(page, 1), pages)
+    start = (page - 1) * per_page
+    return {"rows": rows[start:start + per_page], "page": page, "pages": pages, "total": len(rows),
+            "per_page": per_page}

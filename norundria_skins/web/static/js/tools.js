@@ -1,13 +1,14 @@
 // Konto (klucz i nick), stan programu, kontrola repozytorium, kopia zapasowa i historia wysyłek.
 import { get, postJson } from "./api.js";
 import { accountForm } from "./setup.js";
-import { h, toast, webUrl } from "./ui.js";
+import { h, pageNumbers, toast, webUrl } from "./ui.js";
 
 const list = (paths) => h("ul", {}, paths.map((path) => h("li", {}, path)));
+const link = (value) => (webUrl(value) ? h("a", { href: value, target: "_blank", rel: "noopener noreferrer" }, value) : value);
+let historyPage = 1; // zostaje, gdy Narzędzia się przerysują (np. po zmianie nicku)
 
 export async function toolsView(root, status, refreshStatus) {
-  const { rows } = await get("/api/history");
-  const link = (value) => (webUrl(value) ? h("a", { href: value, target: "_blank", rel: "noopener noreferrer" }, value) : value);
+  const history = await historyPanel();
   const output = h("div", { class: "output" });
 
   /** Uruchamia działanie, blokując przycisk i pokazując wynik albo błąd pod spodem. */
@@ -69,14 +70,77 @@ export async function toolsView(root, status, refreshStatus) {
         h("button", { type: "button", onclick: check }, "Sprawdź repozytorium"),
         h("button", { type: "button", onclick: backup }, "Pobierz kopię zapasową")),
       output),
-    h("h2", {}, "Historia wysyłek"),
-    rows.length
-      ? h("table", {},
-          h("thead", {}, h("tr", {}, ["Data", "Nazwa", "Folder", "Link", "Źródło", "Uwagi"].map((title) => h("th", {}, title)))),
-          h("tbody", {}, rows.map((row) => h("tr", {},
-            h("td", {}, row.data), h("td", {}, row.nazwa), h("td", {}, row.folder),
-            h("td", {}, link(row.link)), h("td", {}, link(row.zrodlo)), h("td", {}, row.uwagi)))))
-      : h("p", { class: "muted" }, "Na tym komputerze nie wysłano jeszcze żadnego skina."));
+    history);
+}
+
+/** Historia wysyłek po PER_PAGE wpisów (serwer podaje jedną stronę), z przyciskami stron nad i pod tabelą. */
+async function historyPanel() {
+  const place = h("section", { class: "history" });
+  let asked = 0; // odpowiedź na wcześniejsze kliknięcie nie nadpisze nowszej strony
+
+  async function show(page, clicked) {
+    const current = ++asked;
+    place.querySelectorAll(".pager button").forEach((button) => (button.disabled = true));
+    let data;
+    try {
+      data = await get(`/api/history?page=${page}`);
+    } catch (error) {
+      if (current !== asked) return;
+      if (!clicked) throw error; // pierwsze wczytanie: błąd pokaże cały widok
+      toast(error.message, true);
+      place.querySelectorAll(".pager button").forEach((button) => (button.disabled = button.dataset.off === "1"));
+      return;
+    }
+    if (current !== asked) return;
+    historyPage = data.page;
+    place.replaceChildren(h("h2", {}, "Historia wysyłek"), ...historyContent(data, show));
+    if (clicked) { // ta sama pozycja przycisku po zmianie strony, żeby dało się dalej klikać albo używać klawiatury
+      place.scrollIntoView({ block: "start" });
+      const buttons = place.querySelectorAll(`.pager[data-place="${clicked.place}"] button`);
+      const same = [...buttons].find((button) => button.dataset.go === clicked.go && !button.disabled);
+      (same || place.querySelector(`.pager[data-place="${clicked.place}"] [aria-current]`))?.focus();
+    }
+  }
+
+  await show(historyPage);
+  return place;
+}
+
+function historyContent(data, show) {
+  if (!data.total) return [h("p", { class: "muted" }, "Na tym komputerze nie wysłano jeszcze żadnego skina.")];
+  const first = (data.page - 1) * data.per_page + 1;
+  const last = first + data.rows.length - 1;
+  const summary = data.pages > 1 ? `Wpisy ${first}–${last} z ${data.total}, najnowsze na początku.`
+    : `Wpisów: ${data.total}, najnowsze na początku.`;
+  return [
+    h("p", { class: "muted small" }, summary),
+    pager(data, show, "top"),
+    h("table", {},
+      h("thead", {}, h("tr", {}, ["Data", "Nazwa", "Folder", "Link", "Źródło", "Uwagi"].map((title) => h("th", {}, title)))),
+      h("tbody", {}, data.rows.map((row) => h("tr", {},
+        h("td", {}, row.data), h("td", {}, row.nazwa), h("td", {}, row.folder),
+        h("td", {}, link(row.link)), h("td", {}, link(row.zrodlo)), h("td", {}, row.uwagi))))),
+    pager(data, show, "bottom"),
+  ];
+}
+
+function pager(data, show, where) {
+  if (data.pages <= 1) return "";
+  const button = (label, page, go, props = {}) => {
+    const off = page < 1 || page > data.pages;
+    return h("button", {
+      type: "button", disabled: off, "data-go": go, "data-off": off ? "1" : "0",
+      onclick: () => show(page, { place: where, go }), ...props,
+    }, label);
+  };
+  return h("nav", { class: "pager", "data-place": where, "aria-label": "Strony historii" },
+    button("‹ Nowsze", data.page - 1, "prev", { title: "Poprzednia strona (nowsze wpisy)" }),
+    pageNumbers(data.page, data.pages).map((page) => (page === null
+      ? h("span", { class: "gap" }, "…")
+      : button(String(page), page, String(page), page === data.page
+        ? { class: "current", "aria-current": "page", "aria-label": `Strona ${page}, bieżąca` }
+        : { "aria-label": `Strona ${page}` }))),
+    button("Starsze ›", data.page + 1, "next", { title: "Następna strona (starsze wpisy)" }));
 }
 
 /** Nick, klucz i skróty na pulpicie. Zmiana otwiera formularz pod przyciskami. */

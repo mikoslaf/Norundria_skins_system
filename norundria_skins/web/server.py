@@ -297,8 +297,8 @@ def create_app(app: App) -> FastAPI:
         return {"created": True}
 
     @api.get("/api/history")
-    def upload_history():
-        return {"rows": history.read_history(settings.data_dir)}
+    def upload_history(page: int = 1):
+        return history.history_page(settings.data_dir, page)
 
     # ---------------------------------------------------------------- odczyt skinów
 

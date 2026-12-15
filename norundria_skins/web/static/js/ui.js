@@ -50,6 +50,23 @@ export async function copyAndTell(text, button) {
   }, 1500);
 }
 
+/**
+ * Numery stron do pokazania: pierwsza, ostatnia i dwie z każdej strony bieżącej; null to przerwa („…”).
+ * Przerwa zawsze zastępuje co najmniej dwie strony, bo „…” w miejscu jednej liczby nic nie oszczędza.
+ */
+export function pageNumbers(current, total) {
+  const wanted = new Set([1, total]);
+  for (let page = current - 2; page <= current + 2; page++) if (page >= 1 && page <= total) wanted.add(page);
+  const result = [];
+  for (const page of [...wanted].sort((a, b) => a - b)) {
+    const last = result.at(-1);
+    if (last !== undefined && page - last === 2) result.push(last + 1);
+    else if (last !== undefined && page - last > 2) result.push(null);
+    result.push(page);
+  }
+  return result;
+}
+
 export const webUrl = (url) => (/^https?:\/\//i.test(url || "") ? url : null);
 
 /** Adres galerii z wybraną osobą, np. „mikoslaf” albo „mikoslaf (ze świata)”. */
