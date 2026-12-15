@@ -19,6 +19,12 @@ from .naming import HIDDEN_PREFIX, parse_skin_path
 
 _PENDING_SECONDS = 600  # tyle pamiętamy świeżo dodany plik, którego drzewo GitHuba jeszcze nie pokazuje
 _ZIPBALL_THRESHOLD = 20
+WORLD = "world"  # source.type skinów z NPC postawionych w świecie (:migruj z folderem świata)
+WORLD_SUFFIX = "(ze świata)"
+
+
+def repo_owner(repo: str) -> str:
+    return repo.split("/", 1)[0]
 
 
 def git_blob_sha(data: bytes) -> str:
@@ -42,6 +48,20 @@ class Skin:
     @property
     def name(self) -> str:
         return self.meta.get("name") or self.slug or self.id
+
+    def person(self, owner: str) -> str:
+        """Nick osoby, która dodała skin. Puste pole mają tylko skiny sprzed obowiązkowego nicku,
+        a dodał je właściciel repozytorium. Bez wczytanych metadanych: pusty napis (nie wiadomo)."""
+        if not self.loaded:
+            return ""
+        return self.meta.get("uploaded_by") or owner
+
+    def group(self, owner: str) -> str:
+        """Grupa w galerii: nick, a dla skinów z migracji świata osobno „nick (ze świata)”."""
+        person = self.person(owner)
+        if person and self.meta.get("source", {}).get("type") == WORLD:
+            return f"{person} {WORLD_SUFFIX}"
+        return person
 
 
 class Catalog:

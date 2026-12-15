@@ -18,13 +18,13 @@ from pydantic import BaseModel, Field
 from starlette.concurrency import run_in_threadpool
 
 from .. import __version__, history, imaging, integrity
-from ..app import App, key_status, log_error
-from ..catalog import Skin
+from ..app import App, key_status, log_error, reload_from_env
+from ..catalog import Skin, repo_owner
 from ..config import LINK_STYLES
 from ..drafts import Draft, DraftError, Drafts
 from ..github_store import GitHubError
 from ..naming import github_page
-from ..uploader import NO_KEY, Result, UnusualSize, UploadError
+from ..uploader import NO_KEY, NO_NICK, Result, UnusualSize, UploadError
 from . import security, thumbnails
 
 APP_ID = "norundria-skins"
@@ -60,6 +60,7 @@ class Preview(BaseModel):
 
 def create_app(app: App) -> FastAPI:
     settings, catalog, uploader = app.settings, app.catalog, app.uploader
+    owner = repo_owner(settings.repo)  # do niego należą skiny sprzed obowiązkowego nicku
     drafts = Drafts(settings.data_dir)
     api = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
     protection = {"checked": None, "ok": True}
@@ -125,7 +126,8 @@ def create_app(app: App) -> FastAPI:
         return {
             "id": skin.id, "name": skin.name, "folder": skin.folder, "width": skin.width, "height": skin.height,
             "model": skin.meta.get("model", "unknown"), "created_at": skin.meta.get("created_at", ""),
-            "uploaded_by": skin.meta.get("uploaded_by", ""), "hidden": skin.hidden,
+            "uploaded_by": skin.meta.get("uploaded_by", ""), "uploader": skin.person(owner),
+            "group": skin.group(owner), "hidden": skin.hidden,
             "link": uploader.link(skin) if cheap else None,
         }
 
@@ -155,10 +157,14 @@ def create_app(app: App) -> FastAPI:
                 protection["checked"] = time.monotonic()
             except GitHubError:
                 pass
+        reload_from_env(app)  # klucz albo nick mogły dojść w czarnym oknie (:klucz, :nick)
         key = key_status(app)
+        nick = uploader.settings.uploader_name
         problems = list(settings.warnings)
         if not app.store.can_write:
             problems.append(f"{NO_KEY} Aby dodawać skiny, wpisz :klucz w czarnym oknie programu.")
+        elif not nick:
+            problems.append(NO_NICK)
         if not protection["ok"]:
             problems.append("Ochrona repozytorium jest wyłączona! Powiadom administratora.")
         if key.startswith("UWAGA"):
@@ -169,7 +175,7 @@ def create_app(app: App) -> FastAPI:
             problems.append(str(exc))
         registry = catalog.registry
         return {
-            "version": __version__, "repo": settings.repo, "can_write": app.store.can_write, "key": key,
+            "version": __version__, "repo": settings.repo, "can_write": app.store.can_write, "key": key, "nick": nick,
             "folder": settings.skin_folder, "link_style": settings.link_style, "problems": problems,
             "damaged": integrity.damaged(app.store, registry),
             "update": dataclasses.asdict(app.update) if app.update else None,
@@ -201,7 +207,7 @@ def create_app(app: App) -> FastAPI:
             raise UploadError(NO_KEY)
         skin = require(skin_id)
         catalog.load_details([skin])
-        integrity.hide(app.store, catalog, skin, settings.uploader_name)
+        integrity.hide(app.store, catalog, skin, uploader.settings.uploader_name)
         return {"hidden": True}
 
     @api.get("/api/history")
@@ -272,12 +278,14 @@ def create_app(app: App) -> FastAPI:
 
     @api.post("/api/import/url")
     def import_url(body: UrlImport):
+        reload_from_env(app)
         return imported(uploader.add_url(body.url, name=body.name, folder=body.folder, model=body.model,
                                          allow_unusual=body.allow_unusual))
 
     @api.post("/api/import/file")
     def import_file(file: UploadFile, name: str = Form(""), folder: str | None = Form(None),
                     model: str | None = Form(None), allow_unusual: bool = Form(False)):
+        reload_from_env(app)
         data = file.file.read(imaging.MAX_DOWNLOAD_BYTES + 1)
         if len(data) > imaging.MAX_DOWNLOAD_BYTES:
             raise UploadError("Plik jest za duży (limit 5 MB).")
@@ -286,6 +294,7 @@ def create_app(app: App) -> FastAPI:
 
     @api.post("/api/import/pixels")
     def import_pixels(body: PixelImport):
+        reload_from_env(app)
         if not body.name.strip():
             raise UploadError("Podaj nazwę nowego skina.")
         try:

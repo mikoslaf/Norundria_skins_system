@@ -98,6 +98,7 @@ def main(argv: list[str] | None = None) -> int:
     controller = start_tray(app, console)
     if checking:
         checking.join(timeout=3)
+    console.ensure_nick()
     console.greet()
     if problem:
         say(f"  ! {problem}")

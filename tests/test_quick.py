@@ -249,6 +249,19 @@ def test_key_typed_in_another_window_is_picked_up(settings, monkeypatch):
     assert outcome.ok and store.token == app.settings.token == "github_pat_nowy_klucz_123"
 
 
+def test_nick_typed_in_another_window_is_picked_up(settings, store, monkeypatch):
+    monkeypatch.delenv("NORUNDRIA_UPLOADER_NAME", raising=False)
+    settings = settings.__class__(**{**settings.__dict__, "uploader_name": ""})
+    catalog = Catalog(store, settings.data_dir, Registry(settings.data_dir, settings.repo, settings.branch))
+    app = App(settings, store, catalog, Uploader(settings, store, catalog))
+    sender, _ = sender_for(app, Clip(png=make_skin(seed=12)))
+    refused = sender.send()
+    assert not refused.ok and ":nick" in refused.text and not store.files
+
+    wizard.set_env_value(settings.env_file, "UPLOADER_NAME", "Kasia")  # :nick w czarnym oknie
+    assert sender.send().ok and app.uploader.settings.uploader_name == "Kasia"
+
+
 def test_copy_failure_is_reported_but_link_kept(app):
     def broken(_):
         raise pyperclip.PyperclipException("zajęty")

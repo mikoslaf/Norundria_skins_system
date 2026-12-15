@@ -52,6 +52,9 @@ export async function copyAndTell(text, button) {
 
 export const webUrl = (url) => (/^https?:\/\//i.test(url || "") ? url : null);
 
+/** Adres galerii z wybraną osobą, np. „mikoslaf” albo „mikoslaf (ze świata)”. */
+export const personLink = (group) => `#/?osoba=${encodeURIComponent(group)}`;
+
 export function formatDate(iso) {
   const date = new Date(iso);
   return Number.isNaN(date.getTime()) ? "" : date.toLocaleString("pl-PL", { dateStyle: "medium", timeStyle: "short" });

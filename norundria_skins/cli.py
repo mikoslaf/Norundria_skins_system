@@ -12,12 +12,12 @@ from pathlib import Path
 import pyperclip
 
 from . import history, integrity, migrate, wizard, world
-from .app import App, key_status, log_error
+from .app import App, key_status, log_error, use_nick
 from .drafts import Drafts
 from .github_store import GitHubError
 from .imaging import MAX_DOWNLOAD_BYTES, ImageError
 from .naming import normalize_folder
-from .uploader import NO_KEY, Result, UnusualSize, UploadError
+from .uploader import NO_KEY, NO_NICK, Result, UnusualSize, UploadError
 
 MODEL_NAMES = {"classic": "klasyczny", "slim": "smukły", "unknown": "nieznany"}
 YES = ("t", "tak", "y", "yes")
@@ -37,6 +37,7 @@ HELP = """
     :g               otwórz stronę z galerią w przeglądarce
     :historia        ostatnie wysłane skiny i ich linki
     :klucz           wpisz albo zmień klucz dostępu
+    :nick            wpisz albo zmień swój nick (zapisuje się przy skinach)
     :skroty          utwórz skróty do programu na pulpicie
     :ustawienia      otwórz plik ustawień (.env)
     :pomoc           ta lista
@@ -96,11 +97,16 @@ class Console:
                                 "Wpisz :sprawdz")
         except GitHubError as error:
             problems.append(str(error))
-        self.say(f"  Repo: {settings.repo} · folder: {self.folder} · klucz: {key_status(self.app)}")
+        nick = self.app.uploader.settings.uploader_name
+        writable = self.app.store.can_write
+        self.say(f"  Repo: {settings.repo} · folder: {self.folder} · klucz: {key_status(self.app)}"
+                 + (f" · nick: {nick or 'brak'}" if writable or nick else ""))
         for problem in problems:
             self.say(f"  ! {problem}")
         if not self.app.store.can_write:
             self.say(f"  ! {NO_KEY} Klucz wpisz poleceniem :klucz")
+        elif not nick:
+            self.say(f"  ! {NO_NICK}")
         if self.app.update:
             self.say(f"  ! Jest nowa wersja programu ({self.app.update.version}). Pobierz ją stąd:\n"
                      f"    {self.app.update.url}")
@@ -230,6 +236,8 @@ class Console:
             self.open_settings()
         elif name == "klucz":
             self.change_key()
+        elif name == "nick":
+            self.change_nick(argument)
         elif name == "historia":
             self.show_history()
         elif name in ("skroty", "skróty"):
@@ -254,6 +262,9 @@ class Console:
     def migrate_folder(self, argument: str) -> None:
         if not self.app.store.can_write:
             self.say(f"  × {NO_KEY}")
+            return
+        if not self.app.uploader.settings.uploader_name:
+            self.say(f"  × {NO_NICK}")
             return
         folder = argument.strip().strip("\"'") or str(self.app.settings.npc_folder or "")
         if not folder:
@@ -349,7 +360,43 @@ class Console:
         wizard.set_env_value(settings.env_file, "GITHUB_TOKEN", token)
         self.app.store.token = token  # działa od razu, także na stronie
         self.app.settings = replace(settings, token=token)
-        self.say(f"  √ Zapisano w pliku {settings.env_file.name}. Możesz od razu dodawać skiny.")
+        ready = " Możesz od razu dodawać skiny." if self.app.uploader.settings.uploader_name else ""
+        self.say(f"  √ Zapisano w pliku {settings.env_file.name}.{ready}")
+        self.ensure_nick()
+
+    def ensure_nick(self) -> None:
+        """Kto ma klucz, a nie ma nicku (np. ustawienia sprzed obowiązkowego nicku), podaje go od razu."""
+        if not self.app.store.can_write or self.app.uploader.settings.uploader_name:
+            return
+        self.say(f"\n  Podaj swój nick. {wizard.NICK_INFO}")
+        try:
+            self.save_nick(wizard.ask_nick(self.ask, self.say))
+        except (EOFError, KeyboardInterrupt):
+            self.say("\n  Bez nicku nie dodasz skinów. Podasz go poleceniem :nick")
+        except OSError as error:
+            self.say(f"  × Nie udało się zapisać nicku w pliku .env: {error.strerror or error}")
+
+    def change_nick(self, argument: str) -> None:
+        current = self.app.uploader.settings.uploader_name
+        nick = wizard.clean_name(argument.strip().strip("\"'"))
+        if not nick:
+            self.say(f"  {wizard.NICK_INFO}")
+            if current:
+                self.say(f"  Teraz: {current}. Skiny dodane wcześniej zostaną pod tym nickiem.")
+            try:
+                nick = wizard.ask_nick(self.ask, self.say, current)
+            except (EOFError, KeyboardInterrupt):  # Ctrl+C tylko porzuca zmianę, nie zamyka programu
+                self.say("\n  Nick bez zmian.")
+                return
+        if nick == current:
+            self.say(f"  Nick bez zmian: {nick}")
+            return
+        self.save_nick(nick)
+
+    def save_nick(self, nick: str) -> None:
+        wizard.set_env_value(self.app.settings.env_file, "UPLOADER_NAME", nick)
+        use_nick(self.app, nick)  # działa od razu, także na stronie i przy skrócie
+        self.say(f"  √ Twój nick: {nick}. Nowe skiny trafią w galerii do grupy „{nick}”.")
 
     def show_history(self) -> None:
         rows = history.read_history(self.app.settings.data_dir, limit=10)

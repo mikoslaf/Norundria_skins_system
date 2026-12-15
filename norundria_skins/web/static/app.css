@@ -41,8 +41,12 @@ button.active { border-color: var(--accent); color: var(--accent); }
 
 .toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 16px; }
 .toolbar input[type="search"] { flex: 1 1 220px; max-width: 360px; }
-.chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 16px; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: 10px; }
+.chips + .grid { margin-top: 16px; }
 .chips button { border-radius: 999px; padding: 3px 12px; font-size: 13px; }
+.chips .count { margin-left: 6px; color: var(--muted); font-size: 12px; }
+.chips button.active .count { color: inherit; }
+.chips-label { min-width: 52px; font-size: 13px; }
 .muted { color: var(--muted); }
 .spacer { flex: 1; }
 
@@ -54,6 +58,8 @@ button.active { border-color: var(--accent); color: var(--accent); }
 .card img { max-height: 200px; max-width: 100%; image-rendering: pixelated; }
 .card strong { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .card .info { font-size: 13px; }
+.card .person { display: block; max-width: 100%; margin-top: 2px; padding: 0; border: 0; background: none; color: var(--accent); font-size: 13px; text-align: left; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; cursor: pointer; }
+.card .person:hover { text-decoration: underline; }
 
 .columns { display: grid; grid-template-columns: 380px minmax(0, 1fr); gap: 24px; align-items: start; }
 @media (max-width: 800px) { .columns { grid-template-columns: minmax(0, 1fr); } }

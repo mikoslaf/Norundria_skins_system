@@ -15,6 +15,8 @@ from .github_store import FileExists
 from .naming import jsdelivr_link, normalize_folder, raw_link, skin_path, slug_from_source, slugify
 
 NO_KEY = "Brak klucza w pliku .env (GITHUB_TOKEN), więc działa tylko podgląd."
+NO_NICK = ("Bez nicku nie można dodawać skinów: zapisuje się przy każdym skinie, a galeria grupuje po nim skiny. "
+           "Wpisz go w czarnym oknie programu poleceniem :nick")
 _REFRESH_AGE = 15  # sekundy: tyle ufamy liście plików; kolizję i tak wykryje GitHub
 
 
@@ -169,6 +171,8 @@ class Uploader:
             if existing is None:
                 if not self.store.can_write:
                     raise UploadError(NO_KEY)
+                if not self.settings.uploader_name:
+                    raise UploadError(NO_NICK)
                 try:
                     commit, sha = self.store.create_file(
                         prepared.path, prepared.png, f"Dodano skin: {prepared.name} ({prepared.folder})")
@@ -230,6 +234,8 @@ class Uploader:
                 return skins
             if not self.store.can_write:
                 raise UploadError(NO_KEY)
+            if not self.settings.uploader_name:
+                raise UploadError(NO_NICK)
             files = {item.path: item.png for item in new.values()}
             commit, added = self.store.commit_files(files, message, progress)
             for path, sha in added.items():

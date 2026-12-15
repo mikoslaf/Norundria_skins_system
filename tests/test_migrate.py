@@ -1,6 +1,7 @@
 """Migracja plików klonów CustomNPC."""
 
 import csv
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -98,6 +99,14 @@ def test_apply_replaces_only_the_address(uploader, store, clones):
     assert statuses["https://i.imgur.com/removed-like.png"] == "pominięto: nietypowe wymiary 161×81"
 
 
+def test_clone_skins_stay_under_the_nick(uploader, store, clones):
+    migrate.apply(uploader, migrate.analyze(uploader, clones))
+    skins = uploader.catalog.skins()
+    uploader.catalog.load_details(skins)
+    assert len(skins) == 2 and {skin.meta["source"]["type"] for skin in skins} == {"migration"}
+    assert {skin.group("mikoslaf") for skin in skins} == {"Tester"}
+
+
 def test_second_run_finds_nothing_to_move(uploader, store, clones):
     migrate.apply(uploader, migrate.analyze(uploader, clones), include_unusual=True)
     before = snapshot(clones)
@@ -124,6 +133,14 @@ def test_console_requires_key(settings, store, uploader, clones):
     script = Script(f":migruj {clones}", ":koniec")
     Console(App(settings, store, uploader.catalog, uploader), ask=script.ask, say=script.say).run()
     assert "GITHUB_TOKEN" in script.text
+
+
+def test_console_requires_nick(settings, store, uploader, clones):
+    uploader.settings = replace(uploader.settings, uploader_name="")
+    before = snapshot(clones)
+    script = Script(f":migruj {clones}", ":koniec")
+    Console(App(settings, store, uploader.catalog, uploader), ask=script.ask, say=script.say).run()
+    assert ":nick" in script.text and snapshot(clones) == before and not store.files
 
 
 def test_silent_server_is_not_called_dead(settings, store, uploader, clones):

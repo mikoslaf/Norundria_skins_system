@@ -1,10 +1,20 @@
 # Norundria Skins — plan projektu
 
-> **Status:** Fazy 1–7, skrót klawiszowy, migracja świata i edytor HD z autozapisem zbudowane; test w grze (Faza 0) i wydanie paczki czekają na właściciela · **Wersja planu:** 1.6 · **Data:** 2026-12-15
+> **Status:** Fazy 1–7, skrót klawiszowy, migracja świata, edytor HD z autozapisem i grupy osób w galerii zbudowane; test w grze (Faza 0) i wydanie paczki czekają na właściciela · **Wersja planu:** 1.7 · **Data:** 2026-12-15
 > **Repozytorium skinów:** [mikoslaf/Norundria_skins](https://github.com/mikoslaf/Norundria_skins)
 > **Powiązane pliki:** [PORADNIK.md](PORADNIK.md) (dla użytkowników) · [.env.example](.env.example) (wzór ustawień)
 
 Ten dokument opisuje, **co** budujemy, **jak** to działa i **w jakiej kolejności** powstaje. Otwarte pytania są w [rozdziale 18](#18-decyzje-i-otwarte-pytania).
+
+## Co się zmieniło w wersji 1.7 (grupy osób w galerii)
+
+| Temat | Jak jest zbudowane |
+|---|---|
+| Grupy w galerii | wiersz „Osoba” z liczbą skinów przy każdej grupie, alfabetycznie. Grupa to nick z `uploaded_by`; wielkość liter jej nie dzieli, a etykieta ma najczęstszą pisownię. Wybrana osoba jest w adresie `#/?osoba=<nick>`. Nick na karcie i „Dodane przez” na stronie skina prowadzą do grupy, a wyszukiwarka zna grupy (rozdział 10) |
+| Skiny ze świata | nowy `source.type: "world"` (5.3) i osobna grupa „nick (ze świata)”. Skiny z Mob Clonera (`migration`) zostają pod samym nickiem |
+| Skiny sprzed nicku | puste `uploaded_by` oznacza właściciela repozytorium (`mikoslaf`): przed tą wersją skiny dodawał tylko on (126 skinów z migracji klonów). Plików nie przepisujemy, bo repo jest tylko do dopisywania |
+| Nick obowiązkowy | bez nicku nie da się dodać nowego skina: konsola, strona, skrót klawiszowy i migracja odmawiają z wyjaśnieniem. Skiny już obecne w repo i ich linki działają bez nicku. Program pyta o nick przy pierwszym uruchomieniu (gdy podano klucz), przy starcie, gdy jest klucz, a nie ma nicku, i po `:klucz`. Nowe polecenie `:nick` |
+| Inne okno | proces w tle i serwer strony czytają `.env` ponownie przed wysyłką i przy sprawdzaniu stanu, więc nick wpisany `:nick` w czarnym oknie działa od razu. Strona odświeża pasek stanu po powrocie do karty (najwyżej raz na 5 s) |
 
 ## Co się zmieniło w wersji 1.6 (skiny HD i autozapis w edytorze)
 
@@ -287,9 +297,11 @@ Metadane zapisujemy w bloku `iTXt` o kluczu `norundria` jako JSON w UTF-8. Zwyk�
 - `source.type` przyjmuje wartości:
   - `url`: skin z linku;
   - `file`: skin z dysku;
+  - `clipboard`: skin ze schowka (skrót klawiszowy);
   - `editor`: skin sklonowany i zmieniony, wtedy `parent` zawiera id oryginału;
-  - `migration`: skin z pliku NPC, wtedy dodatkowe pole `npc_file` zawiera nazwę pliku.
-- `uploaded_by` to pseudonim z `.env`. Jest widoczny publicznie.
+  - `migration`: skin z pliku klonu NPC, wtedy dodatkowe pole `npc_file` zawiera nazwę pliku;
+  - `world`: skin NPC postawionego w świecie (9.1), także z polem `npc_file`. W galerii ma osobną grupę „nick (ze świata)”.
+- `uploaded_by` to nick z `.env` (`UPLOADER_NAME`, do 40 znaków). Jest widoczny publicznie, a galeria grupuje po nim skiny. Od wersji 1.7 jest obowiązkowy przy dodawaniu. Puste pole mają tylko skiny sprzed tej wersji: galeria przypisuje je właścicielowi repozytorium (pierwsza część `GITHUB_REPO`, czyli `mikoslaf`). Tak samo traktuje PNG bez metadanych, które mógł wrzucić tylko ktoś z prawem zapisu w repo.
 - **Dlaczego nie osobny plik JSON?** Jeden plik to jedno zapytanie (~1,1 s) zamiast kilku. Do tego metadane nigdy nie odłączą się od obrazu.
 
 ### 5.4 Formaty
@@ -494,6 +506,7 @@ Norundria_skins_system/
 - Pliki w repo się nie zmieniają, więc cache nigdy nie wymaga unieważniania.
 - Odświeżanie: przy starcie, po każdym wysłaniu i w tle co 60 s, z ETag.
 - Puste repo, dla którego API zwraca 404 na drzewo, oznacza pusty katalog.
+- `Skin.person(owner)` to nick z `uploaded_by` albo właściciel repo, gdy pole jest puste; `Skin.group(owner)` dokleja do niego „(ze świata)” dla `source.type: "world"`. Skin bez wczytanych metadanych nie ma grupy.
 
 ---
 
@@ -501,7 +514,7 @@ Norundria_skins_system/
 
 ```
 Norundria Skins
-Repo: mikoslaf/Norundria_skins · folder: npc · klucz: OK (ważny do 2027-12-01)
+Repo: mikoslaf/Norundria_skins · folder: npc · klucz: OK (ważny do 2027-12-01) · nick: Miki
 Pomocnik w przeglądarce: http://localhost:8765  (wpisz :g, żeby otworzyć)
 Wklej link albo przeciągnij plik PNG do okna. Pomoc: :pomoc
 
@@ -536,7 +549,8 @@ Link do zamiany: https://i.imgur.com/xyz.png
 | `:migruj [ścieżka]` | migracja plików NPC (rozdział 9) |
 | `:sprawdz` | integralność repo i stan ochrony |
 | `:kopia` | kopia zapasowa |
-| `:klucz` | wpisanie lub zmiana klucza (sprawdzanego od razu) |
+| `:klucz` | wpisanie lub zmiana klucza (sprawdzanego od razu); bez nicku od razu pyta też o nick |
+| `:nick [nick]` | wpisanie lub zmiana nicku (zapis w `.env`, działa od razu także na stronie i przy skrócie) |
 | `:historia` | ostatnie wysłane skiny i ich linki |
 | `:skroty` | skróty na pulpicie |
 | `:ustawienia` | otwiera `.env` w Notatniku |
@@ -594,6 +608,7 @@ Gdy podany folder zawiera `level.dat`, `:migruj` traktuje go jako świat. Przebi
 5. **Kopia:** tylko pliki, które zmienimy (z ich `.mcc`), w tych samych podfolderach, w `<świat>_kopia_<data>` obok świata. W `saves` taka kopia nie pojawia się na liście światów, bo nie ma `level.dat`.
 6. **Raport:** wiersz na każdego NPC, np. `region\r.-1.0.mca: Adept (-246 66 181)`, a także fragmenty, których nie dało się odczytać.
 7. **Duże światy:** pliki czytamy równolegle (rozpakowywanie zlib działa poza GIL), a konsola przy ponad 100 plikach pokazuje postęp co 10%.
+8. **Grupa w galerii:** skiny ze świata mają `source.type: "world"`, więc w galerii trafiają do grupy „nick (ze świata)”, osobno od skinów dodanych ręcznie i z Mob Clonera.
 
 ---
 
@@ -609,18 +624,20 @@ Gdy podany folder zawiera `level.dat`, `:migruj` traktuje go jako świat. Przebi
 **Ekrany**, zaprojektowane pod komputer (mysz i klawiatura):
 
 - **Galeria:**
-  - siatka miniatur, wyszukiwarka (`/` przenosi do niej kursor), filtr folderów, sortowanie: najnowsze albo nazwa;
-  - na każdej karcie wymiary (64×64, 64×32, HD) i przycisk „Kopiuj link”;
+  - siatka miniatur, wyszukiwarka po nazwie, folderze i grupie (`/` przenosi do niej kursor), sortowanie: najnowsze albo nazwa;
+  - wiersz **Osoba**: „wszyscy” i grupy osób z liczbą skinów (5.3, 7.3), alfabetycznie, bez rozróżniania wielkości liter. Wybrana grupa jest w adresie `#/?osoba=<nick>` (`history.replaceState`, bez nowego wpisu w historii) i zostaje zapamiętana do przeładowania strony, jak folder. Nieznana osoba w adresie kasuje filtr;
+  - wiersz **Folder** z filtrem folderów;
+  - na każdej karcie wymiary (64×64, 64×32, HD), nick (kliknięcie pokazuje skiny tej grupy) i przycisk „Kopiuj link”;
   - wklejenie linku (**Ctrl+V**) w dowolnym miejscu strony otwiera „Dodaj” z tym linkiem;
   - przeciągnięcie pliku PNG na stronę też otwiera „Dodaj”.
 - **Szczegóły skina:**
   - podgląd 3D: obrót myszą, przybliżanie kółkiem;
   - przełączniki: animacja (stoi / idzie / biegnie), warstwa zewnętrzna, model klasyczny lub smukły;
-  - dane: nazwa, folder, data, autor, „sklonowany z …”;
+  - dane: nazwa, folder, wymiary, model, data, „Dodane przez” (link do grupy w galerii), źródło, „sklonowany z …”;
   - przyciski: Kopiuj link · Kopiuj link stały (styl `commit`) · Pobierz PNG · Klonuj i edytuj · Otwórz na GitHubie.
 - **Dodaj:** link albo plik → podgląd 3D → nazwa i folder → Wyślij → link po około 2 s.
 - **Narzędzia:** sprawdzanie integralności, kopia zapasowa, historia wysyłek, raporty migracji, stan klucza (data wygaśnięcia).
-- **Pasek stanu:** tryb tylko-podgląd, wyłączona ochrona repo, brakujące skiny, zbliżające się wygaśnięcie klucza.
+- **Pasek stanu:** tryb tylko-podgląd, brak nicku, wyłączona ochrona repo, brakujące skiny, zbliżające się wygaśnięcie klucza. Odświeża się po powrocie do karty, więc znika, gdy ktoś wpisze `:nick` albo `:klucz` w czarnym oknie. Przyciski wysyłania nie są wyłączane z powodu braku nicku: odmawia serwer (400 z wyjaśnieniem), bo stan na stronie mógłby być nieaktualny.
 
 **Technika:**
 
@@ -635,16 +652,16 @@ Gdy podany folder zawiera `level.dat`, `:migruj` traktuje go jako świat. Przebi
 |---|---|---|
 | GET | `/` i `/static/…` | aplikacja |
 | GET | `/api/ping` | czy to ten program (do wykrycia, że już działa) |
-| GET | `/api/status` | wersja, repo, tryb, klucz, ostrzeżenia, liczba brakujących skinów |
+| GET | `/api/status` | wersja, repo, tryb, klucz, `nick`, ostrzeżenia, liczba brakujących skinów; najpierw czyta ponownie `.env` |
 | GET | `/api/folders` | foldery i domyślny folder z `.env` |
-| GET | `/api/skins?hidden=` | lista skinów; szukanie i sortowanie robi przeglądarka |
+| GET | `/api/skins?hidden=` | lista skinów z polami `uploaded_by` (surowe), `uploader` (nick albo właściciel repo) i `group` (grupa w galerii); szukanie, grupy i sortowanie robi przeglądarka |
 | GET | `/api/skins/{id}` | metadane, źródło, link |
 | GET | `/api/skins/{id}/link?style=` | link `raw`, `commit` albo `jsdelivr` |
 | GET | `/api/skins/{id}/texture.png` | oryginalny PNG |
 | GET | `/api/skins/{id}/thumb.png` | miniatura: widok z przodu, obie warstwy |
 | GET | `/api/skins/{id}/pixels` | dokładne piksele RGBA dla edytora |
 | POST | `/api/preview` | podgląd linku przed wysłaniem |
-| POST | `/api/import/url` · `/file` · `/pixels` | wysłanie z linku, pliku albo z edytora (`parent`) |
+| POST | `/api/import/url` · `/file` · `/pixels` | wysłanie z linku, pliku albo z edytora (`parent`); bez nicku 400 z wyjaśnieniem |
 | POST | `/api/skins/{id}/hide` | ukrycie (dodanie znacznika) |
 | GET | `/api/history` | historia wysyłek |
 | POST | `/api/tools/check` · `/restore` · `/backup` | sprawdzenie, przywrócenie, kopia zapasowa |
@@ -723,7 +740,7 @@ Pełny, skomentowany wzór jest w [.env.example](.env.example). Program przy sta
 |---|---|---|
 | `GITHUB_TOKEN` | (puste) | osobisty klucz dostępu; puste oznacza tryb tylko-podgląd |
 | `SKIN_FOLDER` | `npc` | folder w `skins/`, do którego trafiają nowe skiny |
-| `UPLOADER_NAME` | (puste) | pseudonim zapisywany w metadanych, widoczny publicznie |
+| `UPLOADER_NAME` | (puste) | nick zapisywany w metadanych (`uploaded_by`), widoczny publicznie; obowiązkowy do dodawania skinów; spacje są skracane, do 40 znaków |
 | `NPC_FOLDER` | (puste) | domyślny folder z plikami klonów do migracji |
 | `WEB_PORT` | `8765` | port pomocnika w przeglądarce |
 | `GITHUB_REPO` | `mikoslaf/Norundria_skins` | repozytorium skinów |
@@ -753,7 +770,7 @@ Pełny, skomentowany wzór jest w [.env.example](.env.example). Program przy sta
 1. Ustawia w konsoli UTF-8.
 2. Sprawdza, czy jest `uv`. Jeśli go nie ma, pyta o zgodę i instaluje go oficjalnym instalatorem (`irm https://astral.sh/uv/install.ps1 | iex`).
 3. Uruchamia `uv sync`: `uv` sam pobiera Pythona i biblioteki do `.venv`. Nie trzeba ręcznie instalować Pythona ani zaznaczać „Add to PATH”.
-4. Jeśli nie ma `.env`, kopiuje `.env.example` do `.env` i pyta w konsoli o klucz (od razu go sprawdza), pseudonim i skróty na pulpicie.
+4. Jeśli nie ma `.env`, kopiuje `.env.example` do `.env` i pyta w konsoli o klucz (od razu go sprawdza), nick (obowiązkowy, jeśli podano klucz) i skróty na pulpicie. Przy kolejnych uruchomieniach program pyta o nick, gdy jest klucz, a nicku brak. `w_tle.bat` pokazuje wtedy zminimalizowane okno na czas pytania (autostart z Windows nie pyta).
 
 Przy kolejnych uruchomieniach konsola jest gotowa po około sekundzie. Nie ma menu, od razu można wklejać link, tak jak w poprzedniej wersji.
 
@@ -776,7 +793,7 @@ Przy kolejnych uruchomieniach konsola jest gotowa po około sekundzie. Nie ma me
 - **SSRF:** pobieramy obrazy tylko z adresów publicznych.
 - **Obrazy:** obowiązują limity rozmiaru i `MAX_IMAGE_PIXELS`, a dekoduje je wyłącznie Pillow.
 - **Strażnik:** jego kod jest w pliku workflow, chronionym przed kluczami użytkowników (W2, W4).
-- **Prywatność:** do publicznego repo trafiają tylko obraz, nazwa, pseudonim, link źródłowy i nazwa pliku NPC. Nie trafiają tam adresy IP, e-maile ani nazwy kont systemowych.
+- **Prywatność:** do publicznego repo trafiają tylko obraz, nazwa, nick, link źródłowy i nazwa pliku NPC. Nie trafiają tam adresy IP, e-maile ani nazwy kont systemowych.
 
 ---
 
@@ -791,8 +808,9 @@ Przy kolejnych uruchomieniach konsola jest gotowa po około sekundzie. Nie ma me
   - allowlista klienta GitHub: `DELETE`, `PUT` ze `sha` i `force: true` muszą rzucić wyjątek;
   - logika edytora w Node (`tests/js/`): układ tekstury, lustro, wypełnianie, cofanie, konwersja 64×32, zmiana rozdzielczości, pędzel HD, autozapis (kolejność zapisów, ponawianie, czekanie na program, porzucanie);
   - szkice na dysku: dokładne piksele (także kolory przezroczystych), odrzucanie starszej kopii, uszkodzone pliki, API z ochroną zapytań, przypomnienie w konsoli;
-  - HD: limit 2 000 000 B (szum 1024×1024 odrzucony z wyjaśnieniem), wysyłka skina 512×512 (smukły), uśredniona miniatura.
-- **W przeglądarce** (Edge bez okna, sterowany przez DevTools; skrypt poza repo): autozapis na dysku i w IndexedDB, zamknięty i znów uruchomiony program, pytanie przy zamykaniu karty, przeniesienie szkicu z `localStorage`, HD 256 i 1024 aż do wysyłki.
+  - HD: limit 2 000 000 B (szum 1024×1024 odrzucony z wyjaśnieniem), wysyłka skina 512×512 (smukły), uśredniona miniatura;
+  - nick i grupy: bez nicku nowy skin jest odrzucany (także partią w migracji), a znany przechodzi; osoba i grupa skina (puste pole → właściciel repo, świat → „(ze świata)”, bez metadanych → brak grupy); API z polami `uploader` i `group`; pasek stanu i odmowa bez nicku, nick z `.env` wpisany w innym oknie (strona i skrót); `:nick`, pytanie przy starcie, po `:klucz` i w kreatorze.
+- **W przeglądarce** (Edge bez okna, sterowany przez DevTools; skrypt poza repo): autozapis na dysku i w IndexedDB, zamknięty i znów uruchomiony program, pytanie przy zamykaniu karty, przeniesienie szkicu z `localStorage`, HD 256 i 1024 aż do wysyłki; grupy osób: chipy i liczniki, „Kasia” i „kasia” w jednej grupie, adres `#/?osoba=` (także z `&` i `ë`), „Dodane przez”, zapamiętany filtr, pasek stanu znikający po `:nick`.
 - **Migracja:**
   - przygotowane pliki klonów w formacie NBT-tekst: próba na sucho niczego nie zmienia;
   - kopia powstaje przed zmianami;
@@ -835,6 +853,7 @@ Przy kolejnych uruchomieniach konsola jest gotowa po około sekundzie. Nie ma me
 | **Dodatek: migracja świata** | `nbt.py`, `world.py`, `:migruj` z folderem świata | NPC postawione w świecie dostają linki z GitHuba, reszta plików bez zmian | ✔ kopia świata Test: 2 NPC zmienione, reszta bajt w bajt |
 | **Dodatek: skrót klawiszowy** | `HOTKEY`, odczyt schowka, ikonka przy zegarze, tryb w tle, autostart | skopiowany adres obrazka + skrót = link w schowku, bez czarnego okna | ✔ prawdziwe naciśnięcie klawiszy: link po 1,8–2,0 s (gałąź testowa) |
 | **Dodatek: HD i autozapis** | rozdzielczość i pędzel w edytorze, szkice na dysku i w przeglądarce, limit 2 000 000 B, miniatury HD | praca przetrwa zamknięcie karty i programu oraz wyłączenie komputera; skin HD trafia do repo | ✔ w Edge (1024×1024 płynnie); skin HD w grze na serwerze czeka na Ciebie |
+| **Dodatek: grupy osób** | nick obowiązkowy, `:nick`, grupy w galerii, `source.type: "world"` | każdy może przeglądać tylko skiny jednej osoby; skiny ze świata osobno; dawne skiny pod `mikoslaf` | ✔ testy i Edge |
 | **8. Opcje** | tryb pancerny, `.exe`, malowanie po modelu 3D, pędzel w 64×64 | według potrzeb | — |
 
 - **MVP to Fazy 0–3.** Wersja 1.0 to Fazy 0–7.
@@ -883,6 +902,9 @@ Przy kolejnych uruchomieniach konsola jest gotowa po około sekundzie. Nie ma me
 | Repozytoria | kod w `Norundria_skins_system` (założone), skiny w `Norundria_skins`; `CustomNpcFixer` bez zmian |
 | Testy | bez repo testowego, na gałęziach `test-*` |
 | Migracja NPC w świecie | tak: pliki regionów i `.dat`, od wersji 1.5 (dawne pytanie Q3) |
+| Nick | obowiązkowy do dodawania skinów (pytanie przy starcie i `:nick`); oglądanie działa bez klucza i bez nicku |
+| Grupy w galerii | po nicku, bez rozróżniania wielkości liter; skiny ze świata w grupie „nick (ze świata)”; skiny z migracji klonów pod samym nickiem |
+| Skiny sprzed nicku | należą do `mikoslaf` (właściciela repo); plików nie zmieniamy |
 
 **Otwarte** (program jest zbudowany według rekomendacji; każdą można jeszcze zmienić)
 

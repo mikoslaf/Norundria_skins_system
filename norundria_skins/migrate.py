@@ -17,6 +17,7 @@ from datetime import datetime
 from pathlib import Path
 
 from . import history, imaging, nbt, world
+from .catalog import WORLD
 from .naming import is_own_link
 from .uploader import Prepared, Uploader, UploadError
 
@@ -130,9 +131,11 @@ def analyze(uploader: Uploader, folder: Path, progress: Callable[[int, int], Non
         else:
             wanted.append(url)
 
+    kind = WORLD if plan.world else "migration"  # skiny ze świata mają w galerii osobną grupę
+
     def load(url: str) -> Prepared:
         place = name_source(plan.links[url])
-        return uploader.prepare(imaging.fetch_url(url, attempts=4), name=place.name, source_type="migration",
+        return uploader.prepare(imaging.fetch_url(url, attempts=4), name=place.name, source_type=kind,
                                 source_url=url, npc_file=place.path.name, allow_unusual=True)
 
     with ThreadPoolExecutor(max_workers=4) as pool:

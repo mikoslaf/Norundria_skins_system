@@ -53,7 +53,7 @@ Nie musisz instalować Pythona ani zakładać konta na GitHubie.
 5. **Pierwsze uruchomienie.** Jeśli program napisze, że musi pobrać program `uv`, wpisz `T` i naciśnij **Enter**. Potem poczekaj od 1 do 3 minut i nie zamykaj czarnego okna: program pobiera potrzebne składniki. Dzieje się tak tylko za pierwszym razem.
 6. **Trzy pytania.** Program zapyta w czarnym oknie:
    1. o **klucz** od administratora. Wklej go (**Ctrl+V** albo prawy przycisk myszy) i naciśnij **Enter**. Program od razu sprawdzi, czy klucz działa. Jeśli nie masz klucza, naciśnij sam **Enter**: będziesz mógł oglądać skiny i kopiować linki;
-   2. o **pseudonim**, który będzie widoczny publicznie przy Twoich skinach. Możesz nacisnąć sam **Enter**;
+   2. o **nick**, który będzie widoczny publicznie przy Twoich skinach. W galerii skiny są pogrupowane po nickach, więc Twoje skiny będą miały własną grupę. Jeśli wpisano klucz, nick jest obowiązkowy: bez niego nie da się dodawać skinów. Bez klucza program o nick nie pyta;
    3. czy utworzyć **skróty na pulpicie**. Naciśnij **Enter** (tak). Na pulpicie pojawią się „Norundria Skins”, „Norundria Galeria” i „Norundria w tle”.
 
 Gotowe. Od teraz uruchamiasz program skrótem z pulpitu.
@@ -64,12 +64,14 @@ Gotowe. Od teraz uruchamiasz program skrótem z pulpitu.
 
 **Klucz** wpiszesz albo zmienisz w każdej chwili: wpisz w czarnym oknie `:klucz`, naciśnij Enter i wklej klucz. Program sprawdzi go i od razu zacznie go używać.
 
+**Nick** zmienisz poleceniem `:nick` (albo od razu `:nick Kasia`). Nowy nick działa od razu, także na stronie i przy skrócie klawiszowym. Skiny dodane wcześniej zostają pod starym nickiem, bo plików w repozytorium nie da się zmienić (rozdział 12). Jeśli masz klucz, a nicku jeszcze nie, program zapyta o niego przy uruchomieniu.
+
 Pozostałe ustawienia są w pliku `.env` w folderze programu. Otworzysz go poleceniem `:ustawienia`. Każda linia wygląda tak: `NAZWA=wartość`. Linie zaczynające się od `#` to opisy, program je pomija.
 
 | Ustawienie | Co wpisać |
 |---|---|
 | `SKIN_FOLDER=` | folder na Twoje skiny, np. `npc`, `npc/miasto` albo `gracze`. Tylko małe litery, cyfry, `-` i `_`. |
-| `UPLOADER_NAME=` | Twój pseudonim. Będzie widoczny publicznie przy skinach, które dodasz. Możesz zostawić puste. |
+| `UPLOADER_NAME=` | Twój nick (do 40 znaków). Zapisuje się przy każdym dodanym skinie i jest widoczny publicznie. Bez niego nie da się dodawać skinów. Wygodniej wpisać go poleceniem `:nick`. |
 | `NPC_FOLDER=` | (opcjonalnie) folder z plikami NPC do zamiany starych linków (rozdział 7). |
 | `HOTKEY=` | skrót klawiszowy, domyślnie `ctrl+alt+v`. Np. `ctrl+shift+f9`. Wpisz `brak`, żeby go wyłączyć (rozdział 5). |
 | `GITHUB_TOKEN=` | klucz. Wygodniej wpisać go poleceniem `:klucz`. |
@@ -149,7 +151,7 @@ Skrót **Norundria w tle** (plik `w_tle.bat`) uruchamia program bez czarnego okn
 
 Ikonka pojawia się także przy zwykłym czarnym oknie. Wtedy program kończysz jak zwykle, zamykając okno (w menu nie ma pozycji **Zakończ**).
 
-Klucz wpisujesz w czarnym oknie poleceniem `:klucz` (rozdział 3), także gdy program działa w tle: program w tle sam użyje nowego klucza przy następnym naciśnięciu skrótu.
+Klucz i nick wpisujesz w czarnym oknie poleceniami `:klucz` i `:nick` (rozdział 3), także gdy program działa w tle: program w tle sam ich użyje przy następnym naciśnięciu skrótu.
 
 Ikonka i skrót należą zawsze do jednego uruchomienia programu. Jeśli program działa w tle, a otworzysz czarne okno, skrót dalej obsługuje program w tle (skiny trafiają wtedy do folderu z ustawień, nie z `:folder`), a okno o tym napisze.
 
@@ -163,6 +165,7 @@ Wolisz inny skrót? Wpisz go w ustawieniach, np. `HOTKEY=ctrl+shift+f9` (rozdzia
 | `:g` | otwiera pomocnika w przeglądarce |
 | `:historia` | pokazuje ostatnio wysłane skiny i ich linki |
 | `:klucz` | wpisuje albo zmienia klucz dostępu (rozdział 3) |
+| `:nick` | wpisuje albo zmienia Twój nick, który zapisuje się przy skinach (rozdział 3) |
 | `:skroty` | tworzy na pulpicie skróty do programu (także „Norundria w tle”) |
 | `:migruj` | zamienia stare linki w plikach NPC albo w całym świecie (rozdział 7) |
 | `:sprawdz` | sprawdza, czy wszystkie skiny są na miejscu (rozdział 13) |
@@ -184,6 +187,7 @@ Wolisz inny skrót? Wpisz go w ustawieniach, np. `HOTKEY=ctrl+shift+f9` (rozdzia
 | „Link prowadził do strony, użyto obrazka z niej” | Wszystko w porządku: program sam wziął obrazek ze strony. |
 | „…to nie jest plik skina (pewnie podgląd postaci)” | Strona pokazuje tylko obrazek postaci, a nie plik skina. Poszukaj na niej przycisku pobierania skina i skopiuj jego adres. |
 | „Brak klucza… działa tylko podgląd” | Nie wpisano klucza. Wpisz `:klucz` (rozdział 3). |
+| „Bez nicku nie można dodawać skinów” | Nie wpisano nicku. Wpisz `:nick` (rozdział 3). Skiny, które już są w repo, i ich linki działają także bez nicku. |
 | „Jest nowa wersja programu” | Możesz zaktualizować program (rozdział 14). |
 | „Z repo zniknęły lub zmieniły się skiny” | Wpisz `:sprawdz` (rozdział 13) i powiadom administratora. |
 
@@ -255,6 +259,8 @@ NPC, które już stoją w świecie, są zapisane w plikach świata, a nie w Mob 
    - zamienia linki. W plikach świata zmienia się tylko link do skina, a reszta zostaje dokładnie taka sama.
 5. W raporcie (`data\migracje`) każdy wiersz to jeden NPC: plik, imię i pozycja (x y z), stary link, nowy link i wynik.
 
+Skiny przeniesione ze świata mają w galerii osobną grupę z dopiskiem „ze świata”, np. **Kasia (ze świata)**, więc nie mieszają się ze skinami dodanymi ręcznie. Skiny z Mob Clonera trafiają do zwykłej grupy z Twoim nickiem.
+
 Program znajduje NPC w całym świecie: postawione, w spawnerach, w przedmiotach w ekwipunku graczy i w plikach CustomNPC w folderze świata (np. `customnpcs\linkednpcs`, a także `customnpcs\clones`, jeśli klony są w świecie). Klony zapisane poza folderem świata (np. `%APPDATA%\.minecraft\customnpcs\clones` w grze jednoosobowej) zmień osobno, tak jak opisano wyżej.
 
 > **Serwer na hostingu:** zatrzymaj serwer, pobierz folder świata (np. przez FTP), uruchom `:migruj` na pobranym folderze, a potem wgraj zmienione pliki z powrotem. Zmienione pliki to dokładnie te, które są w kopii.
@@ -269,13 +275,23 @@ Uruchom **`galeria.bat`** albo wpisz `:g` w konsoli. Przeglądarka otworzy stron
 
 W galerii możesz:
 
-- **szukać** skinów po nazwie (klawisz `/` przenosi kursor do wyszukiwarki) i **filtrować** je po folderze;
+- **szukać** skinów po nazwie albo nicku (klawisz `/` przenosi kursor do wyszukiwarki);
+- przeglądać skiny **jednej osoby**: kliknij jej nick w wierszu **Osoba** albo pod dowolnym skinem. Liczba przy nicku mówi, ile skinów dodała ta osoba. **wszyscy** pokazuje znowu wszystkie skiny;
+- **filtrować** skiny po folderze (wiersz **Folder**);
 - kliknąć **Kopiuj link** pod wybranym skinem (przycisk na chwilę zmieni się na „Skopiowano ✓”);
 - posortować skiny od najnowszych albo po nazwie;
 - kliknąć skin, żeby zobaczyć go **w 3D** (rozdział 9);
 - **wkleić link** (**Ctrl+V**) w dowolnym miejscu strony albo **przeciągnąć plik PNG** na stronę, żeby dodać nowy skin (rozdział 10).
 
-Przy każdym skinie widać jego wymiary (**64×64**, **64×32** albo **HD**).
+Przy każdym skinie widać jego wymiary (**64×64**, **64×32** albo **HD**) i nick osoby, która go dodała.
+
+Grupy w wierszu **Osoba**:
+
+- każda osoba ma grupę ze swoim nickiem. Wielkość liter nie ma znaczenia: „Kasia” i „kasia” to ta sama grupa;
+- skiny przeniesione ze świata (rozdział 7) mają osobną grupę, np. **Kasia (ze świata)**;
+- skiny dodane, zanim nick był obowiązkowy, należą do właściciela repozytorium (**mikoslaf**).
+
+Wybrana osoba jest w adresie strony, np. `http://localhost:8765/#/?osoba=Kasia`. Taki adres możesz zapisać w zakładkach.
 
 Jeśli w edytorze został niezapisany szkic (rozdział 11), nad skinami zobaczysz ramkę **Niedokończone szkice z edytora**. **Dokończ** otwiera szkic w edytorze, a **Porzuć** usuwa go na dobre.
 
@@ -301,6 +317,8 @@ Pod podglądem są przyciski:
 - **Klonuj i edytuj** (albo **Dokończ szkic**, jeśli masz niezapisane zmiany tego skina);
 - **Otwórz na GitHubie**;
 - **Ukryj w galerii** (rozdział 12).
+
+Obok są dane skina. **Dodane przez** to nick osoby, która go dodała. Kliknij go, żeby zobaczyć w galerii wszystkie skiny tej osoby.
 
 ---
 
@@ -430,6 +448,8 @@ Twój klucz (plik `.env`), historia, kopie i szkice edytora (folder `data`) nie 
 | Migracja świata: „Nie udało się odczytać fragmentów świata” | Część pliku świata jest uszkodzona albo zapisana sposobem, którego program nie zna (np. kompresja LZ4 z nowszych wersji gry). Jeśli były tam NPC, zostały bez zmian. Lista jest w raporcie (wynik „nie udało się odczytać”). |
 | Migracja: „Nie udało się zmienić plików” | Programowi nie udało się zapisać części plików, np. przez brak uprawnień. Te pliki zostały bez zmian, a powód jest w raporcie. Usuń przyczynę i uruchom `:migruj` jeszcze raz. |
 | Program prosi o klucz, a chcę tylko oglądać | Naciśnij sam Enter. Galeria, podgląd 3D i kopiowanie linków będą działać. |
+| „Bez nicku nie można dodawać skinów” (także jako żółty pasek na stronie) | Wpisz w czarnym oknie `:nick` i podaj swój nick. Pasek na stronie zniknie, gdy do niej wrócisz. |
+| Mam skiny pod złym nickiem | Skinów nie da się zmienić (rozdział 12), więc zostaną w tej grupie. Popraw nick poleceniem `:nick`: nowe skiny trafią już do dobrej grupy. |
 
 ---
 
@@ -440,6 +460,7 @@ Twój klucz (plik `.env`), historia, kopie i szkice edytora (folder `data`) nie 
 | **GitHub** | serwis internetowy, w którym przechowywane są skiny |
 | **Repozytorium (repo)** | „folder” na GitHubie, w którym leżą wszystkie skiny |
 | **Klucz dostępu (token)** | coś jak hasło dla programu. Pozwala dodawać skiny. Każda osoba ma własny |
+| **Nick** | Twoja nazwa w programie. Zapisuje się przy każdym dodanym skinie i jest widoczna publicznie. Galeria grupuje po niej skiny |
 | **Link raw** | bezpośredni link do pliku z obrazkiem. Taki link wkleja się w grze |
 | **Link stały** | dłuższy link przypięty do konkretnej wersji repozytorium. Działa zawsze, nawet gdyby ktoś usunął plik |
 | **Strażnik** | automat na GitHubie, który przywraca usunięte skiny |

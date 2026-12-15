@@ -98,11 +98,23 @@ def test_first_run_writes_answers(tmp_path, monkeypatch):
     assert "Skróty są na pulpicie" in script.text
 
 
+def test_first_run_with_key_needs_a_nick(tmp_path, monkeypatch):
+    (tmp_path / ".env.example").write_text("GITHUB_TOKEN=\nUPLOADER_NAME=\n", encoding="utf-8")
+    monkeypatch.setattr(wizard, "GitHubStore", fake_store([None]))
+    monkeypatch.setattr(wizard.sys, "platform", "linux")
+    script = Script(GOOD, "", " \"#", "Kasia")
+    wizard.first_run(tmp_path, script.ask, script.say)
+    assert load_settings(tmp_path, environ={}).uploader_name == "Kasia"
+    assert script.text.count("Bez nicku nie da się dodawać skinów") == 2
+
+
 def test_first_run_can_be_skipped(tmp_path, monkeypatch):
     (tmp_path / ".env.example").write_text("GITHUB_TOKEN=\n", encoding="utf-8")
     monkeypatch.setattr(wizard.sys, "platform", "linux")
-    wizard.first_run(tmp_path, *_io(Script("", "")))
+    script = Script("", "")
+    wizard.first_run(tmp_path, *_io(script))
     assert load_settings(tmp_path, environ={}).token == ""
+    assert "nick nie jest potrzebny" in script.text and script.answers == [""]  # bez klucza nie pytamy o nick
     wizard.first_run(tmp_path / "..", *_io(Script()))  # okno zamknięte w trakcie (EOF) też nie szkodzi
 
 

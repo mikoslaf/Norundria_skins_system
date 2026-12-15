@@ -128,6 +128,14 @@ def test_apply_changes_only_skin_links(uploader, store, test_world, tmp_path):
     assert statuses[f"{MAIN}: Nasz (3 64 3)"] == "już z GitHuba"
 
 
+def test_world_skins_have_their_own_group_in_the_gallery(uploader, store, test_world):
+    migrate.apply(uploader, migrate.analyze(uploader, test_world))
+    skins = uploader.catalog.skins()
+    uploader.catalog.load_details(skins)
+    assert len(skins) == 2 and {skin.meta["source"]["type"] for skin in skins} == {"world"}
+    assert {skin.group("mikoslaf") for skin in skins} == {"Tester (ze świata)"}
+
+
 def test_second_run_changes_nothing(uploader, store, test_world):
     migrate.apply(uploader, migrate.analyze(uploader, test_world))
     before = snapshot(test_world)

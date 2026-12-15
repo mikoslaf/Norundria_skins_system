@@ -1,10 +1,13 @@
 // Szczegóły jednego skina z podglądem 3D.
 import { get, postJson } from "./api.js";
 import { listDrafts } from "./drafts.js";
-import { MODEL_NAMES, copyAndTell, formatDate, h, sizeLabel, toast, webUrl } from "./ui.js";
+import { MODEL_NAMES, copyAndTell, formatDate, h, personLink, sizeLabel, toast, webUrl } from "./ui.js";
 import { viewerPanel } from "./viewer.js";
 
-const SOURCES = { url: "z linku", file: "z pliku", clipboard: "ze schowka", editor: "z edytora", migration: "migracja NPC" };
+const SOURCES = {
+  url: "z linku", file: "z pliku", clipboard: "ze schowka", editor: "z edytora",
+  migration: "migracja klonów NPC", world: "migracja NPC ze świata",
+};
 
 export async function detailsView(root, skinId, status) {
   root.replaceChildren(h("p", { class: "muted" }, "Ładuję…"));
@@ -38,7 +41,9 @@ export async function detailsView(root, skinId, status) {
     ["Wymiary", sizeLabel(skin.width, skin.height)],
     ["Model", MODEL_NAMES[skin.model] || skin.model],
     ["Dodano", formatDate(skin.created_at) || "—"],
-    ["Autor", skin.uploaded_by || "—"],
+    ["Dodane przez", skin.group
+      ? h("a", { href: personLink(skin.group), title: "Pokaż w galerii wszystkie skiny z tej grupy" }, skin.group)
+      : "—"],
     ["Źródło", webUrl(source.url)
       ? h("a", { href: source.url, target: "_blank", rel: "noopener noreferrer" }, source.url)
       : SOURCES[source.type] || "—"],

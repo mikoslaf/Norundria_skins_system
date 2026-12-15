@@ -146,6 +146,13 @@ def launch(base_dir: Path, quiet: bool, ask, say) -> int:
         if not quiet:
             tray.message_box("Norundria Skins już działa. Ikonka jest przy zegarze (czasem pod strzałką ^).")
         return 0
+    if settings.token and not settings.uploader_name and not quiet and sys.stdin.isatty():
+        tray.show_console()  # nick jest obowiązkowy przy wysyłaniu; bez niego skrót od razu by odmówił
+        say(f"\n  Podaj swój nick. {wizard.NICK_INFO}")
+        try:
+            wizard.set_env_value(settings.env_file, "UPLOADER_NAME", wizard.ask_nick(ask, say))
+        except (EOFError, KeyboardInterrupt, OSError):
+            say("\n  Bez nicku skrót nie doda skinu. Nick wpiszesz w czarnym oknie poleceniem :nick")
     # Nie pythonw ani DETACHED_PROCESS: pośrednik z .venv uruchamia zwykły python.exe, który wtedy dostaje
     # nowe, widoczne czarne okno. CREATE_NO_WINDOW daje konsolę bez okna, także procesom potomnym.
     command = [sys.executable, "-m", "norundria_skins", "--tlo"]

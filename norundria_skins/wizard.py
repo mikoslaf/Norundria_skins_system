@@ -86,6 +86,20 @@ def clean_name(raw: str) -> str:
     return " ".join("".join(char for char in raw if char.isprintable() and char not in "\"'#").split())[:40]
 
 
+NICK_INFO = ("Nick zapisuje się przy każdym dodanym skinie i jest widoczny publicznie. "
+             "W galerii skiny są pogrupowane po nickach.")
+
+
+def ask_nick(ask: Ask, say: Say, current: str = "") -> str:
+    """Pyta o nick, aż ktoś go poda (bez nicku nie da się dodawać skinów). Sam Enter zostawia obecny."""
+    while True:
+        prompt = f"Nick (Enter = zostaw „{current}”): " if current else "Nick (np. ten z Minecrafta): "
+        nick = clean_name(ask(prompt)) or current
+        if nick:
+            return nick
+        say("  × Bez nicku nie da się dodawać skinów.")
+
+
 def create_shortcuts(base_dir: Path, folder: Path | None = None,
                      items: tuple[Shortcut, ...] = SHORTCUTS) -> list[Path]:
     """Skróty do plików programu (domyślnie na pulpicie). Tylko Windows."""
@@ -116,7 +130,7 @@ def confirm(ask: Ask, question: str, default: bool) -> bool:
 
 
 def first_run(base_dir: Path, ask: Ask, say: Say) -> None:
-    """Tworzy .env ze wzoru i pyta o klucz, pseudonim i skróty."""
+    """Tworzy .env ze wzoru i pyta o klucz, nick i skróty."""
     env_file = base_dir / ".env"
     example = base_dir / ".env.example"
     env_file.write_bytes(example.read_bytes() if example.is_file() else b"GITHUB_TOKEN=\n")
@@ -132,10 +146,11 @@ def first_run(base_dir: Path, ask: Ask, say: Say) -> None:
             set_env_value(env_file, "GITHUB_TOKEN", token)
         else:
             say("  Bez klucza. Dodasz go później poleceniem :klucz")
-        say("\n2. Twój pseudonim zapisuje się przy dodanych skinach i jest widoczny publicznie.")
-        name = clean_name(ask("Pseudonim (Enter = pomiń): "))
-        if name:
-            set_env_value(env_file, "UPLOADER_NAME", name)
+        say(f"\n2. Twój nick. {NICK_INFO}")
+        if token:
+            set_env_value(env_file, "UPLOADER_NAME", ask_nick(ask, say))
+        else:
+            say("  Bez klucza nick nie jest potrzebny. Podasz go razem z kluczem.")
         if sys.platform == "win32":
             say("")
             if confirm(ask, f"3. Utworzyć na pulpicie skróty {SHORTCUT_NAMES}?", True):
@@ -145,6 +160,6 @@ def first_run(base_dir: Path, ask: Ask, say: Say) -> None:
                 except (OSError, subprocess.SubprocessError) as error:
                     say(f"  × Nie udało się utworzyć skrótów: {error}")
     except (EOFError, KeyboardInterrupt):
-        say("\n  Przerwano. Klucz wpiszesz później poleceniem :klucz")
+        say("\n  Przerwano. Brakujące ustawienia uzupełnisz poleceniami :klucz i :nick")
         return
     say("\nGotowe. Pozostałe ustawienia: polecenie :ustawienia")

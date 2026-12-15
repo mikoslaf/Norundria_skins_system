@@ -12,6 +12,7 @@ let status = { can_write: false, problems: [] };
 let pending = null; // link albo plik czekający na ekran „Dodaj”
 let cleanup = null;
 let renders = 0;
+let checked = 0; // kiedy ostatnio pytaliśmy serwer o stan
 
 const routes = [
   [/^#\/skin\/([0-9a-f]{12})$/, "gallery", (root, id) => detailsView(root, id, status)],
@@ -39,6 +40,7 @@ export async function render() {
 }
 
 export async function refreshStatus() {
+  checked = Date.now();
   try {
     status = await get("/api/status");
   } catch (error) {
@@ -78,4 +80,6 @@ document.addEventListener("drop", (event) => {
 });
 
 window.addEventListener("hashchange", render);
+// Klucz albo nick mogły dojść w czarnym oknie (:klucz, :nick): po powrocie do strony baner się odświeża.
+window.addEventListener("focus", () => { if (Date.now() - checked > 5000) refreshStatus(); });
 refreshStatus().then(render);

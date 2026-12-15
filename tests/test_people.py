@@ -1,0 +1,155 @@
+"""Nick osoby, która dodaje skiny, i grupy osób w galerii."""
+
+from dataclasses import replace
+
+import pytest
+from conftest import make_skin
+from fastapi.testclient import TestClient
+from test_cli import Script
+from test_quick import KeyedStore
+
+from norundria_skins import wizard
+from norundria_skins.app import App
+from norundria_skins.catalog import Catalog, Skin
+from norundria_skins.cli import Console
+from norundria_skins.config import load_settings
+from norundria_skins.integrity import Registry
+from norundria_skins.uploader import NO_NICK, UploadError, Uploader
+from norundria_skins.web.server import create_app
+
+CLIENT = {"X-Requested-With": "norundria"}
+OWNER = "mikoslaf"  # właściciel domyślnego repo mikoslaf/Norundria_skins
+
+
+@pytest.fixture(autouse=True)
+def clean_environment(monkeypatch):
+    for name in ("NORUNDRIA_GITHUB_TOKEN", "NORUNDRIA_UPLOADER_NAME"):
+        monkeypatch.delenv(name, raising=False)
+
+
+def build(settings, store, nick=""):
+    settings = replace(settings, uploader_name=nick)
+    catalog = Catalog(store, settings.data_dir, Registry(settings.data_dir, settings.repo, settings.branch))
+    return App(settings, store, catalog, Uploader(settings, store, catalog))
+
+
+@pytest.fixture
+def anonymous(settings, store):
+    """Klucz jest, nicku brak (np. ustawienia sprzed obowiązkowego nicku)."""
+    return build(settings, store)
+
+
+def client_for(app):
+    return TestClient(create_app(app), base_url=f"http://localhost:{app.settings.web_port}",
+                      raise_server_exceptions=False)
+
+
+# ---------------------------------------------------------------- nick przy dodawaniu
+
+def test_new_skins_need_a_nick_but_known_ones_do_not(anonymous, uploader, store):
+    known = uploader.add(lambda: make_skin(1))
+    with pytest.raises(UploadError, match=":nick"):
+        anonymous.uploader.add(lambda: make_skin(2))
+    assert anonymous.uploader.add(lambda: make_skin(1)).link == known.link
+    items = [anonymous.uploader.prepare(make_skin(seed), source_type="migration") for seed in (1, 3)]
+    with pytest.raises(UploadError, match=":nick"):
+        anonymous.uploader.upload_many(items, "Migracja")
+    assert anonymous.uploader.upload_many(items[:1], "Migracja")  # same znane: nick niepotrzebny
+    assert store.commits == 1 and len(store.files) == 1
+
+
+def test_nick_spaces_are_normalised(tmp_path):
+    (tmp_path / ".env").write_text("UPLOADER_NAME=  Kasia   Nowak  \n", encoding="utf-8")
+    assert load_settings(tmp_path, environ={}).uploader_name == "Kasia Nowak"
+
+
+# ---------------------------------------------------------------- grupy
+
+@pytest.mark.parametrize("meta,loaded,person,group", [
+    ({"uploaded_by": "Kasia", "source": {"type": "file"}}, True, "Kasia", "Kasia"),
+    ({"uploaded_by": "", "source": {"type": "migration"}}, True, OWNER, OWNER),  # sprzed obowiązkowego nicku
+    ({"uploaded_by": "Kasia", "source": {"type": "world"}}, True, "Kasia", "Kasia (ze świata)"),
+    ({"uploaded_by": "", "source": {"type": "world"}}, True, OWNER, f"{OWNER} (ze świata)"),
+    ({}, True, OWNER, OWNER),  # PNG bez metadanych, wrzucony ręcznie na GitHubie
+    ({"uploaded_by": "Kasia"}, False, "", ""),  # metadane jeszcze się nie wczytały
+])
+def test_person_and_group(meta, loaded, person, group):
+    skin = Skin("skins/npc/a--0123456789ab.png", "0" * 40, "npc", "a", "0123456789ab", meta=meta, loaded=loaded)
+    assert (skin.person(OWNER), skin.group(OWNER)) == (person, group)
+
+
+def test_gallery_gets_person_and_group(settings, store, uploader):
+    old = build(settings, store).uploader.prepare(make_skin(1), name="Stary", source_type="migration")
+    store.files[old.path] = old.png  # dodany, zanim nick był obowiązkowy
+    uploader.add(lambda: make_skin(2), name="Kowal")
+    uploader.upload_many([uploader.prepare(make_skin(3), name="Strażnik", source_type="world")], "Migracja")
+    client = client_for(App(settings, store, uploader.catalog, uploader))
+
+    skins = {skin["name"]: skin for skin in client.get("/api/skins").json()["skins"]}
+    assert {name: (skin["uploader"], skin["group"]) for name, skin in skins.items()} == {
+        "Stary": (OWNER, OWNER), "Kowal": ("Tester", "Tester"), "Strażnik": ("Tester", "Tester (ze świata)")}
+    assert skins["Stary"]["uploaded_by"] == ""
+    details = client.get(f"/api/skins/{skins['Strażnik']['id']}").json()
+    assert details["group"] == "Tester (ze świata)" and details["source"]["type"] == "world"
+
+
+def test_page_without_nick_explains_and_picks_up_nick_from_console(anonymous, store):
+    client = client_for(anonymous)
+    status = client.get("/api/status").json()
+    assert status["can_write"] and status["nick"] == "" and status["problems"] == [NO_NICK]
+    files = {"file": ("straz.png", make_skin(2))}
+    refused = client.post("/api/import/file", headers=CLIENT, files=files)
+    assert refused.status_code == 400 and refused.json()["error"] == NO_NICK and not store.files
+
+    wizard.set_env_value(anonymous.settings.env_file, "UPLOADER_NAME", "Kasia")  # :nick w czarnym oknie
+    status = client.get("/api/status").json()
+    assert status["nick"] == "Kasia" and status["problems"] == []
+    assert client.post("/api/import/file", headers=CLIENT, files=files).status_code == 200
+    [skin] = client.get("/api/skins").json()["skins"]
+    assert skin["group"] == "Kasia"
+
+
+# ---------------------------------------------------------------- konsola
+
+def test_console_asks_for_missing_nick_and_nick_command_changes_it(anonymous):
+    script = Script("", "  Kasia  ", ":nick", "", ":nick Ola", ":koniec")
+    console = Console(anonymous, ask=script.ask, say=script.say)
+    console.ensure_nick()
+    console.greet()
+    console.run()
+    assert "Bez nicku nie da się dodawać skinów" in script.text and "nick: Kasia" in script.text
+    assert "Nick bez zmian: Kasia" in script.text and "√ Twój nick: Ola" in script.text
+    assert anonymous.uploader.settings.uploader_name == anonymous.settings.uploader_name == "Ola"
+    assert load_settings(anonymous.settings.base_dir, environ={}).uploader_name == "Ola"
+
+
+def test_console_without_nick_does_not_send(anonymous, store, tmp_path):
+    source = tmp_path / "a.png"
+    source.write_bytes(make_skin(1))
+    script = Script(str(source), ":nick")
+    console = Console(anonymous, ask=script.ask, say=script.say)
+    console.greet()
+    console.run()
+    assert "nick: brak" in script.text and f"× {NO_NICK}" in script.text and not store.files
+    assert "Nick bez zmian." in script.text  # okno zamknięte przy pytaniu o nick nie psuje programu
+
+
+def test_nick_is_not_asked_without_key(settings, store):
+    store.can_write = False
+    app = build(settings, store)
+    script = Script()
+    console = Console(app, ask=script.ask, say=script.say)
+    console.ensure_nick()
+    console.greet()
+    assert "nick" not in script.text and ":klucz" in script.text
+
+
+def test_key_command_asks_for_nick(settings, monkeypatch):
+    monkeypatch.setattr(wizard, "ask_token", lambda *args, **kwargs: "github_pat_" + "C" * 30)
+    app = build(replace(settings, token=""), KeyedStore())
+    script = Script(":klucz", "Kasia", ":koniec")
+    Console(app, ask=script.ask, say=script.say).run()
+    assert app.store.can_write and app.uploader.settings.uploader_name == "Kasia"
+    assert "Możesz od razu dodawać skiny" not in script.text and "√ Twój nick: Kasia" in script.text
+    saved = load_settings(app.settings.base_dir, environ={})
+    assert saved.token == app.store.token and saved.uploader_name == "Kasia"
