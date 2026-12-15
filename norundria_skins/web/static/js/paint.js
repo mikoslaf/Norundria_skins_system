@@ -36,41 +36,76 @@ export class PixelBuffer {
   }
 }
 
-/** Jedno pociągnięcie: pamięta poprzednie kolory, żeby dało się je cofnąć. */
+/** Jedno pociągnięcie: pamięta poprzednie kolory, żeby dało się je cofnąć, i obszar zmian do odświeżenia. */
 export class Stroke {
   constructor(buffer) {
     this.buffer = buffer;
-    this.previous = new Map();
+    this.touched = new Uint8Array(buffer.pixels.length); // tablice zamiast Map: pędzel w HD to setki tysięcy pikseli
+    this.indices = [];
+    this.previous = [];
+    this.dirty = null;
   }
   set(index, value) {
-    const current = this.buffer.pixels[index];
+    const { pixels, width } = this.buffer;
+    const current = pixels[index];
     if (current === value) return;
-    if (!this.previous.has(index)) this.previous.set(index, current);
-    this.buffer.pixels[index] = value;
+    if (!this.touched[index]) {
+      this.touched[index] = 1;
+      this.indices.push(index);
+      this.previous.push(current);
+    }
+    pixels[index] = value;
+    const x = index % width;
+    const y = (index - x) / width;
+    const area = this.dirty;
+    if (!area) this.dirty = { left: x, top: y, right: x, bottom: y };
+    else {
+      area.left = Math.min(area.left, x);
+      area.right = Math.max(area.right, x);
+      area.top = Math.min(area.top, y);
+      area.bottom = Math.max(area.bottom, y);
+    }
+  }
+  /** Prostokąt {x, y, w, h} zmieniony od poprzedniego wywołania albo null. */
+  takeDirty() {
+    const area = this.dirty;
+    this.dirty = null;
+    return area && { x: area.left, y: area.top, w: area.right - area.left + 1, h: area.bottom - area.top + 1 };
   }
   finish() {
-    const changed = [...this.previous].filter(([index, value]) => this.buffer.pixels[index] !== value);
-    if (!changed.length) return null;
-    const indices = Int32Array.from(changed, ([index]) => index);
+    const { pixels } = this.buffer;
+    const kept = [];
+    this.indices.forEach((index, at) => { if (pixels[index] !== this.previous[at]) kept.push(at); });
+    if (!kept.length) return null;
+    const indices = Int32Array.from(kept, (at) => this.indices[at]);
     return {
       indices,
-      before: Uint32Array.from(changed, ([, value]) => value),
-      after: Uint32Array.from(indices, (index) => this.buffer.pixels[index]),
+      before: Uint32Array.from(kept, (at) => this.previous[at]),
+      after: Uint32Array.from(indices, (index) => pixels[index]),
     };
   }
 }
 
-/** Cofanie i ponawianie. Zmiana to albo lista pikseli, albo {replaced: true, before, after} (cały obraz). */
+const changeBytes = (change) => (change.replaced
+  ? change.before.bytes.length + change.after.bytes.length
+  : change.indices.length * 12);
+
+/** Cofanie i ponawianie. Zmiana to albo lista pikseli, albo {replaced: true, before, after} (cały obraz).
+ *  Oprócz liczby kroków pilnuje też pamięci, bo w HD jedno pociągnięcie bywa duże. */
 export class History {
-  constructor(limit = 100) {
+  constructor(limit = 100, budget = 256 * 1024 * 1024) {
     this.limit = limit;
+    this.budget = budget;
     this.done = [];
     this.undone = [];
   }
   push(change) {
     this.done.push(change);
-    if (this.done.length > this.limit) this.done.shift();
     this.undone = [];
+    let bytes = this.done.reduce((sum, item) => sum + changeBytes(item), 0);
+    while (this.done.length > 1 && (this.done.length > this.limit || bytes > this.budget)) {
+      bytes -= changeBytes(this.done.shift());
+    }
   }
   undo(buffer) { return this.#move(this.done, this.undone, "before", buffer); }
   redo(buffer) { return this.#move(this.undone, this.done, "after", buffer); }
@@ -105,6 +140,61 @@ export function paint(layout, stroke, x, y, value, { selection, mirror = false, 
   const other = mirror && mirrorPoint(layout, x, y);
   if (other) stroke.set(other[1] * layout.width + other[0], colour);
   return null;
+}
+
+/** Lewy górny róg kwadratu pędzla: kwadraty leżą na siatce swojej wielkości, więc pędzel o boku
+ *  równym skali HD maluje dokładnie jeden piksel zwykłego skina 64×64. */
+export const brushCorner = ([x, y], size) => [x - (x % size), y - (y % size)];
+
+/** Pędzel size×size (te same zasady co paint dla każdego piksela). */
+export function brush(layout, stroke, point, size, value, options) {
+  const [left, top] = brushCorner(point, size);
+  for (let y = top; y < Math.min(top + size, layout.height); y++) {
+    for (let x = left; x < Math.min(left + size, layout.width); x++) paint(layout, stroke, x, y, value, options);
+  }
+}
+
+/** Ta sama postać w innej rozdzielczości; boki zmieniają się tyle samo razy (całkowitą liczbę razy).
+ *  Powiększenie: każdy piksel staje się kwadratem, więc wygląd się nie zmienia.
+ *  Zmniejszenie: z każdego kwadratu zostaje jego najczęstszy kolor (przezroczyste liczą się razem). */
+export function rescale(buffer, width, height) {
+  const result = new PixelBuffer(width, height);
+  const source = buffer.pixels;
+  if (width >= buffer.width) {
+    const factor = width / buffer.width;
+    for (let y = 0; y < height; y++) {
+      const row = Math.floor(y / factor) * buffer.width;
+      for (let x = 0; x < width; x++) result.pixels[y * width + x] = source[row + Math.floor(x / factor)];
+    }
+    return result;
+  }
+  const factor = buffer.width / width;
+  const counts = new Map();
+  const first = new Map();
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      counts.clear();
+      first.clear();
+      let best = null;
+      let bestCount = 0;
+      for (let dy = 0; dy < factor; dy++) {
+        const row = (y * factor + dy) * buffer.width + x * factor;
+        for (let dx = 0; dx < factor; dx++) {
+          const value = source[row + dx];
+          const key = alphaOf(value) === 0 ? "clear" : value;
+          const count = (counts.get(key) || 0) + 1;
+          counts.set(key, count);
+          if (!first.has(key)) first.set(key, value);
+          if (count > bestCount) {
+            best = key;
+            bestCount = count;
+          }
+        }
+      }
+      result.pixels[y * width + x] = first.get(best);
+    }
+  }
+  return result;
 }
 
 /** Wiadro: spójny obszar tego samego koloru, nie dalej niż granica ściany. */
@@ -162,11 +252,15 @@ export function toModern(table, buffer) {
   return result;
 }
 
-/** Najczęstsze kolory skina (bez przezroczystych). */
+/** Najczęstsze kolory skina (bez przezroczystych). W dużym HD liczy co któryś piksel: wynik prawie ten sam. */
 export function palette(buffer, limit = 40) {
   const counts = new Map();
-  for (const value of buffer.pixels) {
-    if (alphaOf(value) > 0) counts.set(value, (counts.get(value) || 0) + 1);
+  const step = Math.max(1, Math.floor(buffer.width / 256));
+  for (let y = 0; y < buffer.height; y += step) {
+    for (let x = 0; x < buffer.width; x += step) {
+      const value = buffer.pixels[y * buffer.width + x];
+      if (alphaOf(value) > 0) counts.set(value, (counts.get(value) || 0) + 1);
+    }
   }
   const sorted = [...counts].sort((a, b) => b[1] - a[1]).map(([value]) => toHex(value));
   return [...new Set(sorted)].slice(0, limit);

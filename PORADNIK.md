@@ -179,6 +179,7 @@ Wolisz inny skrót? Wpisz go w ustawieniach, np. `HOTKEY=ctrl+shift+f9` (rozdzia
 | „Źródło to WEBP, zamieniono na PNG” | Strona podała obrazek w innym formacie. Program go poprawił, więc wszystko jest w porządku. |
 | „Źródło to JPEG (kompresja stratna)…” | Obrazek został wysłany, ale JPEG psuje ostrość pikseli. Jeśli masz oryginał PNG, użyj go. |
 | „To nie wygląda na skin Minecrafta… Wysłać mimo to? [t/N]” | Obrazek ma nietypowe wymiary. Wpisz `t`, jeśli to celowe (np. tekstura innego modelu). W innym przypadku naciśnij Enter. |
+| „…CustomNPC na serwerze nie pobierze skina większego niż 2 MB” | Plik jest za duży, więc NPC zostałby w grze bez skina. Program niczego nie wysłał. Zdarza się to tylko przy największych skinach HD (1024 px szerokości) pełnych drobnych szczegółów albo szumu. W edytorze wybierz mniejszą **Rozdzielczość** (rozdział 11) albo uprość obrazek. |
 | „Ten link nie prowadzi do obrazka” | Skopiowany został adres strony, na której program nie znalazł obrazka. Kliknij sam obrazek prawym przyciskiem i wybierz **Kopiuj adres obrazu**. |
 | „Link prowadził do strony, użyto obrazka z niej” | Wszystko w porządku: program sam wziął obrazek ze strony. |
 | „…to nie jest plik skina (pewnie podgląd postaci)” | Strona pokazuje tylko obrazek postaci, a nie plik skina. Poszukaj na niej przycisku pobierania skina i skopiuj jego adres. |
@@ -196,6 +197,8 @@ Wolisz inny skrót? Wpisz go w ustawieniach, np. `HOTKEY=ctrl+shift+f9` (rozdzia
    - Jeśli mod ma osobne opcje **Url** i **Url 64x64**, dla skinów 64×64 wybierz **Url 64x64**. Wymiary skina program pokazuje przy każdym wysłaniu i w galerii.
 4. Kliknij w pole i wklej link: **Ctrl+V**.
 5. Zamknij okno. Skin może pojawić się po kilku sekundach.
+
+Skiny **HD** (np. 128×128 albo 256×256) wklejasz tak samo. CustomNPC sam rozpozna ich rozdzielczość, a w grze postać ma ten sam rozmiar co ze zwykłym skinem, tylko drobniejsze szczegóły.
 
 Nazwy przycisków mogą się nieco różnić w zależności od wersji moda.
 
@@ -243,6 +246,8 @@ W galerii możesz:
 
 Przy każdym skinie widać jego wymiary (**64×64**, **64×32** albo **HD**).
 
+Jeśli w edytorze został niezapisany szkic (rozdział 11), nad skinami zobaczysz ramkę **Niedokończone szkice z edytora**. **Dokończ** otwiera szkic w edytorze, a **Porzuć** usuwa go na dobre.
+
 ---
 
 ## 9. Podgląd 3D
@@ -262,7 +267,7 @@ Pod podglądem są przyciski:
 - **Kopiuj link**;
 - **Kopiuj link stały**: dłuższy link, który działa nawet wtedy, gdy ktoś usunie plik;
 - **Pobierz PNG**;
-- **Klonuj i edytuj**;
+- **Klonuj i edytuj** (albo **Dokończ szkic**, jeśli masz niezapisane zmiany tego skina);
 - **Otwórz na GitHubie**;
 - **Ukryj w galerii** (rozdział 12).
 
@@ -289,7 +294,7 @@ Edytor nie zmienia oryginału. Tworzy **kopię**, którą zapisujesz jako **nowy
 
    | Narzędzie | Do czego służy |
    |---|---|
-   | Ołówek (B) | maluje pojedyncze piksele |
+   | Ołówek (B) | maluje pojedyncze piksele (w HD także grubiej, patrz niżej) |
    | Gumka (E) | usuwa piksele, tylko na warstwie zewnętrznej |
    | Wiadro (G) | wypełnia obszar w jednym kolorze, nie wychodząc poza jedną ścianę |
    | Pipeta (I, albo Alt+klik) | pobiera kolor ze skina |
@@ -301,10 +306,28 @@ Edytor nie zmienia oryginału. Tworzy **kopię**, którą zapisujesz jako **nowy
 
 Dodatkowe przyciski:
 
-- **Konwertuj do 64×64** pojawia się przy skinach w starym formacie 64×32. Dodaje osobną lewą rękę i nogę oraz drugą warstwę.
+- **Konwertuj do 64×64** pojawia się przy skinach w starym formacie 64×32 (w HD np. **Konwertuj do HD 128×128** przy skinie 128×64). Dodaje osobną lewą rękę i nogę oraz drugą warstwę.
 - **Zacznij od oryginału** porzuca Twoje zmiany.
 
-Praca zapisuje się sama w przeglądarce. Jeśli przypadkiem zamkniesz kartę, po powrocie do edytora szkic będzie na miejscu.
+### Skiny HD
+
+Skin HD ma więcej pikseli niż zwykły, np. 128×128 zamiast 64×64. W grze postać jest tak samo duża, ale można na niej namalować drobniejsze szczegóły.
+
+- **Zwykły skin na HD:** po prawej w polu **Rozdzielczość** wybierz np. **HD 128×128**. Wygląd się nie zmieni: każdy piksel stanie się kwadratem 2×2 (w 256×256 kwadratem 4×4 i tak dalej), który możesz potem malować dokładniej.
+- **HD na mniejszy:** wybierz mniejszą rozdzielczość. Z każdego kwadratu zostanie najczęstszy kolor, więc drobne szczegóły mogą zniknąć. Zmianę cofniesz klawiszami **Ctrl+Z**.
+- **Pędzel:** w HD obok wyboru obszaru jest pole **Pędzel**, czyli grubość ołówka i gumki. Zmienisz ją też klawiszami **[** i **]**. Największy pędzel maluje tak, jak jeden piksel zwykłego skina. Grubsze linie siatki pokazują piksele zwykłego skina, gdy przybliżysz widok.
+- **Rozmiar pliku:** CustomNPC na serwerze nie pobierze skina, którego plik ma ponad 2 MB, więc program takiego skina nie wyśle. Skin do 512×512 zawsze się w tym mieści, a 1024×1024 zwykle też. Za duże bywają obrazki pełne drobnego szumu, np. przerobione zdjęcia.
+
+### Autozapis: praca nie przepadnie
+
+Każda zmiana zapisuje się sama w ciągu pół sekundy, także w trakcie długiego malowania, i to w dwóch miejscach: w pliku na dysku (folder `data\szkice` w folderze programu) i w przeglądarce. Pod przyciskami widać, kiedy był ostatni zapis, np. „✓ Szkic zapisany na tym komputerze o 14:05:12”.
+
+Dzięki temu praca przetrwa zamknięcie karty albo przeglądarki, zamknięcie programu, a nawet nagłe wyłączenie komputera. Przepadnie najwyżej ostatnia sekunda pracy. Gdy znów otworzysz edytor tego skina, zobaczysz napis „Przywrócono niezapisany szkic z …”. Niedokończone szkice widać też w galerii (rozdział 8), a czarne okno przypomina o nich przy starcie.
+
+- Jeśli zamkniesz kartę zaraz po zmianie, przeglądarka może zapytać, czy na pewno chcesz wyjść. Zmiana i tak się zapisze.
+- Napis „Program nie odpowiada, więc szkic jest tylko w przeglądarce” oznacza, że program został zamknięty. Uruchom go ponownie, a po kilku sekundach szkic sam trafi też na dysk. Do zapisania skina program i tak jest potrzebny.
+- Każdy skin ma jeden szkic. Gdy znów sklonujesz ten sam skin, edytor wróci do tego szkicu.
+- Szkic znika, gdy klikniesz **Zapisz jako nowy skin** albo **Zacznij od oryginału** i gdy porzucisz go w galerii.
 
 ---
 
@@ -344,7 +367,7 @@ Gdy wyjdzie nowa wersja, program sam o tym napisze przy starcie (i na stronie, z
 3. Rozpakuj go **do tego samego folderu** co poprzednio (np. `C:\NorundriaSkins`). Gdy Windows zapyta o pliki o tych samych nazwach, wybierz **Zamień pliki w miejscu docelowym**.
 4. Uruchom program jak zwykle.
 
-Twój klucz (plik `.env`), historia i kopie (folder `data`) nie są w paczce, więc zostaną nietknięte.
+Twój klucz (plik `.env`), historia, kopie i szkice edytora (folder `data`) nie są w paczce, więc zostaną nietknięte.
 
 ---
 
@@ -366,6 +389,8 @@ Twój klucz (plik `.env`), historia i kopie (folder `data`) nie są w paczce, wi
 | „W schowku jest obrazek bez przezroczystości” | Skopiowano zrzut ekranu albo obraz bez przezroczystości (np. w aplikacji Discord). Wybierz **Kopiuj adres obrazu** albo zapisz plik i skopiuj go w Eksploratorze. |
 | „Norundria Skins już działa” | Program działa w tle. Kliknij ikonkę przy zegarze, żeby otworzyć menu. |
 | „Port 8765 jest zajęty przez inny program” | Zmień `WEB_PORT` w `.env`, np. na `8766`, i uruchom program ponownie. |
+| Edytor: „Program nie odpowiada, więc szkic jest tylko w przeglądarce” | Program został zamknięty, ale praca jest bezpieczna w przeglądarce. Uruchom program ponownie: po kilku sekundach szkic sam trafi też na dysk. |
+| Edytor: „Nie udało się zapisać szkicu!” | Szkic nie zapisał się ani na dysku, ani w przeglądarce. Nie zamykaj karty. Uruchom program ponownie i sprawdź, czy na dysku jest wolne miejsce. Program próbuje zapisać szkic co kilka sekund. |
 | Ostrzeżenie o zniknięciu skinów | Wpisz `:sprawdz` (rozdział 13) i powiadom administratora. Skiny usunięte celowo przez administratora (rozdział 17) nie są zgłaszane. |
 | Migracja: „nie działa” przy wielu linkach | Te linki są martwe (np. obrazek usunięty z imgur). Pliki tych NPC zostały bez zmian. Wyślij skiny ręcznie (rozdział 5) i wklej nowe linki w grze. |
 | Migracja: „serwer nie odpowiadał” | Serwer z obrazkami (np. imgbb) chwilowo nie odpowiada, ale linki zwykle są dobre. Te pliki zostały bez zmian. Uruchom `:migruj` jeszcze raz za jakiś czas: przeniesione już linki program pominie i spróbuje przenieść resztę. |
@@ -388,6 +413,8 @@ Twój klucz (plik `.env`), historia i kopie (folder `data`) nie są w paczce, wi
 | **Mob Cloner** | narzędzie CustomNPC do zapisywania NPC jako „klonów” w plikach |
 | **Warstwa zewnętrzna** | druga warstwa skina: kaptur, kurtka, rękawy, nogawki |
 | **Model klasyczny / smukły** | szerokość rąk postaci: 4 piksele (Steve) albo 3 piksele (Alex) |
+| **Skin HD** | skin z większą liczbą pikseli niż 64×64, np. 128×128. W grze postać ma ten sam rozmiar, ale drobniejsze szczegóły |
+| **Szkic** | niezapisane zmiany z edytora. Program zapisuje je sam na tym komputerze (folder `data\szkice`) |
 
 ---
 

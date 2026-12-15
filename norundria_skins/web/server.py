@@ -1,4 +1,7 @@
-"""Serwer strony: API i pliki statyczne. Nie ma tu żadnej operacji usuwania ani podmiany."""
+"""Serwer strony: API i pliki statyczne.
+
+Skinów w repozytorium nie da się tu usunąć ani podmienić. Usunąć można tylko lokalny szkic edytora.
+"""
 
 import base64
 import binascii
@@ -7,16 +10,18 @@ import io
 import time
 from pathlib import Path
 
-from fastapi import FastAPI, Form, Request, UploadFile
+from fastapi import FastAPI, Form, Query, Request, UploadFile
 from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from PIL import Image
 from pydantic import BaseModel, Field
+from starlette.concurrency import run_in_threadpool
 
 from .. import __version__, history, imaging, integrity
 from ..app import App, key_status, log_error
 from ..catalog import Skin
 from ..config import LINK_STYLES
+from ..drafts import Draft, DraftError, Drafts
 from ..github_store import GitHubError
 from ..naming import github_page
 from ..uploader import NO_KEY, Result, UnusualSize, UploadError
@@ -55,6 +60,7 @@ class Preview(BaseModel):
 
 def create_app(app: App) -> FastAPI:
     settings, catalog, uploader = app.settings, app.catalog, app.uploader
+    drafts = Drafts(settings.data_dir)
     api = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
     protection = {"checked": None, "ok": True}
     thumbs: dict[tuple[str, str], bytes] = {}
@@ -78,6 +84,7 @@ def create_app(app: App) -> FastAPI:
 
     @api.exception_handler(UploadError)
     @api.exception_handler(imaging.ImageError)
+    @api.exception_handler(DraftError)
     def bad_input(_, exc):
         return error(400, str(exc))
 
@@ -291,5 +298,32 @@ def create_app(app: App) -> FastAPI:
         Image.frombytes("RGBA", (body.width, body.height), raw).save(buffer, "PNG")
         return imported(uploader.add(buffer.getvalue, name=body.name, folder=body.folder, model=body.model,
                                      source_type="editor", parent=body.parent, allow_unusual=True))
+
+    # ---------------------------------------------------------------- szkice edytora (tylko na tym komputerze)
+
+    @api.get("/api/drafts")
+    def draft_list():
+        return {"drafts": [draft.info() for draft in drafts.list()]}
+
+    @api.get("/api/drafts/{draft_id}")
+    def draft_get(draft_id: str):
+        draft = drafts.load(draft_id)
+        if draft is None:
+            return error(404, "Brak szkicu.")
+        return {**draft.info(), "data": base64.b64encode(draft.pixels).decode()}
+
+    @api.post("/api/drafts/{draft_id}")
+    async def draft_save(draft_id: str, request: Request, width: int, height: int, at: int = Query(ge=0),
+                         model: str = "classic", name: str = Query("", max_length=100),
+                         folder: str = Query("", max_length=100)):
+        """Piksele RGBA prosto w treści zapytania (autozapis skina HD ma być szybki), reszta w adresie."""
+        pixels = await request.body()
+        draft = Draft(draft_id, width, height, pixels, name=name, folder=folder, model=model, at=at)
+        return {"saved": await run_in_threadpool(drafts.save, draft)}
+
+    @api.post("/api/drafts/{draft_id}/delete")
+    def draft_delete(draft_id: str):
+        drafts.delete(draft_id)
+        return {"deleted": True}
 
     return api

@@ -1,5 +1,6 @@
 // Szczegóły jednego skina z podglądem 3D.
 import { get, postJson } from "./api.js";
+import { listDrafts } from "./drafts.js";
 import { MODEL_NAMES, copyAndTell, formatDate, h, sizeLabel, toast, webUrl } from "./ui.js";
 import { viewerPanel } from "./viewer.js";
 
@@ -7,7 +8,8 @@ const SOURCES = { url: "z linku", file: "z pliku", clipboard: "ze schowka", edit
 
 export async function detailsView(root, skinId, status) {
   root.replaceChildren(h("p", { class: "muted" }, "Ładuję…"));
-  const skin = await get(`/api/skins/${skinId}`);
+  const [skin, drafts] = await Promise.all([get(`/api/skins/${skinId}`), listDrafts()]);
+  const drafted = drafts.some((draft) => draft.id === skinId);
   const viewer = viewerPanel();
   const source = skin.source || {};
 
@@ -53,7 +55,8 @@ export async function detailsView(root, skinId, status) {
           h("button", { type: "button", class: "primary", onclick: (event) => copyAndTell(skin.link, event.currentTarget) }, "Kopiuj link"),
           h("button", { type: "button", onclick: permanent, title: "Działa nawet, gdyby ktoś usunął plik" }, "Kopiuj link stały"),
           h("a", { class: "button", href: `/api/skins/${skin.id}/texture.png`, download: `${skin.name}.png` }, "Pobierz PNG"),
-          h("a", { class: "button", href: `#/edit/${skin.id}` }, "Klonuj i edytuj"),
+          h("a", { class: "button", href: `#/edit/${skin.id}`, title: drafted ? "Masz niezapisane zmiany tego skina" : null },
+            drafted ? "Dokończ szkic" : "Klonuj i edytuj"),
           h("a", { class: "button", href: skin.page, target: "_blank", rel: "noopener noreferrer" }, "Otwórz na GitHubie"),
           !skin.hidden && status.can_write && h("button", { type: "button", onclick: hide }, "Ukryj w galerii")),
         skin.hidden && h("p", { class: "muted" }, "Ten skin jest ukryty w galerii. Jego link nadal działa."),

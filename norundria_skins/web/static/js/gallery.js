@@ -1,6 +1,7 @@
-// Siatka wszystkich skinów z wyszukiwarką i folderami.
+// Siatka wszystkich skinów z wyszukiwarką i folderami, a nad nią niedokończone szkice z edytora.
 import { get } from "./api.js";
-import { copyAndTell, h, sizeLabel, toast } from "./ui.js";
+import { listDrafts, removeDraft } from "./drafts.js";
+import { copyAndTell, formatDate, h, sizeLabel, toast } from "./ui.js";
 
 const filters = { search: "", folder: "", sort: "newest", hidden: false };
 
@@ -23,10 +24,28 @@ function card(skin) {
     h("button", { type: "button", onclick: (event) => copySkin(skin, event.currentTarget) }, "Kopiuj link"));
 }
 
+/** Szkice, które przetrwały zamknięcie edytora (np. po awarii), z przyciskiem powrotu do pracy. */
+async function draftsPanel(box) {
+  const drafts = await listDrafts();
+  const discard = async (draft) => {
+    if (!window.confirm(`Porzucić szkic „${draft.name || "bez nazwy"}”? Tych zmian nie da się odzyskać.`)) return;
+    await removeDraft(draft.id);
+    await draftsPanel(box);
+  };
+  box.replaceChildren(drafts.length ? h("div", { class: "panel drafts" },
+    h("strong", {}, "Niedokończone szkice z edytora"),
+    h("ul", {}, drafts.map((draft) => h("li", {},
+      h("span", {}, draft.name || "bez nazwy"),
+      h("span", { class: "muted" }, `${sizeLabel(draft.width, draft.height)} · ${formatDate(draft.at)}`),
+      h("a", { class: "button", href: `#/edit/${draft.id}` }, "Dokończ"),
+      h("button", { type: "button", onclick: () => discard(draft) }, "Porzuć"))))) : "");
+}
+
 export async function galleryView(root) {
   root.replaceChildren(h("p", { class: "muted" }, "Ładuję skiny…"));
   let skins = [];
 
+  const drafts = h("div");
   const grid = h("div", { class: "grid" });
   const chips = h("div", { class: "chips" });
   const count = h("span", { class: "muted" });
@@ -74,8 +93,9 @@ export async function galleryView(root) {
     onchange: (event) => { filters.hidden = event.target.checked; load(); },
   });
 
-  await load();
+  await Promise.all([load(), draftsPanel(drafts)]);
   root.replaceChildren(
+    drafts,
     h("div", { class: "toolbar" }, search, sort, h("label", {}, hidden, " Pokaż ukryte"), h("span", { class: "spacer" }), count),
     chips, grid);
 

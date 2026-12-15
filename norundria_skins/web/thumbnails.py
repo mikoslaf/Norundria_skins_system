@@ -61,7 +61,10 @@ def front_view(png: bytes, model: str) -> bytes:
         for name in PARTS:
             if name != "head":
                 overlay(front(name, "outer"), *places[name])
-    return _png(canvas.resize(SIZE, Image.Resampling.NEAREST))
+    # Powiększamy bez rozmywania pikseli. Większe od miniatury HD (1024) zmniejszamy, uśredniając,
+    # bo samo pomijanie co któregoś piksela gubiłoby drobne szczegóły.
+    smaller = canvas.width > SIZE[0]
+    return _png(canvas.resize(SIZE, Image.Resampling.BOX if smaller else Image.Resampling.NEAREST))
 
 
 def _png(image: Image.Image) -> bytes:
