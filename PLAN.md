@@ -1,10 +1,21 @@
 # Norundria Skins — plan projektu
 
-> **Status:** Fazy 1–7, skrót klawiszowy, migracja świata, edytor HD z autozapisem, grupy osób w galerii, konto na komputerze, migracja w galerii i aktualizacja programu z galerii zbudowane; test w grze (Faza 0) i wydanie paczki czekają na właściciela · **Wersja planu:** 1.10 · **Data:** 2026-12-15
+> **Status:** Fazy 1–7, skrót klawiszowy, migracja świata, edytor HD z autozapisem, grupy osób w galerii, konto na komputerze, migracja w galerii, aktualizacja programu z galerii i naprawa klonów zbudowane; test w grze (Faza 0) i wydanie paczki czekają na właściciela · **Wersja planu:** 1.11 · **Data:** 2026-12-15
 > **Repozytorium skinów:** [mikoslaf/Norundria_skins](https://github.com/mikoslaf/Norundria_skins)
 > **Powiązane pliki:** [PORADNIK.md](PORADNIK.md) (dla użytkowników) · [.env.example](.env.example) (wzór ustawień)
 
 Ten dokument opisuje, **co** budujemy, **jak** to działa i **w jakiej kolejności** powstaje. Otwarte pytania są w [rozdziale 18](#18-decyzje-i-otwarte-pytania).
+
+## Co się zmieniło w wersji 1.11 (naprawa klonów z Mob Clonera)
+
+| Temat | Jak jest zbudowane |
+|---|---|
+| Problem | NPC postawiony z klonu znika: przy pierwszym ruchu przeskakuje tam, gdzie go sklonowano. Mod RandomPatches (opcja `fix_mc-2025`, domyślnie włączona) zapisuje w danych każdego stworzenia jego obrys `BoundingBox` i przy wczytaniu zawsze go przywraca. Mob Cloner zapisuje klon bez pozycji (`Pos`) i przy postawieniu daje mu nową, ale obrys zostaje stary |
+| Naprawa | panel „Naprawa klonów” w Narzędziach (nad „Migracją NPC”) usuwa z plików klonów pole `BoundingBox` (lista sześciu liczb), także u jeźdźców w `Passengers`. Bez niego gra liczy obrys od nowa z pozycji. Wycinane są tylko bajty tego wpisu, z przecinkiem i wcięciem; reszta pliku, kodowanie i końce linii zostają (rozdział 9.3) |
+| Bezpieczeństwo | każdy plik czytamy przed zmianą i po niej: po zmianie musi mieć wszystko poza obrysem dokładnie tak jak przedtem, inaczej zostaje bez zmian i trafia na listę „nie da się bezpiecznie zmienić”. Najpierw kopia całego folderu (`clones_kopia_<data>` obok), zapis przez plik tymczasowy |
+| Wybór folderu | jak w migracji: klony gry (`customnpcs/clones` w folderach Minecrafta, Prism Launchera, Modrinth i CurseForge oraz w światach, które mają własne), `NPC_FOLDER`, ostatnio sprawdzane (lista wspólna z migracją), okno Windows albo wklejona ścieżka. Folder gry, serwera, `customnpcs` albo świata prowadzi do jego klonów. Przy każdym folderze widać, ile klonów jest do naprawy |
+| Bez restartu gry | Mob Cloner czyta plik klonu przy każdym postawieniu, więc naprawa działa przy włączonej grze. Klony zapisane później przy włączonej opcji `fix_mc-2025` znów mają obrys: panel to mówi, gdy znajdzie tę opcję w `config/randompatches.toml` gry albo serwera. Ustawień RandomPatches program nie zmienia |
+| Razem z innymi | naprawa nie rusza w trakcie migracji ani aktualizacji programu, a one w trakcie naprawy (409) |
 
 ## Co się zmieniło w wersji 1.10 (aktualizacja programu z galerii)
 
@@ -475,6 +486,7 @@ Norundria_skins_system/
 │   ├── uploader.py                     # wysyłanie: wspólne dla konsoli, migracji i strony
 │   ├── drafts.py                       # szkice edytora na dysku (data/szkice, PNG)
 │   ├── migrate.py                      # migracja plików NPC i świata (rozdział 9)
+│   ├── clones.py                       # naprawa klonów: wycięcie obrysu BoundingBox (9.3)
 │   ├── nbt.py                          # binarny NBT i pliki regionów, zapis bajt w bajt
 │   ├── world.py                        # świat: NPC w plikach .mca/.dat, blokada session.lock
 │   ├── integrity.py                    # rejestr, kontrola reguł, przywracanie, kopia
@@ -493,9 +505,10 @@ Norundria_skins_system/
 │       ├── security.py                 # sprawdzanie Host/Origin, limit metod
 │       ├── thumbnails.py               # miniatury: widok z przodu (Pillow)
 │       ├── migration.py                # migracja z galerii: wybór folderu, praca w tle, postęp (9.2)
+│       ├── repair.py                   # naprawa klonów z galerii: foldery, podsumowanie, wynik (9.3)
 │       └── static/
 │           ├── index.html · app.css
-│           ├── js/ app.js · gallery.js · details.js · add.js · tools.js · migrate.js · viewer.js
+│           ├── js/ app.js · gallery.js · details.js · add.js · tools.js · migrate.js · clones.js · viewer.js
 │           │       editor.js · paint.js · skin-layout.js · drafts.js · api.js · ui.js · setup.js · update.js
 │           ├── skin-layout.json        # układ tekstury (edytor i miniatury)
 │           └── vendor/ skinview3d.bundle.js + LICENSE (MIT)
@@ -666,6 +679,16 @@ Panel „Migracja NPC” korzysta z tych samych funkcji `migrate.analyze` i `mig
 6. **Wynik:** liczby jak w konsoli, kopia i raport z przyciskiem „Otwórz” (Eksplorator albo domyślny program; otworzyć da się tylko folder, kopię i raport bieżącej migracji), lista zmienionych plików do wgrania na serwer (przy świecie: pliki inne niż w kopii, także osobne chunki `.mcc`) i podpowiedzi: klony obok świata albo pozostałe światy serwera. Po migracji strona odświeża historię wysyłek.
 7. **Błędy:** świat otwarty w grze, brak dostępu do pliku i błąd GitHuba dają komunikat z dopiskiem „Pliki NPC są bez zmian”, gdy nic się nie zmieniło; nieoczekiwany błąd trafia do `data/errors.log`.
 
+### 9.3 Naprawa klonów (Narzędzia)
+
+Panel „Naprawa klonów” naprawia klony, po których postawieniu NPC znika (tabela wersji 1.11). Moduł `clones.py` wycina obrys, `web/repair.py` dodaje listę folderów, podsumowanie i wynik, a `static/js/clones.js` rysuje panel. Linków do skinów to narzędzie nie zmienia: od tego jest migracja.
+
+1. **Pliki:** `*.json` w wybranym folderze i w jego podfolderach (zakładki Mob Clonera: `clones/1`, `clones/2`…), bez kopii zrobionych przez program (`*_kopia_*`).
+2. **Odczyt:** mały parser tekstowego NBT: obiekty, listy, tablice z typem (`[I; …]`), teksty w `"…"` i `'…'` ze znakami ucieczki, BOM na początku. Obrys to pole `BoundingBox` z listą dokładnie sześciu liczb. Teksty, w których tylko pojawia się to słowo (np. skrypty), zostają bez zmian. Plik bez słowa `BoundingBox` nie jest w ogóle analizowany.
+3. **Wycięcie:** wpis w środku obiektu znika razem z wcięciem i przecinkiem po nim, a ostatni wpis razem z przecinkiem przed nim. Potem plik czytamy drugi raz i porównujemy z oryginałem bez obrysów. Przy różnicy albo błędzie odczytu plik zostaje bez zmian.
+4. **Kolejność:** sprawdzenie (niczego nie zmienia), podsumowanie z listą klonów do naprawy, zgoda, kopia całego folderu, zapis przez plik tymczasowy. Plik zmieniony między sprawdzeniem a zapisem (np. klon zapisany w grze od nowa) jest czytany jeszcze raz. Kopia nie powstaje, gdy nie ma czego naprawiać; gdy nie da się jej zrobić, żaden plik się nie zmienia.
+5. **Wynik:** liczba naprawionych klonów, kopia z przyciskiem „Otwórz”, lista zmienionych plików (do wgrania na serwer) i podpowiedzi: NPC, które już zniknęły, trzeba postawić jeszcze raz, a nowe klony mogą mieć obrys znowu (RandomPatches). Wynik zostaje w pamięci programu do „Sprawdź inny folder”; otworzyć da się tylko folder klonów i kopię z ostatniej naprawy.
+
 ---
 
 ## 10. Funkcja B: pomocnik w przeglądarce
@@ -735,11 +758,16 @@ Panel „Migracja NPC” korzysta z tych samych funkcji `migrate.analyze` i `mig
 | GET | `/api/migrate/job` | samo zadanie: `stage`, `done`, `total`, `running`, `cancellable`, `cancelling`, `error`, `backup`, `summary` (tylko w etapie `ready`), `result`, `related` |
 | POST | `/api/migrate/choose` | okno wyboru folderu na tym komputerze (`folder`: gdzie zacząć); `{"folder": ""}`, gdy zamknięto je bez wyboru; 409, gdy okno już jest otwarte |
 | POST | `/api/migrate/inspect` | co jest w folderze: `kind` (`world` albo `folder`), `server`, `choices` (światy i klony w środku) |
-| POST | `/api/migrate/scan` · `/apply` · `/cancel` · `/dismiss` | sprawdzenie folderu w tle, zgoda (`id`, `include_unusual`), przerwanie, zamknięcie wyniku; 409, gdy inna migracja trwa albo zadanie nie czeka na zgodę |
+| POST | `/api/migrate/scan` · `/apply` · `/cancel` · `/dismiss` | sprawdzenie folderu w tle, zgoda (`id`, `include_unusual`), przerwanie, zamknięcie wyniku; 409, gdy inna migracja trwa, zadanie nie czeka na zgodę albo trwa aktualizacja programu lub naprawa klonów |
 | POST | `/api/migrate/open` | `what`: `folder`, `backup` albo `report` bieżącej migracji, w Eksploratorze; 404, gdy już go nie ma |
+| GET | `/api/clones` | naprawa klonów: foldery do wyboru (`places`: `path`, `name`, `where`, `group`, `files`, `broken`) i wynik ostatniej naprawy (`result` albo `null`) |
+| POST | `/api/clones/choose` | okno wyboru folderu, jak w migracji (jedno okno naraz dla obu narzędzi) |
+| POST | `/api/clones/check` | sprawdzenie folderu (`folder`), niczego nie zmienia: `folder` z klonami, `picked`, `files`, `broken` (`file`, `name`, `boxes`), `broken_count`, `boxes`, `unreadable`, `unreadable_count`, `randompatches` (plik ustawień z włączoną opcją albo `""`) |
+| POST | `/api/clones/repair` · `/dismiss` | kopia i naprawa (`folder`): `repaired`, `repaired_count`, `boxes`, `failed`, `unreadable`, `backup`, `nothing`, `randompatches`; zamknięcie wyniku; 409, gdy trwa inna naprawa, migracja albo aktualizacja programu |
+| POST | `/api/clones/open` | `what`: `folder` albo `backup` ostatniej naprawy, w Eksploratorze; 404, gdy już go nie ma |
 | GET | `/api/update` | aktualizacja programu: `current`, `update` (nowsza wersja: `version`, `url`, `download`, `size`, `digest`, `published`; albo `null`), `latest`, `checked_at`, `stale`, `error`, `auto`, `blocker`, `can_install`, `job` (`stage`: `download`, `verify`, `install`, `restart`, `installed` albo `failed`; `done`, `total`, `running`, `error`, `note`, `restored`) i `last` (ostatnia aktualizacja do tej wersji) |
 | POST | `/api/update/check` | pytanie GitHuba o najnowsze wydanie; zwraca to samo co `GET` |
-| POST | `/api/update/install` | `version` widziana na stronie: aktualizacja w tle; 409, gdy trwa aktualizacja albo migracja, nowsza wersja jest już inna (albo nie sprawdzono), folder to repozytorium git albo brak w nim plików programu, wydanie nie ma paczki |
+| POST | `/api/update/install` | `version` widziana na stronie: aktualizacja w tle; 409, gdy trwa aktualizacja, migracja albo naprawa klonów, nowsza wersja jest już inna (albo nie sprawdzono), folder to repozytorium git albo brak w nim plików programu, wydanie nie ma paczki |
 | POST | `/api/update/dismiss` | zamknięcie wyniku nieudanej aktualizacji |
 | GET | `/api/drafts` | szkice edytora z dysku, bez pikseli, najnowszy pierwszy |
 | GET | `/api/drafts/{id}` | szkic z pikselami (base64); 404, gdy go nie ma |
@@ -922,6 +950,13 @@ Przy kolejnych uruchomieniach konsola jest gotowa po około sekundzie. Nie ma me
   - całość: sprawdzenie, aktualizacja i ponowne uruchomienie (także nieudane), odmowy (409), aktualizacja i migracja nie naraz, blokada bez klucza; konsola uruchamia się ponownie dopiero po skończonym poleceniu, a obok programu w tle po aktualizacji zrobionej przez niego (tylko raz, także gdy dwa wątki naraz chcą ją uruchomić ponownie); `start.bat` przetrwa podmianę samego siebie; wersje w `pyproject.toml`, `uv.lock` i `__init__.py` są zgodne; w Windows nowy program czeka na koniec starego;
   - na prawdziwym programie (kopia w folderze tymczasowym, paczka 1.0.1 podstawiona zamiast GitHuba): w tle (nowa wersja odpowiada po ok. 5 s od kliknięcia, nowa ikonka przy zegarze, dane i `.env` bez zmian) w konsoli (to samo okno, `start.bat` podmieniony w trakcie działania) i w obu naraz (program w tle wraca jako 1.0.1, a konsola przy następnej linii też);
   - w Edge: panel z nową wersją, pasek postępu, czekanie na koniec polecenia w konsoli, samoczynne odświeżenie i „Zaktualizowano z wersji…”, a także najnowsza wersja, brak internetu, brak wydań, folder git i zła paczka.
+- **Naprawa klonów:**
+  - wycięcie obrysu bajt w bajt (końce linii CRLF i LF, polskie znaki), obrys na początku, w środku, na końcu i jako jedyne pole, zapis w jednej linii, jeźdźcy w `Passengers`, tablice z typem, BOM;
+  - bez zmian: słowo `BoundingBox` w tekstach (także w `'…'` i ze znakami ucieczki), pole o innej treści, uszkodzone pliki, zbyt głębokie zagnieżdżenie, wynik różny od oryginału;
+  - foldery: zakładki, pominięte kopie programu, folder gry, serwera, `customnpcs` i świata prowadzą do klonów; opcja `fix_mc-2025`;
+  - naprawa: kopia przed zmianą, tylko pliki z obrysem, drugie uruchomienie bez kopii, klon zapisany od nowa w trakcie, błąd zapisu i brak miejsca na kopię (pliki bez zmian);
+  - API: foldery na komputerze, sprawdzenie i naprawa, wynik po przerysowaniu Narzędzi, otwieranie tylko folderu i kopii, odmowy (409) w trakcie migracji, aktualizacji i drugiej naprawy, blokada bez klucza i spoza strony, okno wyboru;
+  - na kopii prawdziwych klonów (182 pliki sprzed ręcznej naprawy z 2026-12-15): wynik bajt w bajt taki jak po tamtej naprawie; w Edge: lista z liczbą do naprawy, podsumowanie, naprawa, wynik po powrocie z galerii, „w porządku” po naprawie, wklejony folder gry.
 - **Integracyjne** w `Norundria_skins`, na tymczasowych gałęziach `test-*` (bez osobnego repo testowego):
   - test tworzy gałąź od `main`, ustawia na nią `GITHUB_BRANCH`, a na końcu ją usuwa;
   - **nigdy nie pisze na `main`**: skrypt testowy odmawia działania, gdy gałąź to `main`;
@@ -958,6 +993,7 @@ Przy kolejnych uruchomieniach konsola jest gotowa po około sekundzie. Nie ma me
 | **Dodatek: konto na komputerze** | ekran powitalny, plik konta (DPAPI), blokada bez klucza, galeria w tle bez czarnego okna, nowe skróty | bez klucza nic nie działa; folder wysłany komuś nie zdradza klucza; galeria otwiera się jednym dwuklikiem | ✔ testy i Edge; próba z prawdziwym kluczem czeka na Ciebie |
 | **Dodatek: migracja w galerii** | panel „Migracja NPC”, `web/migration.py`, `js/migrate.js`, historia po stronach | migracja świata i klonów bez konsoli, z wyborem folderu i postępem | ✔ testy i Edge; prawdziwe okno wyboru folderu czeka na Ciebie |
 | **Dodatek: aktualizacja z galerii** | panel „Aktualizacja programu”, `updates.py`, `selfupdate.py`, `js/update.js`, ponowne uruchomienie w `start.bat` i w tle | nowa wersja z GitHuba jednym kliknięciem, bez ręcznego pobierania i rozpakowywania | ✔ testy, kopia programu (w tle i w konsoli) i Edge; zadziała od pierwszego wydania, które ją zawiera |
+| **Dodatek: naprawa klonów** | panel „Naprawa klonów”, `clones.py`, `web/repair.py`, `js/clones.js` | NPC postawiony z naprawionego klonu zostaje tam, gdzie go postawiono; nowe zepsute klony naprawia się jednym kliknięciem | ✔ testy, kopia Twoich klonów (wynik taki jak po naprawie z 2026-12-15) i Edge |
 | **8. Opcje** | tryb pancerny, `.exe`, malowanie po modelu 3D, pędzel w 64×64 | według potrzeb | — |
 
 - **MVP to Fazy 0–3.** Wersja 1.0 to Fazy 0–7.
@@ -987,6 +1023,7 @@ Przy kolejnych uruchomieniach konsola jest gotowa po około sekundzie. Nie ma me
 | Awaria prądu albo zamknięty program w trakcie edycji | utracona praca | autozapis do 0,5 s po zmianie, w dwóch kopiach: plik z `fsync` i podmianą atomową oraz IndexedDB z `durability: "strict"` |
 | Ktoś wyśle komuś folder programu | obca osoba dodaje skiny cudzym kluczem | plik konta zaszyfrowany kontem Windows: tam się nie odczyta, a program go usunie; kopie wysłane przed wersją 1.8 (klucz w `.env`) trzeba unieważnić na GitHubie |
 | Aktualizacja przerwana w połowie (antywirus, brak miejsca, wyłączony komputer) | program częściowo w nowej wersji | ponowne próby przy zajętym pliku, wycofanie wszystkiego po błędzie, kopia w `data/aktualizacja/poprzednia-<wersja>`, podmiana w wątku, na który Python czeka przy zamykaniu; w najgorszym razie ręczne rozpakowanie paczki (PORADNIK, rozdział 14) |
+| Opcja `fix_mc-2025` w RandomPatches zostaje włączona | każdy nowy klon znowu znika po postawieniu | panel mówi o tym przy wyniku, a naprawę można bezpiecznie powtarzać; na stałe: `fix_mc-2025 = false` w grze i na serwerze (decyzja administratora, wraca wtedy drobny błąd gry MC-2025) |
 | Wydanie z błędem (zła wersja, brak plików) | aktualizacja psuje program | workflow odrzuca tag niezgodny z `__version__`; program odrzuca paczkę bez programu albo z inną wersją, zanim cokolwiek zmieni |
 | Nowy komputer, reinstalacja Windows albo inne konto | zapisany klucz się nie odczyta | program usuwa plik, wyjaśnia dlaczego i prosi o klucz; ten sam klucz od administratora można wpisać ponownie |
 
@@ -1017,6 +1054,7 @@ Przy kolejnych uruchomieniach konsola jest gotowa po około sekundzie. Nie ma me
 | Uruchamianie | „Norundria Skins” otwiera galerię bez czarnego okna (program w tle); „Norundria konsola” otwiera konsolę |
 | Grupy w galerii | po nicku, bez rozróżniania wielkości liter; skiny ze świata w grupie „nick (ze świata)”; skiny z migracji klonów pod samym nickiem |
 | Skiny sprzed nicku | należą do `mikoslaf` (właściciela repo); plików nie zmieniamy |
+| Znikające klony | program usuwa obrys `BoundingBox` z plików klonów (panel „Naprawa klonów”, wersja 1.11); ustawień RandomPatches nie zmienia |
 | Aktualizacja programu | przyciskiem w galerii, z najnowszego wydania na GitHubie (ta sama paczka co do ręcznego pobrania); podmiana tylko zmienionych plików, z kopią, i ponowne uruchomienie programu (wersja 1.10) |
 
 **Otwarte** (program jest zbudowany według rekomendacji; każdą można jeszcze zmienić)

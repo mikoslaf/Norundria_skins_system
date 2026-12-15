@@ -30,14 +30,17 @@ from ..drafts import Draft, DraftError, Drafts
 from ..github_store import GitHubError
 from ..naming import github_page
 from ..uploader import NO_KEY, Result, UnusualSize, UploadError
-from . import migration, security, thumbnails
+from . import migration, repair, security, thumbnails
 
 APP_ID = "norundria-skins"
 STATIC = Path(__file__).parent / "static"
 _PROTECTION_AGE = 300
 OPEN_PATHS = ("/api/ping", "/api/status", "/api/account", "/api/drafts")  # działają też bez klucza
 MIGRATION_RUNNING = "Trwa migracja NPC. Zaktualizujesz program, gdy się skończy."
+REPAIR_RUNNING = "Trwa naprawa klonów. Zaktualizujesz program, gdy się skończy."
 UPDATE_RUNNING = "Trwa aktualizacja programu. Poczekaj chwilę, aż się skończy."
+CLONES_BUSY = {"migration": "Trwa migracja NPC. Klony naprawisz, gdy się skończy.",
+               "repair": "Trwa naprawa klonów. Poczekaj chwilę, aż się skończy."}
 
 
 def is_gated(path: str) -> bool:
@@ -86,6 +89,10 @@ class MigrateOpen(BaseModel):
     what: Literal["backup", "report", "folder"]
 
 
+class ClonesOpen(BaseModel):
+    what: Literal["backup", "folder"]
+
+
 class UpdateInstall(BaseModel):
     version: str = Field(max_length=40)
 
@@ -103,7 +110,11 @@ def create_app(app: App) -> FastAPI:
     migrations = migration.Migrations(uploader, settings.data_dir, lambda exc: log_error(app.settings, exc))
     api = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
     api.state.migrations = migrations  # testy zaglądają do trwającej migracji
-    updater = updates.Updater(app, busy=lambda: MIGRATION_RUNNING if migrations.running else "",
+    repairs = repair.Repairs(migrations.recent, busy=lambda: (CLONES_BUSY["migration"] if migrations.running
+                                                              else UPDATE_RUNNING if updater.running else ""))
+    api.state.repairs = repairs
+    updater = updates.Updater(app, busy=lambda: (MIGRATION_RUNNING if migrations.running
+                                                 else REPAIR_RUNNING if repairs.running else ""),
                               on_error=lambda exc: log_error(app.settings, exc))
     api.state.updater = updater
     protection = {"checked": None, "ok": True}
@@ -348,9 +359,45 @@ def create_app(app: App) -> FastAPI:
     def update_dismiss():
         return updater.dismiss()
 
-    def no_update_running() -> None:
+    def migration_allowed() -> None:
+        """Migracja nie rusza w trakcie aktualizacji programu ani naprawy klonów (te same pliki)."""
         if updater.running:
             raise migration.Conflict(UPDATE_RUNNING)
+        if repairs.running:
+            raise migration.Conflict(CLONES_BUSY["repair"])
+
+    # ---------------------------------------------------------------- naprawa klonów (Narzędzia)
+
+    @api.get("/api/clones")
+    def clones_state():
+        return repairs.state(app.settings)
+
+    @api.post("/api/clones/choose")
+    def clones_choose(body: MigrateFolder):
+        """Okno wyboru folderu, jak w migracji (jedno naraz dla obu narzędzi)."""
+        return {"folder": migration.choose_folder(body.folder, repair.PICKER_TITLE)}
+
+    @api.post("/api/clones/check")
+    def clones_check(body: MigrateFolder):
+        return repairs.check(body.folder)
+
+    @api.post("/api/clones/repair")
+    def clones_repair(body: MigrateFolder):
+        return repairs.repair(body.folder)
+
+    @api.post("/api/clones/dismiss")
+    def clones_dismiss():
+        repairs.dismiss()
+        return {"result": None}
+
+    @api.post("/api/clones/open")
+    def clones_open(body: ClonesOpen):
+        """Otwiera folder klonów albo kopię z ostatniej naprawy. Innych ścieżek strona otworzyć nie może."""
+        target = repairs.target(body.what)
+        if target is None:
+            return error(404, "Tego folderu już nie ma.")
+        migration.open_path(target)
+        return {"opened": str(target)}
 
     # ---------------------------------------------------------------- migracja NPC (Narzędzia)
 
@@ -373,12 +420,12 @@ def create_app(app: App) -> FastAPI:
 
     @api.post("/api/migrate/scan")
     def migration_scan(body: MigrateFolder):
-        no_update_running()
+        migration_allowed()
         return {"job": migrations.scan(migration.folder_from(body.folder))}
 
     @api.post("/api/migrate/apply")
     def migration_apply(body: MigrateApply):
-        no_update_running()
+        migration_allowed()
         return {"job": migrations.apply(body.id, body.include_unusual)}
 
     @api.post("/api/migrate/cancel")

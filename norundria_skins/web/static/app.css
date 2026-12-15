@@ -87,25 +87,25 @@ form .field > span { color: var(--muted); font-size: 13px; }
 
 table { border-collapse: collapse; width: 100%; font-size: 13px; }
 th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line); vertical-align: top; overflow-wrap: anywhere; }
-.migration .pick { flex-wrap: wrap; margin: 12px 0 4px; }
-.migration .pick input.path { flex: 1; min-width: 260px; }
-.migration .hint:empty { display: none; }
-.migration h3 { font-size: 13px; margin: 16px 0 6px; color: var(--muted); font-weight: 600; }
-.migration .place-list { display: flex; flex-wrap: wrap; gap: 8px; }
-.migration button.place { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; text-align: left; max-width: 360px; overflow-wrap: anywhere; }
-.migration .target { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: baseline; margin-top: 0; }
+:is(.migration, .clones) .pick { flex-wrap: wrap; margin: 12px 0 4px; }
+:is(.migration, .clones) .pick input.path { flex: 1; min-width: 260px; }
+:is(.migration, .clones) .hint:empty { display: none; }
+:is(.migration, .clones) h3 { font-size: 13px; margin: 16px 0 6px; color: var(--muted); font-weight: 600; }
+:is(.migration, .clones) .place-list { display: flex; flex-wrap: wrap; gap: 8px; }
+:is(.migration, .clones) button.place { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; text-align: left; max-width: 360px; overflow-wrap: anywhere; }
+:is(.migration, .clones) .target { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: baseline; margin-top: 0; }
 .migration progress.bar, .update progress.bar { width: 100%; height: 14px; accent-color: var(--accent); }
 .migration .stage, .update .stage { margin: 6px 0 0; }
-.migration ul.facts { padding-left: 20px; }
-.migration ul.facts > li { margin: 4px 0; }
-.migration details { margin: 2px 0 6px; }
-.migration details summary { cursor: pointer; color: var(--accent); font-size: 13px; width: max-content; }
-.migration ul.list { margin: 6px 0; padding-left: 18px; font-size: 13px; max-height: 320px; overflow: auto; overflow-wrap: anywhere; }
+:is(.migration, .clones) ul.facts { padding-left: 20px; }
+:is(.migration, .clones) ul.facts > li { margin: 4px 0; }
+:is(.migration, .clones) details { margin: 2px 0 6px; }
+:is(.migration, .clones) details summary { cursor: pointer; color: var(--accent); font-size: 13px; width: max-content; }
+:is(.migration, .clones) ul.list { margin: 6px 0; padding-left: 18px; font-size: 13px; max-height: 320px; overflow: auto; overflow-wrap: anywhere; }
 .migration .unusual .check { margin: 8px 0 0; }
-.migration .ok { color: var(--accent); font-weight: 600; }
-.migration dl.paths { margin: 12px 0; }
-.migration dl.paths code { font-size: 12px; overflow-wrap: anywhere; }
-.migration .small-button { padding: 2px 8px; font-size: 13px; }
+:is(.migration, .clones) .ok { color: var(--accent); font-weight: 600; }
+:is(.migration, .clones) dl.paths { margin: 12px 0; }
+:is(.migration, .clones) dl.paths code { font-size: 12px; overflow-wrap: anywhere; }
+:is(.migration, .clones) .small-button { padding: 2px 8px; font-size: 13px; }
 .migration .related { margin-top: 8px; }
 .update { scroll-margin-top: 64px; }
 .update dl { margin-bottom: 12px; }

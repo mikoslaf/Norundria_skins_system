@@ -1,6 +1,7 @@
 // Konto (klucz i nick), stan programu, kontrola repozytorium, kopia zapasowa, aktualizacja programu,
-// migracja NPC i historia wysyłek.
+// naprawa klonów, migracja NPC i historia wysyłek.
 import { get, postJson } from "./api.js";
+import { clonesPanel } from "./clones.js";
 import { migrationPanel } from "./migrate.js";
 import { accountForm } from "./setup.js";
 import { h, pageNumbers, toast, webUrl } from "./ui.js";
@@ -11,7 +12,8 @@ const link = (value) => (webUrl(value) ? h("a", { href: value, target: "_blank",
 let historyPage = 1; // zostaje, gdy Narzędzia się przerysują (np. po zmianie nicku)
 
 export async function toolsView(root, status, refreshStatus) {
-  const [update, migration, history] = await Promise.all([updatePanel(refreshStatus), migrationPanel(), historyPanel()]);
+  const [update, clones, migration, history] = await Promise.all([
+    updatePanel(refreshStatus), clonesPanel(), migrationPanel(), historyPanel()]);
   migration.addEventListener("migrated", () => history.refresh()); // nowe wpisy „migracja” w historii
   const output = h("div", { class: "output" });
 
@@ -74,6 +76,7 @@ export async function toolsView(root, status, refreshStatus) {
         h("button", { type: "button", onclick: backup }, "Pobierz kopię zapasową")),
       output),
     update,
+    clones,
     migration,
     history);
 }

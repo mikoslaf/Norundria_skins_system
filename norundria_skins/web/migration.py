@@ -214,15 +214,16 @@ def related(folder: Path, is_world: bool) -> list[dict]:
     return []
 
 
-def choose_folder(initial: str = "") -> str:
-    """Pokazuje okno wyboru folderu i czeka na wybór. Pusty napis: ktoś zamknął okno bez wyboru."""
+def choose_folder(initial: str = "", title: str = PICKER_TITLE) -> str:
+    """Pokazuje okno wyboru folderu i czeka na wybór. Pusty napis: ktoś zamknął okno bez wyboru.
+    Okno jest jedno naraz, także dla naprawy klonów."""
     if not _picking.acquire(blocking=False):
         raise Conflict(PICKER_BUSY)
     try:
         start = initial.strip().strip("\"'")
         start = start if start and Path(start).is_absolute() and Path(start).is_dir() else ""
         try:
-            result = subprocess.run([sys.executable, "-I", "-c", _PICKER, PICKER_TITLE, start], capture_output=True,
+            result = subprocess.run([sys.executable, "-I", "-c", _PICKER, title, start], capture_output=True,
                                     timeout=3600, creationflags=_NO_WINDOW if sys.platform == "win32" else 0)
         except (OSError, subprocess.SubprocessError) as error:
             raise PickerError(NO_PICKER) from error

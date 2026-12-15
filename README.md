@@ -10,7 +10,8 @@ zasada **tylko dodawanie**: niczego nie da się podmienić, a usunięte pliki s�
 
 - **Galeria w przeglądarce** (główna część, tylko na tym komputerze): skiny pogrupowane po osobach, podgląd 3D, dodawanie, edytor skinów (także HD), narzędzia. Otwiera się dwuklikiem, bez czarnego okna.
 - **Migracja NPC** (w galerii: Narzędzia, w konsoli: `:migruj`): hurtowa zamiana starych linków w plikach klonów CustomNPC i u NPC postawionych w świecie, z kopią, raportem i listą zmienionych plików do wgrania na serwer.
-- **Konsola:** link albo plik → link z GitHuba w schowku; te same narzędzia co w galerii, w tym migracja NPC.
+- **Naprawa klonów** (w galerii: Narzędzia): klony z Mob Clonera, po których postawieniu NPC znika (wraca tam, gdzie go sklonowano, przez opcję `fix_mc-2025` moda RandomPatches). Program usuwa z nich zapamiętany obrys `BoundingBox`, bajt w bajt i z kopią folderu.
+- **Konsola:** link albo plik → link z GitHuba w schowku; narzędzia z galerii (poza naprawą klonów), w tym migracja NPC.
 - **Skrót klawiszowy (Windows):** skopiuj adres obrazka, naciśnij Ctrl+Alt+V → link w schowku. Także w tle, z ikonką przy zegarze.
 - **Pilnowanie zasady „nic nie znika”:** strażnik w repozytorium, rejestr skinów, przywracanie, kopie zapasowe.
 - **Aktualizacja jednym przyciskiem:** w galerii (Narzędzia → Aktualizacja programu) program sprawdza najnowsze wydanie na GitHubie, podmienia tylko zmienione pliki (z kopią i wycofaniem po błędzie) i sam uruchamia się ponownie. Klucz, nick, ustawienia i dane zostają.

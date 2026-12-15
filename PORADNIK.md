@@ -4,7 +4,7 @@ Z tego poradnika dowiesz się, jak uruchomić program **Norundria Skins** i jak 
 
 **Do czego służy program?**
 
-- **Galeria w przeglądarce (główna część programu):** wszystkie skiny z podglądem 3D. Kopiujesz link jednym kliknięciem, dodajesz nowy skin albo klonujesz istniejący i go zmieniasz. Każdy skin dostaje **trwały link z GitHuba**, który wklejasz NPC w CustomNPC. Taki link nie wygasa i zawsze pokazuje ten sam obrazek. W **Narzędziach** hurtowo zamienisz też stare linki u NPC w świecie i w klonach (rozdział 7).
+- **Galeria w przeglądarce (główna część programu):** wszystkie skiny z podglądem 3D. Kopiujesz link jednym kliknięciem, dodajesz nowy skin albo klonujesz istniejący i go zmieniasz. Każdy skin dostaje **trwały link z GitHuba**, który wklejasz NPC w CustomNPC. Taki link nie wygasa i zawsze pokazuje ten sam obrazek. W **Narzędziach** hurtowo zamienisz też stare linki u NPC w świecie i w klonach oraz naprawisz klony, po których NPC znika (rozdział 7).
 - **Skrót klawiszowy:** kopiujesz adres obrazka w przeglądarce, naciskasz **Ctrl+Alt+V** i po 2 sekundach link z GitHuba jest w schowku. Bez przełączania okien.
 - **Konsola (czarne okno, dla chętnych):** wklejasz link i dostajesz link z GitHuba. Stare linki u NPC zamienia też polecenie `:migruj`.
 
@@ -19,7 +19,7 @@ Z tego poradnika dowiesz się, jak uruchomić program **Norundria Skins** i jak 
 4. Jak uruchamiać program
 5. Zamiana linku na link z GitHuba
 6. Wklejanie linku w CustomNPC
-7. Zamiana starych linków w plikach NPC
+7. Pliki NPC: stare linki i znikające klony
 8. Pomocnik w przeglądarce: galeria
 9. Podgląd 3D
 10. Dodawanie skinów na stronie
@@ -233,20 +233,22 @@ Nazwy przycisków mogą się nieco różnić w zależności od wersji moda.
 
 ---
 
-## 7. Zamiana starych linków w plikach NPC
+## 7. Pliki NPC: stare linki i znikające klony
 
-Ta funkcja zamienia wszystkie stare linki do skinów (imgur, imgbb i inne) na linki z GitHuba. Działa w dwóch miejscach:
+Klony z Mob Clonera, po których postawieniu NPC znika, naprawisz w panelu **Naprawa klonów** (opis na końcu rozdziału). Reszta rozdziału dotyczy migracji linków.
+
+**Migracja NPC** zamienia wszystkie stare linki do skinów (imgur, imgbb i inne) na linki z GitHuba. Działa w dwóch miejscach:
 
 - w **świecie**, czyli u NPC, które już stoją w grze;
 - w plikach NPC zapisanych w **Mob Clonerze** CustomNPC (folder `customnpcs\clones`).
 
-Najwygodniej zrobisz to w galerii: **Narzędzia → Migracja NPC** (opis poniżej). To samo potrafi polecenie `:migruj` w konsoli (opis na końcu rozdziału).
+Najwygodniej zrobisz to w galerii: **Narzędzia → Migracja NPC** (opis poniżej). To samo potrafi polecenie `:migruj` w konsoli (opis niżej).
 
 > Zmieniaj pliki przy **wyłączonym serwerze** albo, w grze jednoosobowej, po wyjściu ze świata do menu. Jeśli świat jest otwarty, program to wykryje i niczego nie zmieni. Póki program pracuje, gra nie otworzy tego świata.
 
 ### W galerii: Narzędzia → Migracja NPC
 
-1. W galerii wejdź w **Narzędzia**. Panel **Migracja NPC** jest pod panelem „Aktualizacja programu”.
+1. W galerii wejdź w **Narzędzia**. Panel **Migracja NPC** jest pod panelem „Naprawa klonów”.
 2. Wskaż, co sprawdzić. Możesz:
    - kliknąć **świat albo klony znalezione na tym komputerze**. Program sam szuka ich w zwykłym launcherze Minecrafta, w Prism Launcherze, w Modrinth i w CurseForge;
    - kliknąć **Wybierz folder…** i wskazać folder w oknie Windows: folder świata (ten z plikiem `level.dat`), folder `clones` albo cały folder serwera;
@@ -302,6 +304,26 @@ Program zmienia tylko pliki na Twoim komputerze. Świat z serwera na hostingu zm
 4. Wpisz `t` i naciśnij Enter. Program robi kopię, przenosi skiny na GitHuba i zamienia linki, tak jak w galerii.
 5. Na końcu zobaczysz podsumowanie i nazwę raportu (plik w `data\migracje`).
 
+### Naprawa klonów: NPC znika po postawieniu
+
+Czasem NPC postawiony z klonu po chwili znika: przeskakuje tam, gdzie go sklonowano. Winny jest mod **RandomPatches**. Zapisuje on w klonie stare miejsce NPC (pole `BoundingBox`), a po postawieniu NPC do niego wraca. Program usuwa z plików klonów tylko to pole. Skin, imię i reszta ustawień NPC zostają bez zmian.
+
+1. W galerii wejdź w **Narzędzia**. Panel **Naprawa klonów** jest nad panelem „Migracja NPC”.
+2. Wskaż klony. Możesz:
+   - kliknąć **Klony NPC** znalezione na tym komputerze. Przy każdym folderze widać, ile klonów trzeba naprawić, np. „do naprawy: 3 z 183”, albo „w porządku”;
+   - kliknąć **Wybierz folder…** i wskazać folder `clones` (w grze zwykle `%APPDATA%\.minecraft\customnpcs\clones`) albo cały folder gry lub serwera;
+   - wkleić ścieżkę folderu w pole obok i kliknąć **Sprawdź**.
+3. Program **tylko sprawdza** i pokazuje, ile klonów jest do naprawy. Listę możesz rozwinąć (**Pokaż klony**).
+4. Kliknij **Zrób kopię folderu i napraw**. Program robi kopię całego folderu obok niego, z datą w nazwie (np. `clones_kopia_2026-12-15_2230`), i naprawia klony. Grę możesz mieć włączoną: Mob Cloner czyta klon z pliku przy każdym postawieniu.
+5. Na końcu zobaczysz, ile klonów naprawiono, gdzie jest kopia (przycisk **Otwórz**) i listę naprawionych plików (**Pokaż naprawione pliki**).
+6. NPC, które już zniknęły, postaw jeszcze raz z naprawionego klonu. Te, które przeskoczyły na stare miejsce, możesz tam usunąć.
+
+Nowe klony mogą mieć ten błąd znowu, dopóki w grze albo na serwerze działa RandomPatches z opcją `fix_mc-2025`. Panel to podpowie. Po zapisaniu nowych klonów sprawdź folder jeszcze raz: trwa to chwilę, a klony już naprawione są „w porządku”.
+
+**Klony z serwera:** pobierz z serwera folder `customnpcs\clones` (np. przez panel hostingu), wybierz go przyciskiem **Wybierz folder…**, a potem wgraj pliki z listy **Pokaż naprawione pliki** z powrotem w te same miejsca.
+
+**Cofnięcie:** usuń naprawiony folder `clones` i zmień nazwę kopii na `clones`.
+
 ---
 
 ## 8. Pomocnik w przeglądarce: galeria
@@ -319,7 +341,7 @@ W galerii możesz:
 - posortować skiny od najnowszych albo po nazwie;
 - kliknąć skin, żeby zobaczyć go **w 3D** (rozdział 9);
 - **wkleić link** (**Ctrl+V**) w dowolnym miejscu strony albo **przeciągnąć plik PNG** na stronę, żeby dodać nowy skin (rozdział 10);
-- w **Narzędziach** zamienić stare linki u NPC w świecie i w klonach (rozdział 7), przejrzeć historię wysyłek (rozdział 13) i zaktualizować program jednym przyciskiem (rozdział 14).
+- w **Narzędziach** zamienić stare linki u NPC w świecie i w klonach, naprawić znikające klony (rozdział 7), przejrzeć historię wysyłek (rozdział 13) i zaktualizować program jednym przyciskiem (rozdział 14).
 
 Przy każdym skinie widać jego wymiary (**64×64**, **64×32** albo **HD**) i nick osoby, która go dodała.
 
@@ -506,6 +528,8 @@ W obu sposobach Twój klucz i nick (plik `data\konto.bin`), ustawienia (plik `.e
 | Migracja świata: „Nie udało się odczytać fragmentów świata” | Część pliku świata jest uszkodzona albo zapisana sposobem, którego program nie zna (np. kompresja LZ4 z nowszych wersji gry). Jeśli były tam NPC, zostały bez zmian. Lista jest w raporcie (wynik „nie udało się odczytać”). |
 | Migracja: „Nie udało się zmienić plików” | Programowi nie udało się zapisać części plików, np. przez brak uprawnień. Te pliki zostały bez zmian, a powód jest w raporcie. Usuń przyczynę i sprawdź folder jeszcze raz. |
 | Migracja: nie widać okna wyboru folderu | Okno mogło otworzyć się pod przeglądarką: sprawdź pasek zadań. Możesz też wkleić ścieżkę folderu w pole obok przycisku (w Eksploratorze: prawy przycisk na folderze → **Kopiuj jako ścieżkę**). |
+| NPC postawiony z klonu znika albo wraca tam, gdzie go sklonowano | Napraw klony: **Narzędzia → Naprawa klonów** (rozdział 7), a potem postaw NPC jeszcze raz. Ten błąd robi mod RandomPatches (opcja `fix_mc-2025` w pliku `config\randompatches.toml`), więc nowe klony mogą go mieć znowu. Na stałe pomogłoby tylko wyłączenie tej opcji w grze i na serwerze. O tym decyduje administrator. |
+| Naprawa klonów: „Nie da się bezpiecznie zmienić” | Program nie rozpoznał budowy tych plików (np. plik jest uszkodzony albo zmieniony ręcznie), więc zostawił je bez zmian. Jeśli taki klon działa w grze, postaw go, zapisz w Mob Clonerze jeszcze raz i sprawdź folder ponownie. |
 | Migracja: świata z serwera nie ma na liście | Program widzi tylko pliki na tym komputerze. Pobierz folder świata z serwera i wybierz go przyciskiem **Wybierz folder…** (rozdział 7, „Serwer na hostingu”). |
 | Program prosi o klucz, a chcę tylko oglądać | Bez klucza program się nie otworzy. Poproś administratora o klucz (rozdział 17). |
 | Galeria prosi tylko o nick („Jeszcze tylko nick”) | Nick zapisuje się przy każdym skinie, więc jest obowiązkowy. Wpisz go i kliknij **Zapisz i otwórz galerię**. |
@@ -533,6 +557,7 @@ W obu sposobach Twój klucz i nick (plik `data\konto.bin`), ustawienia (plik `.e
 | **Strażnik** | automat na GitHubie, który przywraca usunięte skiny |
 | **Ikonka przy zegarze** | mała ikonka programu w prawym dolnym rogu ekranu (obszar powiadomień paska zadań). Czasem jest schowana pod strzałką **^** |
 | **Mob Cloner** | narzędzie CustomNPC do zapisywania NPC jako „klonów” w plikach |
+| **RandomPatches** | mod z poprawkami błędów gry. Jego opcja `fix_mc-2025` sprawia, że NPC postawiony z klonu znika (rozdział 7) |
 | **Warstwa zewnętrzna** | druga warstwa skina: kaptur, kurtka, rękawy, nogawki |
 | **Model klasyczny / smukły** | szerokość rąk postaci: 4 piksele (Steve) albo 3 piksele (Alex) |
 | **Skin HD** | skin z większą liczbą pikseli niż 64×64, np. 128×128. W grze postać ma ten sam rozmiar, ale drobniejsze szczegóły |
