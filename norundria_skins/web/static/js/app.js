@@ -80,10 +80,20 @@ function showAlerts() {
     ...status.problems.map((problem) => h("div", { class: "alert" }, problem)),
     ...(status.update ? [h("div", { class: "alert info" },
       h("span", {}, `Jest nowa wersja programu: ${status.update.version}.`),
-      h("a", { class: "button", href: status.update.url, target: "_blank", rel: "noopener noreferrer" }, "Pobierz"))] : []),
+      status.locked
+        ? h("a", { class: "button", href: status.update.url, target: "_blank", rel: "noopener noreferrer" }, "Pobierz")
+        : h("a", { class: "button", href: "#/tools", onclick: showUpdate }, "Zaktualizuj"))] : []),
     ...(status.damaged ? [h("div", { class: "alert danger" },
       h("span", {}, `Z repozytorium zniknęły lub zmieniły się skiny (${status.damaged}).`),
       h("a", { class: "button", href: "#/tools" }, "Zobacz w Narzędziach"))] : []));
+}
+
+/** Na stronie Narzędzi przycisk z paska tylko przewija do panelu aktualizacji. */
+function showUpdate(event) {
+  const panel = document.getElementById("aktualizacja");
+  if (location.hash !== "#/tools" || !panel) return;
+  event.preventDefault();
+  panel.scrollIntoView({ behavior: "smooth", block: "start" });
 }
 
 function openAdd(value) {

@@ -2,15 +2,18 @@
 
 Bez argumentów: konsola (start.bat). --galeria w Windows: program w tle i od razu strona w przeglądarce,
 bez czarnego okna (galeria.bat, skrót „Norundria Skins”). Klucz i nick wpisuje się wtedy na stronie.
+--petla dodaje start.bat (i start.sh): po aktualizacji z galerii konsola kończy się kodem
+selfupdate.RESTART_CODE, a start.bat uruchamia ją od nowa w tym samym oknie.
 """
 
 import argparse
+import os
 import sys
 import threading
 import webbrowser
 from pathlib import Path
 
-from . import background, terminal, tray, updates, wizard
+from . import background, selfupdate, terminal, tray, updates, wizard
 from .app import App, build_app
 from .cli import PROMPT, Console
 from .config import ConfigError
@@ -18,6 +21,7 @@ from .web import runner
 from .web.server import create_app
 
 BASE_DIR = Path(__file__).resolve().parents[1]
+_restarting = threading.Lock()
 
 
 def start_tray(app: App, console: Console) -> background.TrayApp | None:
@@ -40,12 +44,32 @@ def start_tray(app: App, console: Console) -> background.TrayApp | None:
     return controller
 
 
+def restart_console(app: App, console: Console, controller: background.TrayApp | None, say,
+                    note) -> None:
+    """Po aktualizacji z galerii: konsola kończy się kodem RESTART_CODE, a start.bat uruchamia nową wersję
+    w tym samym oknie. Najpierw kończy się bieżące polecenie (np. migracja) i trwająca wysyłka."""
+    if not _restarting.acquire(blocking=False):  # drugi wątek już to robi, a proces zaraz się zakończy
+        threading.Event().wait()
+    if console.busy:
+        note("Program uruchomi się ponownie, gdy skończy się polecenie w czarnym oknie konsoli.")
+    console.close_for_restart()
+    try:
+        app.uploader.pause()
+        if controller:
+            controller.stop()
+        say("\n\n  √ Program zaktualizowany. Uruchamiam go ponownie...")
+        sys.stdout.flush()
+    finally:
+        os._exit(selfupdate.RESTART_CODE)
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="norundria_skins")
     parser.add_argument("--galeria", action="store_true", help="od razu otwórz stronę w przeglądarce")
     parser.add_argument("--w-tle", action="store_true", help="uruchom program w tle (ikonka przy zegarze)")
     parser.add_argument("--cicho", action="store_true", help="w tle bez powiadomienia na start")
     parser.add_argument("--tlo", action="store_true", help=argparse.SUPPRESS)  # sam proces w tle
+    parser.add_argument("--petla", action="store_true", help=argparse.SUPPRESS)  # start.bat uruchomi ponownie
     args = parser.parse_args(argv)
     if args.tlo:
         try:
@@ -98,6 +122,8 @@ def main(argv: list[str] | None = None) -> int:
     console = Console(app, ask=ask, say=say, gallery_url="" if problem else url)
     console.reprompt = lambda: print(terminal.prompt(PROMPT) if colors else PROMPT, end="", flush=True)
     controller = start_tray(app, console)
+    if args.petla:
+        app.restart = lambda note: restart_console(app, console, controller, say, note)
     if checking:
         checking.join(timeout=3)
     interactive = sys.stdin.isatty()

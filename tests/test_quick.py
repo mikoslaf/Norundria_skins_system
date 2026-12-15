@@ -4,7 +4,7 @@ import pyperclip
 import pytest
 from conftest import FakeStore, make_image, make_skin, make_vault
 
-from norundria_skins import background, imaging, quick, wizard
+from norundria_skins import background, imaging, quick, updates, wizard
 from norundria_skins.account import Account
 from norundria_skins.app import App
 from norundria_skins.catalog import Catalog
@@ -293,6 +293,24 @@ def test_tray_menu(app, monkeypatch):
                       ("Uruchamiaj w tle razem z Windows", True, True)]
     quitting = background.TrayApp(app, folder=lambda: "npc", gallery_url="", on_quit=lambda: None).menu()
     assert quitting[-1].label == "Zakończ" and not quitting[2].enabled
+
+
+def test_tray_offers_the_update(app, monkeypatch):
+    monkeypatch.setattr(background, "autostart_enabled", lambda: False)
+    app.update = updates.Update("9.0.0", "https://github.com/mikoslaf/Norundria_skins_system/releases/tag/v9.0.0")
+    opened, shown = [], []
+    monkeypatch.setattr(background.webbrowser, "open", opened.append)
+    for gallery, page, hint in (("http://localhost:8765", "http://localhost:8765/#/tools", "jednym przyciskiem"),
+                                ("", app.update.url, "stronę wydania")):  # strona nie ruszyła
+        controller = background.TrayApp(app, folder=lambda: "npc", gallery_url=gallery)
+        monkeypatch.setattr(controller.tray, "notify", lambda *args: shown.append(args))
+        item = controller.menu()[-1]
+        assert item.label == "Zaktualizuj do wersji 9.0.0…"
+        item.action()
+        controller.notify_update(app.update)
+        assert shown[-1][0] == "Jest nowa wersja programu (9.0.0)" and hint in shown[-1][1]
+        controller.open_last()  # kliknięcie powiadomienia
+        assert opened[-2:] == [page, page]
 
 
 def test_tray_send_notifies_and_reports(app, monkeypatch):

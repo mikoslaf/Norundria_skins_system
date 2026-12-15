@@ -4,13 +4,15 @@ import os
 import re
 import subprocess
 import sys
+import threading
+import time
 import webbrowser
 from collections.abc import Callable
 from pathlib import Path
 
 import pyperclip
 
-from . import account, history, integrity, migrate, wizard, world
+from . import __version__, account, history, integrity, migrate, updates, wizard, world
 from .app import LOCKS, App, key_status, lock_reason, log_error, reload_account, save_account
 from .drafts import Drafts
 from .github_store import GitHubError
@@ -81,12 +83,17 @@ class Console:
         self.gallery_url = gallery_url
         self.hotkey_note = ""  # opis skrótu klawiszowego do powitania
         self.reprompt: Callable[[], None] = lambda: None  # ponownie pokazuje „Link do zamiany:”
+        self._activity = threading.Condition()  # polecenie w toku i zamykanie przed ponownym uruchomieniem
+        self._busy = False
+        self._closing = False
+        self._started = time.time()  # późniejsza aktualizacja (np. z galerii programu w tle): stary kod w pamięci
+        self._outdated = ""  # wersja, o której konsola już napisała
 
     # ---------------------------------------------------------------- start
 
     def greet(self) -> None:
         settings = self.app.settings
-        self.say("\nNorundria Skins")
+        self.say(f"\nNorundria Skins {__version__}")
         for warning in settings.warnings:
             self.say(f"  ! {warning}")
         locked = lock_reason(self.app)
@@ -99,8 +106,10 @@ class Console:
         if locked:
             self.say(f"  ! {LOCKS[locked]} {self.unlock_hint(locked)}")
         if self.app.update:
-            self.say(f"  ! Jest nowa wersja programu ({self.app.update.version}). Pobierz ją stąd:\n"
-                     f"    {self.app.update.url}")
+            update = self.app.update
+            where = ("Zaktualizujesz ją w galerii: Narzędzia → Aktualizacja programu (wpisz :g)" if self.gallery_url
+                     else f"Pobierz ją stąd:\n    {update.url}")
+            self.say(f"  ! Jest nowa wersja programu ({update.version}). {where}")
         if self.gallery_url:
             self.say(f"  Galeria w przeglądarce: {self.gallery_url} (wpisz :g, żeby otworzyć)")
         drafts = [] if locked else Drafts(settings.data_dir).list()
@@ -134,11 +143,60 @@ class Console:
         while True:
             try:
                 line = self.ask(PROMPT)
-                if not self.handle(line):
-                    return
+                self.follow_update(line)
+                if not self._begin():
+                    self.say("  Program uruchamia się ponownie po aktualizacji, chwileczkę...")
+                    threading.Event().wait()  # proces zaraz się zakończy
+                try:
+                    if not self.handle(line):
+                        return
+                finally:
+                    self._end()
             except (EOFError, KeyboardInterrupt):
                 self.say("")
                 return
+
+    # ---------------------------------------------------------------- ponowne uruchomienie po aktualizacji
+
+    @property
+    def busy(self) -> bool:
+        """Czy konsola wykonuje polecenie (np. migrację albo czeka na odpowiedź w jego trakcie)."""
+        return self._busy
+
+    def _begin(self) -> bool:
+        with self._activity:
+            if self._closing:
+                return False
+            self._busy = True
+            return True
+
+    def _end(self) -> None:
+        with self._activity:
+            self._busy = False
+            self._activity.notify_all()
+
+    def follow_update(self, line: str) -> None:
+        """Program zaktualizował się w trakcie pracy tej konsoli, np. z galerii programu w tle. Konsola ma
+        w pamięci stary kod, więc uruchamia się ponownie (start.bat), a gdy nie może, pisze o tym raz."""
+        if self._closing:  # ponowne uruchomienie już trwa
+            return
+        version = updates.updated_since(self.app.settings.data_dir, self._started)
+        if not version or version == self._outdated:
+            return
+        self._outdated = version
+        if self.app.restart is None:
+            self.say(f"  ! Program zaktualizował się do wersji {version}. Zamknij to okno i uruchom konsolę "
+                     "ponownie, żeby korzystać z nowej wersji.")
+            return
+        again = " Potem wpisz to jeszcze raz." if line.strip() else ""
+        self.say(f"  ! Program zaktualizował się do wersji {version}. Uruchamiam konsolę ponownie.{again}")
+        self.app.restart(lambda note: None)
+
+    def close_for_restart(self) -> None:
+        """Czeka, aż skończy się bieżące polecenie, i nie pozwala zacząć następnego."""
+        with self._activity:
+            self._closing = True
+            self._activity.wait_for(lambda: not self._busy)
 
     # ---------------------------------------------------------------- obsługa linii
 

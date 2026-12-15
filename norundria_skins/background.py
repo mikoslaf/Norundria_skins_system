@@ -20,7 +20,7 @@ from pathlib import Path
 
 import pyperclip
 
-from . import tray, updates, wizard
+from . import __version__, selfupdate, tray, updates, wizard
 from .app import LOCKS, App, build_app, lock_reason, log_error
 from .config import ConfigError, Settings, load_settings
 from .quick import Outcome, QuickSender
@@ -61,6 +61,7 @@ class TrayApp:
         self.on_outcome = on_outcome
         self.on_quit = on_quit
         self.last_skin = ""
+        self.notice_page = ""  # kliknięcie powiadomienia o nowej wersji otwiera Narzędzia
         hotkey = app.settings.hotkey
         self.label = hotkey.label if hotkey else ""
         tooltip = (f"Norundria Skins · {self.label}: wyślij skin ze schowka" if hotkey
@@ -81,6 +82,7 @@ class TrayApp:
         self.tray.notify(title, text, error)
 
     def send(self) -> None:
+        self.notice_page = ""
         outcome = self.sender.send()
         if outcome.skin_id:
             self.last_skin = outcome.skin_id
@@ -88,7 +90,21 @@ class TrayApp:
         if self.on_outcome:
             self.on_outcome(outcome)
 
+    def update_page(self, update: updates.Update) -> str:
+        """Aktualizacja jest w galerii (Narzędzia); bez działającej strony zostaje strona wydania."""
+        return f"{self.gallery_url}/#/tools" if self.gallery_url else update.url
+
+    def notify_update(self, update: updates.Update) -> None:
+        self.notice_page = self.update_page(update)
+        self.notify(f"Jest nowa wersja programu ({update.version})",
+                    "Kliknij, żeby otworzyć galerię i zaktualizować program jednym przyciskiem." if self.gallery_url
+                    else "Kliknij, żeby otworzyć stronę wydania i pobrać nową wersję.")
+
     def open_last(self) -> None:
+        page, self.notice_page = self.notice_page, ""
+        if page:
+            webbrowser.open(page)
+            return
         if self.gallery_url:
             webbrowser.open(f"{self.gallery_url}/#/skin/{self.last_skin}" if self.last_skin else self.gallery_url)
 
@@ -121,7 +137,8 @@ class TrayApp:
         ]
         if self.app.update:
             update = self.app.update
-            items.append(tray.Item(f"Pobierz nową wersję ({update.version})", lambda: webbrowser.open(update.url)))
+            items.append(tray.Item(f"Zaktualizuj do wersji {update.version}…",
+                                   lambda: webbrowser.open(self.update_page(update))))
         if self.on_quit:
             items += [tray.Item(), tray.Item("Zakończ", self.on_quit)]
         return items
@@ -202,6 +219,19 @@ def crashed(base_dir: Path, error: BaseException) -> None:
                      error=True)
 
 
+def restart_in_background(app: App, controller: TrayApp) -> None:
+    """Po aktualizacji z galerii: osobny proces uruchomi program od nowa, gdy ten się zakończy.
+    Najpierw kończy się trwająca wysyłka."""
+    paused = app.uploader.pause()
+    try:
+        selfupdate.relaunch(app.settings.base_dir, app.settings.data_dir / "aktualizacja" / "restart.log")
+    except OSError:
+        if paused:
+            app.uploader.resume()
+        raise
+    controller.stop()
+
+
 def run(base_dir: Path, quiet: bool) -> int:
     """Proces w tle: strona w przeglądarce, ikonka i skrót. Bez czarnego okna."""
     from .web import runner
@@ -232,6 +262,7 @@ def run(base_dir: Path, quiet: bool) -> int:
     except OSError as error:
         tray.message_box(str(error), error=True)
         return 1
+    app.restart = lambda note: restart_in_background(app, controller)
 
     if hotkey_problem:
         controller.notify("Skrót nie działa", hotkey_problem, error=True)
@@ -241,6 +272,8 @@ def run(base_dir: Path, quiet: bool) -> int:
         what = "nick" if locked == "nick" else "klucz"
         controller.notify(f"Norundria Skins czeka na {what}",
                           f"{LOCKS[locked]} Kliknij to powiadomienie, żeby otworzyć galerię.")
+    elif previous := updates.just_updated(app.settings.data_dir):  # po aktualizacji z galerii
+        controller.notify("Program zaktualizowany", f"Działa wersja {__version__} (wcześniej {previous}).")
     elif not quiet:
         how = f"Skopiuj adres obrazka i naciśnij {controller.label}." if controller.label else ""
         controller.notify("Norundria Skins działa w tle", f"{how} Menu: ikonka przy zegarze.".strip())
@@ -248,7 +281,7 @@ def run(base_dir: Path, quiet: bool) -> int:
         def check_updates():
             app.update = updates.check()
             if app.update:
-                controller.notify("Jest nowa wersja programu", "Pobierzesz ją z menu ikonki przy zegarze.")
+                controller.notify_update(app.update)
 
         threading.Thread(target=check_updates, daemon=True).start()
     controller.wait()

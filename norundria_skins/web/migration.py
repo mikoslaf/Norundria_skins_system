@@ -327,6 +327,11 @@ class Migrations:
         self.job: Job | None = None
         self._lock = threading.Lock()
 
+    @property
+    def running(self) -> bool:
+        with self._lock:
+            return bool(self.job and self.job.stage in RUNNING)
+
     def snapshot(self) -> dict | None:
         with self._lock:
             job = self.job

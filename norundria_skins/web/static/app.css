@@ -94,8 +94,8 @@ th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line
 .migration .place-list { display: flex; flex-wrap: wrap; gap: 8px; }
 .migration button.place { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; text-align: left; max-width: 360px; overflow-wrap: anywhere; }
 .migration .target { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: baseline; margin-top: 0; }
-.migration progress.bar { width: 100%; height: 14px; accent-color: var(--accent); }
-.migration .stage { margin: 6px 0 0; }
+.migration progress.bar, .update progress.bar { width: 100%; height: 14px; accent-color: var(--accent); }
+.migration .stage, .update .stage { margin: 6px 0 0; }
 .migration ul.facts { padding-left: 20px; }
 .migration ul.facts > li { margin: 4px 0; }
 .migration details { margin: 2px 0 6px; }
@@ -107,6 +107,11 @@ th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line
 .migration dl.paths code { font-size: 12px; overflow-wrap: anywhere; }
 .migration .small-button { padding: 2px 8px; font-size: 13px; }
 .migration .related { margin-top: 8px; }
+.update { scroll-margin-top: 64px; }
+.update dl { margin-bottom: 12px; }
+.update .panel > :first-child { margin-top: 0; }
+.update .ok { color: var(--accent); font-weight: 600; }
+.update .actions { margin-bottom: 8px; }
 .history { scroll-margin-top: 64px; } /* pod przyklejonym paskiem u góry */
 .pager { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; margin: 8px 0; }
 .pager button { padding: 3px 10px; font-size: 13px; min-width: 34px; }

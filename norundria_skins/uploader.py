@@ -79,6 +79,14 @@ class Uploader:
         self.catalog = catalog
         self._lock = threading.Lock()
 
+    def pause(self, timeout: float = 60) -> bool:
+        """Czeka na koniec trwającej wysyłki i wstrzymuje kolejne (przed ponownym uruchomieniem programu).
+        False, gdy wysyłka nie skończyła się w tym czasie."""
+        return self._lock.acquire(timeout=timeout)
+
+    def resume(self) -> None:
+        self._lock.release()
+
     # ---------------------------------------------------------------- przygotowanie
 
     def prepare(self, data: bytes, *, name: str = "", folder: str | None = None, model: str | None = None,

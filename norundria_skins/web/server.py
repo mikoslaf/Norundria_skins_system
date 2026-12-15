@@ -22,7 +22,7 @@ from PIL import Image
 from pydantic import BaseModel, Field
 from starlette.concurrency import run_in_threadpool
 
-from .. import __version__, account, history, imaging, integrity, wizard
+from .. import __version__, account, history, imaging, integrity, updates, wizard
 from ..app import LOCKS, App, forget_account, key_status, lock_reason, log_error, reload_account, save_account
 from ..catalog import Skin, repo_owner
 from ..config import LINK_STYLES
@@ -36,6 +36,8 @@ APP_ID = "norundria-skins"
 STATIC = Path(__file__).parent / "static"
 _PROTECTION_AGE = 300
 OPEN_PATHS = ("/api/ping", "/api/status", "/api/account", "/api/drafts")  # działają też bez klucza
+MIGRATION_RUNNING = "Trwa migracja NPC. Zaktualizujesz program, gdy się skończy."
+UPDATE_RUNNING = "Trwa aktualizacja programu. Poczekaj chwilę, aż się skończy."
 
 
 def is_gated(path: str) -> bool:
@@ -84,6 +86,10 @@ class MigrateOpen(BaseModel):
     what: Literal["backup", "report", "folder"]
 
 
+class UpdateInstall(BaseModel):
+    version: str = Field(max_length=40)
+
+
 class AccountForm(BaseModel):
     token: str = Field("", max_length=500)  # pusty: zostaje zapisany klucz (zmiana samego nicku)
     nick: str = Field("", max_length=200)
@@ -97,6 +103,9 @@ def create_app(app: App) -> FastAPI:
     migrations = migration.Migrations(uploader, settings.data_dir, lambda exc: log_error(app.settings, exc))
     api = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
     api.state.migrations = migrations  # testy zaglądają do trwającej migracji
+    updater = updates.Updater(app, busy=lambda: MIGRATION_RUNNING if migrations.running else "",
+                              on_error=lambda exc: log_error(app.settings, exc))
+    api.state.updater = updater
     protection = {"checked": None, "ok": True}
     thumbs: dict[tuple[str, str], bytes] = {}
 
@@ -132,6 +141,7 @@ def create_app(app: App) -> FastAPI:
         return error(400, str(exc))
 
     @api.exception_handler(migration.Conflict)
+    @api.exception_handler(updates.Conflict)
     def conflict(_, exc):
         return error(409, str(exc))
 
@@ -205,7 +215,7 @@ def create_app(app: App) -> FastAPI:
 
     @api.get("/api/ping")
     def ping():
-        return {"app": APP_ID, "locked": current_lock()}
+        return {"app": APP_ID, "version": __version__, "locked": current_lock()}
 
     @api.get("/api/status")
     def status():
@@ -320,6 +330,28 @@ def create_app(app: App) -> FastAPI:
     def upload_history(page: int = 1):
         return history.history_page(settings.data_dir, page)
 
+    # ---------------------------------------------------------------- aktualizacja programu (Narzędzia)
+
+    @api.get("/api/update")
+    def update_state():
+        return updater.snapshot()
+
+    @api.post("/api/update/check")
+    def update_check():
+        return updater.check()
+
+    @api.post("/api/update/install")
+    def update_install(body: UpdateInstall):
+        return updater.install(body.version)
+
+    @api.post("/api/update/dismiss")
+    def update_dismiss():
+        return updater.dismiss()
+
+    def no_update_running() -> None:
+        if updater.running:
+            raise migration.Conflict(UPDATE_RUNNING)
+
     # ---------------------------------------------------------------- migracja NPC (Narzędzia)
 
     @api.get("/api/migrate")
@@ -341,10 +373,12 @@ def create_app(app: App) -> FastAPI:
 
     @api.post("/api/migrate/scan")
     def migration_scan(body: MigrateFolder):
+        no_update_running()
         return {"job": migrations.scan(migration.folder_from(body.folder))}
 
     @api.post("/api/migrate/apply")
     def migration_apply(body: MigrateApply):
+        no_update_running()
         return {"job": migrations.apply(body.id, body.include_unusual)}
 
     @api.post("/api/migrate/cancel")

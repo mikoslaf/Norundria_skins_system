@@ -1,15 +1,17 @@
-// Konto (klucz i nick), stan programu, kontrola repozytorium, kopia zapasowa, migracja NPC i historia wysyłek.
+// Konto (klucz i nick), stan programu, kontrola repozytorium, kopia zapasowa, aktualizacja programu,
+// migracja NPC i historia wysyłek.
 import { get, postJson } from "./api.js";
 import { migrationPanel } from "./migrate.js";
 import { accountForm } from "./setup.js";
 import { h, pageNumbers, toast, webUrl } from "./ui.js";
+import { updatePanel } from "./update.js";
 
 const list = (paths) => h("ul", {}, paths.map((path) => h("li", {}, path)));
 const link = (value) => (webUrl(value) ? h("a", { href: value, target: "_blank", rel: "noopener noreferrer" }, value) : value);
 let historyPage = 1; // zostaje, gdy Narzędzia się przerysują (np. po zmianie nicku)
 
 export async function toolsView(root, status, refreshStatus) {
-  const [migration, history] = await Promise.all([migrationPanel(), historyPanel()]);
+  const [update, migration, history] = await Promise.all([updatePanel(refreshStatus), migrationPanel(), historyPanel()]);
   migration.addEventListener("migrated", () => history.refresh()); // nowe wpisy „migracja” w historii
   const output = h("div", { class: "output" });
 
@@ -66,12 +68,12 @@ export async function toolsView(root, status, refreshStatus) {
       h("dl", {},
         h("dt", {}, "Repozytorium"), h("dd", {}, status.repo),
         h("dt", {}, "Domyślny folder"), h("dd", {}, status.folder),
-        h("dt", {}, "Rodzaj linków"), h("dd", {}, status.link_style),
-        h("dt", {}, "Wersja"), h("dd", {}, status.version)),
+        h("dt", {}, "Rodzaj linków"), h("dd", {}, status.link_style)),
       h("div", { class: "actions" },
         h("button", { type: "button", onclick: check }, "Sprawdź repozytorium"),
         h("button", { type: "button", onclick: backup }, "Pobierz kopię zapasową")),
       output),
+    update,
     migration,
     history);
 }

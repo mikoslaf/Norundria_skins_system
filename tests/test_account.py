@@ -7,7 +7,7 @@ import pytest
 from conftest import FakeStore, fake_seal, fake_unseal, make_skin, make_vault
 from fastapi.testclient import TestClient
 
-from norundria_skins import account, wizard
+from norundria_skins import __version__, account, wizard
 from norundria_skins.account import Account, SealError, Vault
 from norundria_skins.app import LOCKS, App, adopt_env_account, build_app, lock_reason, save_account
 from norundria_skins.catalog import Catalog
@@ -158,7 +158,8 @@ def test_build_app_uses_account_file_and_environment_wins(tmp_path, monkeypatch)
 def test_gated_paths():
     assert all(is_gated(path) for path in ("/api/skins", "/api/skins/0123456789ab/thumb.png", "/api/tools/check",
                                            "/api/import/url", "/api/history", "/api/accounts", "/api/pingx",
-                                           "/api/migrate", "/api/migrate/scan", "/api/migrate/choose"))
+                                           "/api/migrate", "/api/migrate/scan", "/api/migrate/choose", "/api/update",
+                                           "/api/update/install"))
     assert not any(is_gated(path) for path in ("/", "/static/js/app.js", "/api/ping", "/api/status", "/api/account",
                                                "/api/account/forget", "/api/drafts", "/api/drafts/x1/delete"))
 
@@ -177,7 +178,7 @@ def test_without_key_only_the_welcome_screen_works(tmp_path):
     response = client.post("/api/import/file", headers=CLIENT, files={"file": ("a.png", make_skin(1))})
     assert response.status_code == 403 and not store.files
     assert client.get("/api/drafts").json() == {"drafts": []}  # szkice edytora działają zawsze
-    assert client.get("/api/ping").json() == {"app": APP_ID, "locked": "missing"}
+    assert client.get("/api/ping").json() == {"app": APP_ID, "version": __version__, "locked": "missing"}
 
 
 def test_welcome_screen_checks_and_saves_key_and_nick(tmp_path, monkeypatch):

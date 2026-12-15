@@ -1,5 +1,7 @@
 # Po wypchnięciu tagu v* sprawdza testy i publikuje paczkę dla użytkowników w Releases.
 # Uruchomienie ręczne (workflow_dispatch) tylko buduje paczkę do sprawdzenia, niczego nie publikuje.
+# Programy użytkowników aktualizują się z tej paczki (Narzędzia → Aktualizacja programu), więc tag musi
+# się zgadzać z __version__ w norundria_skins/__init__.py: inaczej proponowałyby aktualizację bez końca.
 name: Wydanie
 
 on:
@@ -16,6 +18,13 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: astral-sh/setup-uv@v10.4.2
+      - name: Wersja zgodna z tagiem
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          $version = uv run --frozen --no-dev python -c "import norundria_skins; print(norundria_skins.__version__)"
+          if ("v$version" -ne "${{ github.ref_name }}") {
+            throw "Tag ${{ github.ref_name }} nie zgadza się z wersją programu $version (norundria_skins/__init__.py)."
+          }
       - name: Testy
         run: uv run --frozen pytest -q
       - name: Paczka dla użytkowników
@@ -36,4 +45,4 @@ jobs:
         run: >-
           gh release create "${{ github.ref_name }}" Norundria_Skins.zip
           --title "Norundria Skins ${{ github.ref_name }}"
-          --notes "Pobierz Norundria_Skins.zip, rozpakuj i uruchom galeria.bat (konsola: start.bat). Instrukcja: PORADNIK.md."
+          --notes "Masz już program? Zaktualizujesz go w galerii: Narzędzia → Aktualizacja programu. Nowa instalacja: pobierz Norundria_Skins.zip, rozpakuj i uruchom galeria.bat (konsola: start.bat). Instrukcja: PORADNIK.md."

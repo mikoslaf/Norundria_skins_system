@@ -2,6 +2,7 @@
 
 import re
 import traceback
+from collections.abc import Callable
 from dataclasses import dataclass, field, replace
 from datetime import date, datetime
 from pathlib import Path
@@ -28,6 +29,9 @@ class App:
     update: Update | None = None  # nowsza wersja programu, jeśli jest
     vault: Vault | None = None  # plik konta (klucz i nick); bez niego, np. w testach, tylko ustawienia
     pinned: Account = field(default_factory=Account)  # ze zmiennych środowiskowych: wygrywa z plikiem
+    # Ponowne uruchomienie po aktualizacji z galerii (ustawia konsola albo proces w tle). Dostaje funkcję,
+    # którą opisuje, na co jeszcze czeka. None: użytkownik uruchamia program ponownie sam.
+    restart: Callable[[Callable[[str], None]], None] | None = None
 
 
 def build_app(base_dir: Path) -> App:

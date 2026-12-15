@@ -171,6 +171,7 @@ Skrót **Norundria Skins** (i plik `w_tle.bat`) uruchamia program bez czarnego o
 | **Skopiuj ostatni link** | ponownie kopiuje link ostatnio wysłanego skina |
 | **Otwórz galerię** | otwiera pomocnika w przeglądarce |
 | **Uruchamiaj w tle razem z Windows** | po zaznaczeniu program sam uruchamia się w tle po włączeniu komputera. Kliknij jeszcze raz, żeby to wyłączyć |
+| **Zaktualizuj do wersji …** | jest tylko wtedy, gdy wyszła nowa wersja: otwiera w galerii panel aktualizacji (rozdział 14) |
 | **Zakończ** | wyłącza program w tle |
 
 Ikonka pojawia się także przy zwykłym czarnym oknie. Wtedy program kończysz jak zwykle, zamykając okno (w menu nie ma pozycji **Zakończ**).
@@ -212,7 +213,7 @@ Wolisz inny skrót? Wpisz go w ustawieniach, np. `HOTKEY=ctrl+shift+f9` (rozdzia
 | „…to nie jest plik skina (pewnie podgląd postaci)” | Strona pokazuje tylko obrazek postaci, a nie plik skina. Poszukaj na niej przycisku pobierania skina i skopiuj jego adres. |
 | „Żeby korzystać z programu, wpisz klucz dostępu…” | Nie ma zapisanego klucza. Wpisz `:klucz` albo zrób to w galerii (rozdział 3). Do tego czasu działają tylko polecenia `:klucz`, `:nick`, `:g`, `:pomoc`, `:ustawienia`, `:skroty` i `:koniec`. |
 | „Podaj jeszcze swój nick” | Nie wpisano nicku. Wpisz `:nick` albo zrób to w galerii (rozdział 3). |
-| „Jest nowa wersja programu” | Możesz zaktualizować program (rozdział 14). |
+| „Jest nowa wersja programu” | Zaktualizujesz program jednym przyciskiem: wpisz `:g` i w galerii wejdź w **Narzędzia → Aktualizacja programu** (rozdział 14). |
 | „Z repo zniknęły lub zmieniły się skiny” | Wpisz `:sprawdz` (rozdział 13) i powiadom administratora. |
 
 ---
@@ -245,7 +246,7 @@ Najwygodniej zrobisz to w galerii: **Narzędzia → Migracja NPC** (opis poniże
 
 ### W galerii: Narzędzia → Migracja NPC
 
-1. W galerii wejdź w **Narzędzia**. Panel **Migracja NPC** jest pod panelem „Program”.
+1. W galerii wejdź w **Narzędzia**. Panel **Migracja NPC** jest pod panelem „Aktualizacja programu”.
 2. Wskaż, co sprawdzić. Możesz:
    - kliknąć **świat albo klony znalezione na tym komputerze**. Program sam szuka ich w zwykłym launcherze Minecrafta, w Prism Launcherze, w Modrinth i w CurseForge;
    - kliknąć **Wybierz folder…** i wskazać folder w oknie Windows: folder świata (ten z plikiem `level.dat`), folder `clones` albo cały folder serwera;
@@ -318,7 +319,7 @@ W galerii możesz:
 - posortować skiny od najnowszych albo po nazwie;
 - kliknąć skin, żeby zobaczyć go **w 3D** (rozdział 9);
 - **wkleić link** (**Ctrl+V**) w dowolnym miejscu strony albo **przeciągnąć plik PNG** na stronę, żeby dodać nowy skin (rozdział 10);
-- w **Narzędziach** zamienić stare linki u NPC w świecie i w klonach (rozdział 7) i przejrzeć historię wysyłek (rozdział 13).
+- w **Narzędziach** zamienić stare linki u NPC w świecie i w klonach (rozdział 7), przejrzeć historię wysyłek (rozdział 13) i zaktualizować program jednym przyciskiem (rozdział 14).
 
 Przy każdym skinie widać jego wymiary (**64×64**, **64×32** albo **HD**) i nick osoby, która go dodała.
 
@@ -447,14 +448,30 @@ Skinów **nie da się usunąć ani podmienić** przez program, nawet jeśli masz
 
 ## 14. Aktualizacja programu
 
-Gdy wyjdzie nowa wersja, program sam o tym napisze przy starcie (i na stronie, z przyciskiem **Pobierz**).
+Gdy wyjdzie nowa wersja, program sam o tym powie: u góry strony galerii pojawi się pasek **Jest nowa wersja programu** z przyciskiem **Zaktualizuj**, przy zegarze wyskoczy powiadomienie (a w menu ikonki pozycja **Zaktualizuj do wersji …**), a konsola napisze o tym przy starcie.
+
+### Jednym przyciskiem w galerii
+
+1. W galerii wejdź w **Narzędzia** albo kliknij **Zaktualizuj** na pasku u góry strony. W panelu **Aktualizacja programu** zobaczysz swoją wersję i nową. Przycisk **Sprawdź teraz** (albo **Sprawdź ponownie**) od razu pyta GitHuba, czy jest coś nowego. Program robi to też sam przy starcie.
+2. Kliknij **Zaktualizuj do wersji …**. Program pobierze nową wersję, sprawdzi ją i podmieni swoje pliki. Pasek pokazuje postęp. Trwa to kilka sekund i w tym czasie nie zamykaj programu.
+3. Program sam uruchomi się ponownie, a strona sama się odświeży. Gdy nowa wersja potrzebuje nowych składników, może to potrwać do minuty. Na koniec zobaczysz napis **Zaktualizowano z wersji … do …**.
+
+Dobrze wiedzieć:
+
+- Jeśli galeria działa z konsoli (czarnego okna), program uruchomi się ponownie w tym samym oknie. Gdy w konsoli trwa polecenie (np. `:migruj`), program poczeka, aż się skończy.
+- Jeśli program działa w tle, a obok masz otwartą konsolę, konsola uruchomi się ponownie sama, gdy wpiszesz w niej coś po aktualizacji. To, co wtedy wpiszesz, wpisz jeszcze raz.
+- W czasie migracji NPC aktualizacja nie ruszy. Najpierw dokończ migrację.
+- Jeśli coś pójdzie nie tak, program przywróci poprzednie pliki i napisze, co się stało. Kliknij wtedy **Spróbuj ponownie** albo zaktualizuj program ręcznie (poniżej). Poprzednie pliki programu zostają też w folderze `data\aktualizacja`, do następnej aktualizacji.
+- Jeśli w **Narzędziach** nie ma panelu **Aktualizacja programu**, masz starszą wersję programu. Zaktualizuj ją raz ręcznie, a następne aktualizacje zrobisz już przyciskiem.
+
+### Ręcznie
 
 1. Zamknij program: kliknij ikonkę przy zegarze i wybierz **Zakończ**. Jeśli otwarta jest konsola, zamknij też czarne okno.
-2. Pobierz nowy plik `Norundria_Skins.zip` (rozdział 2).
+2. Pobierz nowy plik `Norundria_Skins.zip` (rozdział 2). Stronę z nim otworzysz też z panelu: **Co nowego (GitHub)** albo **Pobierz ze strony wydania**.
 3. Rozpakuj go **do tego samego folderu** co poprzednio (np. `C:\NorundriaSkins`). Gdy Windows zapyta o pliki o tych samych nazwach, wybierz **Zamień pliki w miejscu docelowym**.
 4. Uruchom program jak zwykle.
 
-Twój klucz i nick (plik `data\konto.bin`), ustawienia (plik `.env`), historia, kopie i szkice edytora (folder `data`) nie są w paczce, więc zostaną nietknięte.
+W obu sposobach Twój klucz i nick (plik `data\konto.bin`), ustawienia (plik `.env`), historia, kopie i szkice edytora (folder `data`) zostają nietknięte.
 
 ---
 
@@ -493,6 +510,10 @@ Twój klucz i nick (plik `data\konto.bin`), ustawienia (plik `.env`), historia, 
 | Program prosi o klucz, a chcę tylko oglądać | Bez klucza program się nie otworzy. Poproś administratora o klucz (rozdział 17). |
 | Galeria prosi tylko o nick („Jeszcze tylko nick”) | Nick zapisuje się przy każdym skinie, więc jest obowiązkowy. Wpisz go i kliknij **Zapisz i otwórz galerię**. |
 | Chcę usunąć klucz z komputera (np. oddaję komputer) | W galerii kliknij **Narzędzia → Usuń klucz z tego komputera** (rozdział 3). |
+| Aktualizacja: „Program nie uruchomił się ponownie w wersji …” | Pliki są już nowe. Jeśli otwarte jest czarne okno konsoli, zamknij je. Potem uruchom program skrótem „Norundria Skins” i odśwież stronę. |
+| Aktualizacja: „Nie udało się sprawdzić…” | Sprawdź internet i kliknij **Sprawdź ponownie**. Przy komunikacie o limicie zapytań spróbuj za godzinę. |
+| Aktualizacja: „Program nie może zmieniać plików w folderze…” | Folder programu leży w miejscu, w którym Windows nie pozwala zmieniać plików (np. `Program Files`). Przenieś cały folder np. do `C:\NorundriaSkins` albo zaktualizuj program ręcznie (rozdział 14). |
+| Aktualizacja się nie udała i program nie działa | Rozpakuj nową paczkę ręcznie w ten sam folder (rozdział 14). Twoje dane w folderze `data` zostają, a poprzednie pliki programu są w `data\aktualizacja`. |
 | Mam skiny pod złym nickiem | Skinów nie da się zmienić (rozdział 12), więc zostaną w tej grupie. Popraw nick (**Narzędzia → Zmień nick** albo `:nick`): nowe skiny trafią już do dobrej grupy. |
 
 ---

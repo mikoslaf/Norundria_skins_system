@@ -1,10 +1,25 @@
 # Norundria Skins — plan projektu
 
-> **Status:** Fazy 1–7, skrót klawiszowy, migracja świata, edytor HD z autozapisem, grupy osób w galerii, konto na komputerze i migracja w galerii zbudowane; test w grze (Faza 0) i wydanie paczki czekają na właściciela · **Wersja planu:** 1.9 · **Data:** 2026-12-15
+> **Status:** Fazy 1–7, skrót klawiszowy, migracja świata, edytor HD z autozapisem, grupy osób w galerii, konto na komputerze, migracja w galerii i aktualizacja programu z galerii zbudowane; test w grze (Faza 0) i wydanie paczki czekają na właściciela · **Wersja planu:** 1.10 · **Data:** 2026-12-15
 > **Repozytorium skinów:** [mikoslaf/Norundria_skins](https://github.com/mikoslaf/Norundria_skins)
 > **Powiązane pliki:** [PORADNIK.md](PORADNIK.md) (dla użytkowników) · [.env.example](.env.example) (wzór ustawień)
 
 Ten dokument opisuje, **co** budujemy, **jak** to działa i **w jakiej kolejności** powstaje. Otwarte pytania są w [rozdziale 18](#18-decyzje-i-otwarte-pytania).
+
+## Co się zmieniło w wersji 1.10 (aktualizacja programu z galerii)
+
+| Temat | Jak jest zbudowane |
+|---|---|
+| Panel w Narzędziach | „Aktualizacja programu”: wersja, która działa, i najnowsze wydanie z repo kodu na GitHubie (`releases/latest`, bez klucza). Program sprawdza przy starcie, a panel pyta ponownie sam, gdy ostatnie sprawdzenie ma ponad 30 minut (jedno i drugie tylko przy `CHECK_UPDATES=true`). „Sprawdź teraz” działa zawsze |
+| Jeden przycisk | „Zaktualizuj do wersji X” pobiera `Norundria_Skins.zip` z wydania, sprawdza paczkę, podmienia pliki programu i uruchamia program ponownie. Strona czeka, aż odpowie nowa wersja, i sama się odświeża. Pobiera się cała paczka (kilkaset KB), ale podmieniają się tylko pliki, które się zmieniły |
+| Co zostaje | `.env`, `data/` (plik konta, historia, kopie, szkice), `.venv/` i `.git/`: paczka nie może ich zmienić, nawet gdyby je zawierała |
+| Sprawdzenie paczki | adres tylko z `releases/download` repo kodu; rozmiar i suma SHA-256 podane przez GitHub; ścieżki tylko wewnątrz folderu programu (bez `..`, dysków, dowiązań, powtórzeń i nazw zastrzeżonych w Windows); limity: 50 MB paczki, 200 MB i 5000 plików po rozpakowaniu; w środku program (`norundria_skins/__init__.py` i `__main__.py`) w wersji z tagu wydania |
+| Kopia i wycofanie | każdy zastępowany plik najpierw trafia do `data/aktualizacja/poprzednia-<wersja>`; błąd w trakcie podmiany cofa wszystko. Pliki w `norundria_skins/`, których nie ma w nowej paczce, też idą do kopii. Zostaje jedna kopia, z ostatniej aktualizacji |
+| Ponowne uruchomienie | w tle: mały proces (Python bez `.venv`, sama biblioteka standardowa) czeka, aż stary program się zamknie, i uruchamia `start.bat --w-tle --cicho` bez okna; przebieg zapisuje w `data/aktualizacja/restart.log`, a gdy się nie uda, pokazuje okno z wyjaśnieniem. Konsola: program kończy się kodem 75, a `start.bat` (i `start.sh`) uruchamia go od nowa w tym samym oknie; trwające polecenie najpierw się kończy. `uv run --frozen` doinstalowuje biblioteki z nowego `uv.lock`, więc strona czeka do 3 minut |
+| Konsola obok programu w tle | strona należy wtedy do programu w tle i to on się aktualizuje. Konsola przy każdej wpisanej linii sprawdza ślad `data/aktualizacja/ostatnia.json`: zapisany po jej starcie i z inną wersją oznacza stary kod w pamięci, więc konsola uruchamia się ponownie (bez `--petla` tylko o tym pisze). Ślad sprzed startu konsoli nic nie znaczy |
+| Kiedy przycisku nie ma | folder z `.git` (kod programisty: `git pull`), folder bez kompletu plików programu, wydanie bez paczki: zamiast przycisku jest link do strony wydania. Folder bez prawa zapisu kończy aktualizację komunikatem, zanim cokolwiek się zmieni. Aktualizacja i migracja NPC nie ruszają naraz (409) |
+| Po aktualizacji | panel pokazuje „Zaktualizowano z wersji A do B”, ikonka przy zegarze daje powiadomienie, konsola ma wersję w nagłówku. Pasek u góry strony prowadzi przyciskiem „Zaktualizuj” do panelu (na ekranie powitalnym zostaje „Pobierz”), a menu ikonki ma „Zaktualizuj do wersji X…” |
+| Wydanie | tag musi się zgadzać z `__version__` w `norundria_skins/__init__.py`, inaczej workflow niczego nie opublikuje (rozdział 13) |
 
 ## Co się zmieniło w wersji 1.9 (historia po stronach, migracja w galerii)
 
@@ -465,7 +480,9 @@ Norundria_skins_system/
 │   ├── integrity.py                    # rejestr, kontrola reguł, przywracanie, kopia
 │   ├── cli.py                          # funkcja A: konsola
 │   ├── wizard.py                       # sprawdzanie klucza, pytania w konsoli, skróty na pulpicie
-│   ├── terminal.py · updates.py        # kolory w konsoli, informacja o nowej wersji
+│   ├── terminal.py                     # kolory w konsoli
+│   ├── updates.py                      # nowa wersja na GitHubie, aktualizacja z galerii (wątek i stan)
+│   ├── selfupdate.py                   # paczka: pobranie, sprawdzenie, podmiana plików z kopią, restart
 │   ├── hotkey.py                       # HOTKEY z .env → klawisze dla Windows
 │   ├── clipboard.py                    # odczyt schowka (tekst, HTML, PNG, pliki) i rozpoznanie zawartości
 │   ├── quick.py                        # wysyłka ze schowka jednym skrótem
@@ -479,7 +496,7 @@ Norundria_skins_system/
 │       └── static/
 │           ├── index.html · app.css
 │           ├── js/ app.js · gallery.js · details.js · add.js · tools.js · migrate.js · viewer.js
-│           │       editor.js · paint.js · skin-layout.js · drafts.js · api.js · ui.js · setup.js
+│           │       editor.js · paint.js · skin-layout.js · drafts.js · api.js · ui.js · setup.js · update.js
 │           ├── skin-layout.json        # układ tekstury (edytor i miniatury)
 │           └── vendor/ skinview3d.bundle.js + LICENSE (MIT)
 ├── skins_repo/                         # szablon repo skinów: README + strażnik
@@ -683,8 +700,8 @@ Panel „Migracja NPC” korzysta z tych samych funkcji `migrate.analyze` i `mig
   - dane: nazwa, folder, wymiary, model, data, „Dodane przez” (link do grupy w galerii), źródło, „sklonowany z …”;
   - przyciski: Kopiuj link · Kopiuj link stały (styl `commit`) · Pobierz PNG · Klonuj i edytuj · Otwórz na GitHubie.
 - **Dodaj:** link albo plik → podgląd 3D → nazwa i folder → Wyślij → link po około 2 s.
-- **Narzędzia:** panel „Konto na tym komputerze” (nick i stan klucza z datą wygaśnięcia; przyciski „Zmień nick”, „Zmień klucz”, „Utwórz skróty na pulpicie”, gdy ich brak, i „Usuń klucz z tego komputera”, który po potwierdzeniu usuwa klucz razem z nickiem), sprawdzanie integralności, kopia zapasowa, migracja NPC (9.2), historia wysyłek po 50 wpisów na stronie (najnowsze na pierwszej; przyciski stron nad i pod tabelą; numer strony zostaje po przerysowaniu Narzędzi; po migracji odświeża się sama).
-- **Pasek stanu:** wyłączona ochrona repo, brakujące skiny, zbliżające się wygaśnięcie klucza, nowa wersja programu. Stan odświeża się po powrocie do karty, więc klucz albo nick wpisany (albo usunięty) w czarnym oknie od razu zmienia stronę. Brak klucza albo nicku to nie ostrzeżenie, tylko ekran powitalny.
+- **Narzędzia:** panel „Konto na tym komputerze” (nick i stan klucza z datą wygaśnięcia; przyciski „Zmień nick”, „Zmień klucz”, „Utwórz skróty na pulpicie”, gdy ich brak, i „Usuń klucz z tego komputera”, który po potwierdzeniu usuwa klucz razem z nickiem), sprawdzanie integralności, kopia zapasowa, aktualizacja programu (wersja, sprawdzenie na GitHubie i przycisk „Zaktualizuj do wersji X”, rozdział 13), migracja NPC (9.2), historia wysyłek po 50 wpisów na stronie (najnowsze na pierwszej; przyciski stron nad i pod tabelą; numer strony zostaje po przerysowaniu Narzędzi; po migracji odświeża się sama).
+- **Pasek stanu:** wyłączona ochrona repo, brakujące skiny, zbliżające się wygaśnięcie klucza, nowa wersja programu (przycisk „Zaktualizuj” prowadzi do panelu w Narzędziach, a na ekranie powitalnym „Pobierz” do strony wydania). Stan odświeża się po powrocie do karty, więc klucz albo nick wpisany (albo usunięty) w czarnym oknie od razu zmienia stronę. Brak klucza albo nicku to nie ostrzeżenie, tylko ekran powitalny.
 
 **Technika:**
 
@@ -698,7 +715,7 @@ Panel „Migracja NPC” korzysta z tych samych funkcji `migrate.analyze` i `mig
 | Metoda | Ścieżka | Opis |
 |---|---|---|
 | GET | `/` i `/static/…` | aplikacja |
-| GET | `/api/ping` | czy to ten program (do wykrycia, że już działa) i `locked` |
+| GET | `/api/ping` | czy to ten program (do wykrycia, że już działa), `version` i `locked`; po aktualizacji strona czeka tu na nową wersję |
 | GET | `/api/status` | `locked` (powód blokady albo pusty napis), `storage` (gdzie leży klucz), `offer_shortcuts`; zablokowany: tylko wersja, komunikat, nick i ostrzeżenia, bez zapytań do GitHuba; odblokowany: także repo, stan klucza (bez samego klucza), liczba brakujących skinów; najpierw czyta ponownie plik konta |
 | POST | `/api/account` | ekran powitalny i panel konta: `token` (sprawdzany na GitHubie; pusty zostawia zapisany, jeśli działa), `nick` (wymagany), `shortcuts`; zwraca nick, stan klucza i `locked`, nigdy klucza |
 | POST | `/api/account/forget` | usunięcie klucza i nicku z tego komputera |
@@ -720,6 +737,10 @@ Panel „Migracja NPC” korzysta z tych samych funkcji `migrate.analyze` i `mig
 | POST | `/api/migrate/inspect` | co jest w folderze: `kind` (`world` albo `folder`), `server`, `choices` (światy i klony w środku) |
 | POST | `/api/migrate/scan` · `/apply` · `/cancel` · `/dismiss` | sprawdzenie folderu w tle, zgoda (`id`, `include_unusual`), przerwanie, zamknięcie wyniku; 409, gdy inna migracja trwa albo zadanie nie czeka na zgodę |
 | POST | `/api/migrate/open` | `what`: `folder`, `backup` albo `report` bieżącej migracji, w Eksploratorze; 404, gdy już go nie ma |
+| GET | `/api/update` | aktualizacja programu: `current`, `update` (nowsza wersja: `version`, `url`, `download`, `size`, `digest`, `published`; albo `null`), `latest`, `checked_at`, `stale`, `error`, `auto`, `blocker`, `can_install`, `job` (`stage`: `download`, `verify`, `install`, `restart`, `installed` albo `failed`; `done`, `total`, `running`, `error`, `note`, `restored`) i `last` (ostatnia aktualizacja do tej wersji) |
+| POST | `/api/update/check` | pytanie GitHuba o najnowsze wydanie; zwraca to samo co `GET` |
+| POST | `/api/update/install` | `version` widziana na stronie: aktualizacja w tle; 409, gdy trwa aktualizacja albo migracja, nowsza wersja jest już inna (albo nie sprawdzono), folder to repozytorium git albo brak w nim plików programu, wydanie nie ma paczki |
+| POST | `/api/update/dismiss` | zamknięcie wyniku nieudanej aktualizacji |
 | GET | `/api/drafts` | szkice edytora z dysku, bez pikseli, najnowszy pierwszy |
 | GET | `/api/drafts/{id}` | szkic z pikselami (base64); 404, gdy go nie ma |
 | POST | `/api/drafts/{id}?width=&height=&at=&model=&name=&folder=` | zapis szkicu: surowe bajty RGBA (`application/octet-stream`, bez narzutu base64); `{"saved": false}`, gdy na dysku jest nowszy |
@@ -727,7 +748,7 @@ Panel „Migracja NPC” korzysta z tych samych funkcji `migrate.analyze` i `mig
 
 **Blokada:** bez działającego klucza albo bez nicku każde inne zapytanie `/api/*` dostaje 403 z `{"error": …, "locked": …}`, gdzie `locked` to `missing` (brak klucza), `foreign` (plik z innego komputera usunięty), `rejected` (GitHub odrzucił klucz) albo `nick`. Strona przechodzi wtedy do ekranu powitalnego. Otwarte zostają `/api/ping`, `/api/status`, `/api/account*` i `/api/drafts*`, bo autozapis szkicu nie może zależeć od klucza. Odpowiedź 401 z GitHuba w trakcie dowolnego zapytania też kończy się 403 z `rejected`.
 
-Wysyłanie trwa około 2 s, więc `POST /api/import/*` zwraca od razu wynik z linkiem. Zadaniem w tle jest tylko migracja NPC (9.2), bo trwa minuty.
+Wysyłanie trwa około 2 s, więc `POST /api/import/*` zwraca od razu wynik z linkiem. Zadania w tle to migracja NPC (9.2), bo trwa minuty, i aktualizacja programu (13), bo kończy się ponownym uruchomieniem.
 
 ---
 
@@ -802,7 +823,7 @@ Pełny, skomentowany wzór jest w [.env.example](.env.example). Program przy sta
 | `GITHUB_BRANCH` | `main` | gałąź |
 | `LINK_STYLE` | `raw` | `raw`, `commit` albo `jsdelivr` (5.5) |
 | `COPY_TO_CLIPBOARD` | `true` | kopiowanie nowego linku do schowka (w konsoli; skrót klawiszowy zawsze kopiuje) |
-| `CHECK_UPDATES` | `true` | sprawdzanie przy starcie, czy jest nowsza wersja programu |
+| `CHECK_UPDATES` | `true` | sprawdzanie, czy jest nowsza wersja programu: przy starcie i w Narzędziach, gdy ostatnie sprawdzenie ma ponad 30 minut; „Sprawdź teraz” działa także przy `false` |
 | `HOTKEY` | `ctrl+alt+v` | globalny skrót „wyślij skin ze schowka”; `brak` wyłącza |
 | `DATA_DIR` | `data` | folder na cache, historię, raporty i kopie |
 
@@ -832,9 +853,10 @@ Pełny, skomentowany wzór jest w [.env.example](.env.example). Program przy sta
 
 Przy kolejnych uruchomieniach konsola jest gotowa po około sekundzie. Nie ma menu, od razu można wklejać link, tak jak w poprzedniej wersji.
 
-- **Dystrybucja:** po wypchnięciu tagu `v*` GitHub Actions w repo kodu buduje `Norundria_Skins.zip` i publikuje go w Releases.
+- **Dystrybucja:** po wypchnięciu tagu `v*` GitHub Actions w repo kodu buduje `Norundria_Skins.zip` i publikuje go w Releases. Tag musi się zgadzać z `__version__` w `norundria_skins/__init__.py` (np. `v1.0.1` i `1.0.1`), inaczej workflow kończy się błędem i niczego nie publikuje. Nowa wersja: podnieść `__version__` i `version` w `pyproject.toml`, uruchomić `uv lock`, wypchnąć zmiany, potem tag.
 - **Skróty na pulpicie:** „Norundria Skins” (do `galeria.bat`, okno zminimalizowane, więc widać tylko przeglądarkę) i „Norundria konsola” (do `start.bat`). Skróty ze starszych wersji („Norundria Galeria”, „Norundria w tle”) działają dalej; „Norundria Skins” przy tworzeniu nowych skrótów zmienia się z konsoli na galerię.
-- **Aktualizacja:** użytkownik rozpakowuje nową paczkę w ten sam folder; `.env` i `data/` (z plikiem konta) nie są w paczce, więc zostają, a klucz działa dalej.
+- **Aktualizacja:** jednym przyciskiem w galerii (Narzędzia → Aktualizacja programu; szczegóły w tabeli wersji 1.10 na początku dokumentu). Program pobiera paczkę z najnowszego wydania, sprawdza ją, podmienia tylko zmienione pliki (stare trafiają do `data/aktualizacja/poprzednia-<wersja>`, a przy błędzie wszystko wraca) i uruchamia się ponownie: w tle sam, a w konsoli w tym samym oknie. Ręcznie nadal można rozpakować nową paczkę w ten sam folder. `.env` i `data/` (z plikiem konta) nie są w paczce, więc w obu sposobach zostają, a klucz działa dalej.
+- **`start.bat` podmieniany w trakcie działania:** cmd czyta plik `.bat` kawałkami, w miarę wykonywania. Dlatego wszystko, co następuje po uruchomieniu programu, stoi w tej samej linii (`… && exit /b 0 || goto :po_programie`), a etykiety `:uruchom` i `:po_programie` muszą zostać w każdej nowej wersji pliku. Program dostaje od `start.bat` i `start.sh` ukrytą flagę `--petla` i tylko z nią konsola po aktualizacji kończy się kodem 75 („uruchom ponownie”). Uruchomiona inaczej (np. `uv run python -m norundria_skins`) prosi na stronie, żeby uruchomić ją ponownie samemu.
 - **Później (Faza 8):** pojedynczy plik `.exe` (PyInstaller).
 - **Biblioteki:** `requests`, `Pillow`, `pyperclip`, `fastapi`, `uvicorn`, `python-multipart`. Python ≥ 3.12; `uv` przypina 3.13.
 
@@ -856,6 +878,7 @@ Przy kolejnych uruchomieniach konsola jest gotowa po około sekundzie. Nie ma me
 - **SSRF:** pobieramy obrazy tylko z adresów publicznych.
 - **Obrazy:** obowiązują limity rozmiaru i `MAX_IMAGE_PIXELS`, a dekoduje je wyłącznie Pillow.
 - **Strażnik:** jego kod jest w pliku workflow, chronionym przed kluczami użytkowników (W2, W4).
+- **Aktualizacja programu:** paczka tylko z wydań repo kodu (`https://github.com/<repo kodu>/releases/download/…`), z kontrolą rozmiaru i sumy SHA-256 podanych przez GitHub. Program paczkę tylko rozpakowuje (ścieżki wyłącznie w swoim folderze, bez dowiązań, bez `.env`, `data/`, `.venv/` i `.git/`) i niczego z niej nie uruchamia przed ponownym startem. Suma z GitHuba chroni przed uszkodzonym pobraniem, ale nie przed kimś, kto przejmie konto właściciela repo kodu: wtedy wydanie jest tak samo groźne jak paczka pobrana ręcznie. Sprawdzanie wersji nie wysyła na GitHuba niczego poza zwykłym zapytaniem (bez klucza i nicku).
 - **Prywatność:** do publicznego repo trafiają tylko obraz, nazwa, nick, link źródłowy i nazwa pliku NPC. Nie trafiają tam adresy IP, e-maile ani nazwy kont systemowych.
 
 ---
@@ -891,6 +914,14 @@ Przy kolejnych uruchomieniach konsola jest gotowa po około sekundzie. Nie ma me
   - jedna migracja naraz (409), przerwanie przy sprawdzaniu (bez pobierania reszty obrazków) i przy wysyłce (tylko kopia), etap zamiany bez przerywania, błędy i `errors.log`;
   - miejsca na komputerze (launcher, Prism, Modrinth, CurseForge, `NPC_FOLDER`, ostatnio sprawdzane), foldery serwera i gry, wklejone ścieżki, okno wyboru (podstawiony proces: polskie znaki, zamknięte bez wyboru, brak tkinter, drugie okno naraz), otwieranie tylko ścieżek migracji;
   - w Edge: lista miejsc, „Wybierz folder…” z wyborem w folderze serwera, pasek postępu, podsumowanie, zgoda, postęp po powrocie z galerii, wynik z kopią, raportem i zmienionymi plikami, podpowiedziane klony z nietypowym obrazkiem, odświeżona historia, przerwanie, stan po ponownym otwarciu strony.
+- **Aktualizacja programu:**
+  - wydanie z GitHuba: paczka, brak paczki, dziwna suma, brak wydań, limit zapytań, brak internetu, zła odpowiedź; ta sama albo starsza wersja to nie aktualizacja;
+  - pobieranie: rozmiar, suma SHA-256, przerwane pobieranie, adres spoza wydań; po błędzie nie zostaje pół pliku;
+  - paczka: groźne ścieżki (`..`, dyski, `\`, dowiązania, powtórzenia, `.env`, `data/`), limity, brak programu, wersja inna niż w tagu, uszkodzony ZIP;
+  - podmiana: tylko zmienione pliki, dane użytkownika nietknięte, kopia starych plików, wycofanie po błędzie (i komunikat, gdy coś nie wróciło), ponowne próby przy pliku zajętym na chwilę (np. przez antywirusa);
+  - całość: sprawdzenie, aktualizacja i ponowne uruchomienie (także nieudane), odmowy (409), aktualizacja i migracja nie naraz, blokada bez klucza; konsola uruchamia się ponownie dopiero po skończonym poleceniu, a obok programu w tle po aktualizacji zrobionej przez niego (tylko raz, także gdy dwa wątki naraz chcą ją uruchomić ponownie); `start.bat` przetrwa podmianę samego siebie; wersje w `pyproject.toml`, `uv.lock` i `__init__.py` są zgodne; w Windows nowy program czeka na koniec starego;
+  - na prawdziwym programie (kopia w folderze tymczasowym, paczka 1.0.1 podstawiona zamiast GitHuba): w tle (nowa wersja odpowiada po ok. 5 s od kliknięcia, nowa ikonka przy zegarze, dane i `.env` bez zmian) w konsoli (to samo okno, `start.bat` podmieniony w trakcie działania) i w obu naraz (program w tle wraca jako 1.0.1, a konsola przy następnej linii też);
+  - w Edge: panel z nową wersją, pasek postępu, czekanie na koniec polecenia w konsoli, samoczynne odświeżenie i „Zaktualizowano z wersji…”, a także najnowsza wersja, brak internetu, brak wydań, folder git i zła paczka.
 - **Integracyjne** w `Norundria_skins`, na tymczasowych gałęziach `test-*` (bez osobnego repo testowego):
   - test tworzy gałąź od `main`, ustawia na nią `GITHUB_BRANCH`, a na końcu ją usuwa;
   - **nigdy nie pisze na `main`**: skrypt testowy odmawia działania, gdy gałąź to `main`;
@@ -926,6 +957,7 @@ Przy kolejnych uruchomieniach konsola jest gotowa po około sekundzie. Nie ma me
 | **Dodatek: grupy osób** | nick obowiązkowy, `:nick`, grupy w galerii, `source.type: "world"` | każdy może przeglądać tylko skiny jednej osoby; skiny ze świata osobno; dawne skiny pod `mikoslaf` | ✔ testy i Edge |
 | **Dodatek: konto na komputerze** | ekran powitalny, plik konta (DPAPI), blokada bez klucza, galeria w tle bez czarnego okna, nowe skróty | bez klucza nic nie działa; folder wysłany komuś nie zdradza klucza; galeria otwiera się jednym dwuklikiem | ✔ testy i Edge; próba z prawdziwym kluczem czeka na Ciebie |
 | **Dodatek: migracja w galerii** | panel „Migracja NPC”, `web/migration.py`, `js/migrate.js`, historia po stronach | migracja świata i klonów bez konsoli, z wyborem folderu i postępem | ✔ testy i Edge; prawdziwe okno wyboru folderu czeka na Ciebie |
+| **Dodatek: aktualizacja z galerii** | panel „Aktualizacja programu”, `updates.py`, `selfupdate.py`, `js/update.js`, ponowne uruchomienie w `start.bat` i w tle | nowa wersja z GitHuba jednym kliknięciem, bez ręcznego pobierania i rozpakowywania | ✔ testy, kopia programu (w tle i w konsoli) i Edge; zadziała od pierwszego wydania, które ją zawiera |
 | **8. Opcje** | tryb pancerny, `.exe`, malowanie po modelu 3D, pędzel w 64×64 | według potrzeb | — |
 
 - **MVP to Fazy 0–3.** Wersja 1.0 to Fazy 0–7.
@@ -954,6 +986,8 @@ Przy kolejnych uruchomieniach konsola jest gotowa po około sekundzie. Nie ma me
 | Skin HD za duży dla CustomNPC | NPC w grze bez skina | wysyłka odrzuca plik ponad 2 000 000 B z wyjaśnieniem; edytor pozwala zmniejszyć rozdzielczość |
 | Awaria prądu albo zamknięty program w trakcie edycji | utracona praca | autozapis do 0,5 s po zmianie, w dwóch kopiach: plik z `fsync` i podmianą atomową oraz IndexedDB z `durability: "strict"` |
 | Ktoś wyśle komuś folder programu | obca osoba dodaje skiny cudzym kluczem | plik konta zaszyfrowany kontem Windows: tam się nie odczyta, a program go usunie; kopie wysłane przed wersją 1.8 (klucz w `.env`) trzeba unieważnić na GitHubie |
+| Aktualizacja przerwana w połowie (antywirus, brak miejsca, wyłączony komputer) | program częściowo w nowej wersji | ponowne próby przy zajętym pliku, wycofanie wszystkiego po błędzie, kopia w `data/aktualizacja/poprzednia-<wersja>`, podmiana w wątku, na który Python czeka przy zamykaniu; w najgorszym razie ręczne rozpakowanie paczki (PORADNIK, rozdział 14) |
+| Wydanie z błędem (zła wersja, brak plików) | aktualizacja psuje program | workflow odrzuca tag niezgodny z `__version__`; program odrzuca paczkę bez programu albo z inną wersją, zanim cokolwiek zmieni |
 | Nowy komputer, reinstalacja Windows albo inne konto | zapisany klucz się nie odczyta | program usuwa plik, wyjaśnia dlaczego i prosi o klucz; ten sam klucz od administratora można wpisać ponownie |
 
 ---
@@ -983,6 +1017,7 @@ Przy kolejnych uruchomieniach konsola jest gotowa po około sekundzie. Nie ma me
 | Uruchamianie | „Norundria Skins” otwiera galerię bez czarnego okna (program w tle); „Norundria konsola” otwiera konsolę |
 | Grupy w galerii | po nicku, bez rozróżniania wielkości liter; skiny ze świata w grupie „nick (ze świata)”; skiny z migracji klonów pod samym nickiem |
 | Skiny sprzed nicku | należą do `mikoslaf` (właściciela repo); plików nie zmieniamy |
+| Aktualizacja programu | przyciskiem w galerii, z najnowszego wydania na GitHubie (ta sama paczka co do ręcznego pobrania); podmiana tylko zmienionych plików, z kopią, i ponowne uruchomienie programu (wersja 1.10) |
 
 **Otwarte** (program jest zbudowany według rekomendacji; każdą można jeszcze zmienić)
 

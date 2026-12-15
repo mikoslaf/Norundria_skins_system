@@ -13,6 +13,7 @@ zasada **tylko dodawanie**: niczego nie da się podmienić, a usunięte pliki s�
 - **Konsola:** link albo plik → link z GitHuba w schowku; te same narzędzia co w galerii, w tym migracja NPC.
 - **Skrót klawiszowy (Windows):** skopiuj adres obrazka, naciśnij Ctrl+Alt+V → link w schowku. Także w tle, z ikonką przy zegarze.
 - **Pilnowanie zasady „nic nie znika”:** strażnik w repozytorium, rejestr skinów, przywracanie, kopie zapasowe.
+- **Aktualizacja jednym przyciskiem:** w galerii (Narzędzia → Aktualizacja programu) program sprawdza najnowsze wydanie na GitHubie, podmienia tylko zmienione pliki (z kopią i wycofaniem po błędzie) i sam uruchamia się ponownie. Klucz, nick, ustawienia i dane zostają.
 - **Konto na komputerze:** program działa tylko z kluczem dostępu od administratora. Klucz i nick wpisuje się raz; zapisują się zaszyfrowane (Windows DPAPI), więc w folderze wysłanym komuś innemu klucz się nie odczyta.
 
 ## Dla użytkowników
@@ -35,7 +36,7 @@ uv run python tools/test_integrity_live.py
 
 Klucz i nick: `data\konto.bin` (DPAPI; poza Windows `~/.config/norundria-skins/konto.json`). Zmienne `NORUNDRIA_GITHUB_TOKEN` i `NORUNDRIA_UPLOADER_NAME` mają pierwszeństwo i nigdy nie trafiają do pliku.
 
-Wydanie paczki dla użytkowników: wypchnięcie tagu `v*` (np. `v1.0.0`). Próbne zbudowanie paczki bez publikacji: `gh workflow run release.yml`.
+Wydanie paczki dla użytkowników: podnieś wersję (`__version__` w `norundria_skins/__init__.py` i `version` w `pyproject.toml`, potem `uv lock`), wypchnij zmiany i tag `v<wersja>` (np. `v1.0.1`). Workflow odrzuci tag niezgodny z `__version__`. Z tego wydania programy użytkowników zaktualizują się przyciskiem w galerii. Próbne zbudowanie paczki bez publikacji: `gh workflow run release.yml`.
 Ikona: `uv run python tools/make_icon.py`.
 
 Architektura i etapy prac: [PLAN.md](PLAN.md). Szablon strażnika: [skins_repo/](skins_repo/).
