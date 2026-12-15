@@ -260,6 +260,20 @@ test("paleta dużego HD liczy co któryś piksel", () => {
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
+/** Czeka na stan, a nie stały czas: zajęty komputer (i zegar Windows co ~15 ms) spóźnia timery.
+ *  Krótkie sleep zostają tam, gdzie sprawdzamy, że coś się NIE stało, bo spóźnienie tego nie psuje. */
+async function until(condition, label) {
+  const end = Date.now() + 5000;
+  while (!condition()) {
+    if (Date.now() > end) throw new Error(`Nie doczekano się: ${label}`);
+    await sleep(1);
+  }
+}
+
+/** Po teście, także nieudanym, autozapis nie może działać dalej w tle, bo proces testów by się nie skończył. */
+const stopAfter = (t, saver) => t.after(() => saver.discard());
+const SAVER_TEST = { timeout: 20_000 }; // zawieszony test kończy się błędem, a nie wisi
+
 test("szkic: wybór nowszej kopii", () => {
   const draft = (at, where, size = 1) => ({ at, where, width: size, height: 1, data: new Uint8ClampedArray(4) });
   assert.equal(newest([draft(5, "disk"), draft(9, "browser"), draft(7, "browser")]).where, "browser");
@@ -267,14 +281,16 @@ test("szkic: wybór nowszej kopii", () => {
   assert.equal(newest([draft(3, "disk", 2), { where: "browser" }, null]), null); // niepełne dane się nie liczą
 });
 
-test("autozapis: po chwili, bez dwóch zapisów naraz, z ponowieniem po błędzie", async () => {
+test("autozapis: po chwili, bez dwóch zapisów naraz, z ponowieniem po błędzie", SAVER_TEST, async (t) => {
   const writes = [];
   let running = 0;
   let fail = false;
+  let started = () => {};
   const storage = {
     async save(record) {
       running++;
       assert.equal(running, 1);
+      started();
       await sleep(15);
       running--;
       writes.push(record.value);
@@ -291,22 +307,22 @@ test("autozapis: po chwili, bez dwóch zapisów naraz, z ponowieniem po błędzi
     id: "abc", delay: 5, storage, report: (state) => reports.push(state),
     snapshot: () => (value === 0 ? null : { at: value, value }),
   });
+  stopAfter(t, saver);
   value = 1;
+  const saving = new Promise((resolve) => { started = resolve; });
   saver.touch();
   saver.touch();
   assert.equal(saver.pending, true);
-  await sleep(10);
+  await saving; // pierwszy zapis właśnie trwa
   value = 2; // zmiana w trakcie zapisu: zapisze się zaraz po nim
   saver.touch();
-  await sleep(60);
+  await until(() => writes.length === 2 && !saver.pending, "drugi zapis");
   assert.deepEqual(writes, [1, 2]);
-  assert.equal(saver.pending, false);
   assert.equal(reports.at(-1).disk, true);
 
   value = 0; // obraz jak oryginał: szkic zbędny
   saver.touch();
-  await sleep(20);
-  assert.deepEqual(writes.at(-1), "usunięto");
+  await until(() => writes.at(-1) === "usunięto" && !saver.pending, "usunięcie szkicu");
   assert.equal(reports.at(-1).removed, true);
 
   fail = true;
@@ -362,30 +378,30 @@ function saverWithProgram(state, options = {}) {
   });
 }
 
-test("autozapis: gdy program wróci, szkic z przeglądarki sam trafia na dysk", async () => {
+test("autozapis: gdy program wróci, szkic z przeglądarki sam trafia na dysk", SAVER_TEST, async (t) => {
   const state = { up: false, saves: [] };
   const reports = [];
   const saver = saverWithProgram(state, { report: (report) => reports.push(report) });
+  stopAfter(t, saver);
   saver.touch(100);
   await saver.flush();
   assert.equal(reports.at(-1).disk, false);
   assert.equal(saver.pending, false); // kopia w przeglądarce wystarczy: zamknięcie karty bez pytania
-  await sleep(30);
-  assert.ok(state.checks >= 2);
+  await until(() => state.checks >= 2, "dwa sprawdzenia programu");
   assert.deepEqual(state.saves, [100]); // bez programu nie zapisuje w kółko tego samego
   state.up = true;
-  await sleep(30);
+  await until(() => reports.at(-1).disk === true, "zapis na dysku");
   assert.deepEqual(state.saves, [100, 100]); // ten sam szkic z tym samym czasem
-  assert.equal(reports.at(-1).disk, true);
   const checks = state.checks;
-  await sleep(20);
+  await sleep(30);
   assert.equal(state.checks, checks); // na dysku: koniec sprawdzania
 });
 
-test("autozapis: po porzuceniu szkicu i po wyjściu z edytora nie czeka na program", async () => {
+test("autozapis: po porzuceniu szkicu i po wyjściu z edytora nie czeka na program", SAVER_TEST, async (t) => {
   for (const finish of ["discard", "close"]) {
     const state = { up: false, saves: [] };
     const saver = saverWithProgram(state);
+    stopAfter(t, saver);
     saver.touch(1);
     await saver.flush();
     if (finish === "discard") await saver.discard();
@@ -396,9 +412,10 @@ test("autozapis: po porzuceniu szkicu i po wyjściu z edytora nie czeka na progr
   }
 });
 
-test("autozapis: porzucenie w trakcie nieudanego zapisu nie wskrzesza szkicu", async () => {
+test("autozapis: porzucenie w trakcie nieudanego zapisu nie wskrzesza szkicu", SAVER_TEST, async (t) => {
   const state = { up: false, browser: false, slow: 5, saves: [] };
   const saver = saverWithProgram(state);
+  stopAfter(t, saver);
   saver.touch(1);
   saver.flush();
   await saver.discard();
@@ -407,19 +424,18 @@ test("autozapis: porzucenie w trakcie nieudanego zapisu nie wskrzesza szkicu", a
   assert.equal(saver.pending, false);
 });
 
-test("autozapis: po wyjściu z edytora zapis, który nie udał się nigdzie, dalej się ponawia", async () => {
+test("autozapis: po wyjściu z edytora zapis, który nie udał się nigdzie, dalej się ponawia", SAVER_TEST, async (t) => {
   const state = { up: false, browser: false, saves: [] };
   const saver = saverWithProgram(state);
+  stopAfter(t, saver);
   saver.touch(1);
   saver.flush();
   saver.close();
   await sleep(8);
   state.up = true;
   state.browser = true;
-  await sleep(30);
-  assert.ok(state.saves.length >= 2);
-  assert.equal(saver.pending, false);
+  await until(() => state.saves.length >= 2 && !saver.pending, "udany zapis po wyjściu z edytora");
   const saves = state.saves.length;
-  await sleep(20);
+  await sleep(30);
   assert.equal(state.saves.length, saves);
 });
