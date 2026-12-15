@@ -146,7 +146,7 @@ Możesz od razu wkleić kolejny link. Aby zakończyć, wpisz `:koniec` albo zamk
 
 ### Najszybciej: skrót klawiszowy Ctrl+Alt+V
 
-Nie musisz przełączać się do czarnego okna. Gdy program działa, przy zegarze na pasku zadań jest jego ikonka: głowa w zielonym kapturze (czasem schowana pod strzałką **^**).
+Nie musisz przełączać się do czarnego okna. Gdy program działa, przy zegarze na pasku zadań jest jego ikonka: logo Norundrii (czasem schowana pod strzałką **^**).
 
 1. W przeglądarce albo na Discordzie kliknij obrazek ze skinem prawym przyciskiem myszy i wybierz **Kopiuj adres obrazu**.
 2. Naciśnij **Ctrl+Alt+V**.
