@@ -1,10 +1,20 @@
 # Norundria Skins — plan projektu
 
-> **Status:** Fazy 1–7, skrót klawiszowy, migracja świata, edytor HD z autozapisem, grupy osób w galerii i konto na komputerze zbudowane; test w grze (Faza 0) i wydanie paczki czekają na właściciela · **Wersja planu:** 1.8 · **Data:** 2026-12-15
+> **Status:** Fazy 1–7, skrót klawiszowy, migracja świata, edytor HD z autozapisem, grupy osób w galerii, konto na komputerze i migracja w galerii zbudowane; test w grze (Faza 0) i wydanie paczki czekają na właściciela · **Wersja planu:** 1.9 · **Data:** 2026-12-15
 > **Repozytorium skinów:** [mikoslaf/Norundria_skins](https://github.com/mikoslaf/Norundria_skins)
 > **Powiązane pliki:** [PORADNIK.md](PORADNIK.md) (dla użytkowników) · [.env.example](.env.example) (wzór ustawień)
 
 Ten dokument opisuje, **co** budujemy, **jak** to działa i **w jakiej kolejności** powstaje. Otwarte pytania są w [rozdziale 18](#18-decyzje-i-otwarte-pytania).
+
+## Co się zmieniło w wersji 1.9 (historia po stronach, migracja w galerii)
+
+| Temat | Jak jest zbudowane |
+|---|---|
+| Historia wysyłek po stronach | Narzędzia pokazują 50 wpisów na stronę, najnowsze na pierwszej, z przyciskami stron nad i pod tabelą (`/api/history?page=`). Przy kilkuset wpisach strona nie rysuje wszystkich naraz |
+| Migracja w galerii | panel „Migracja NPC” w Narzędziach robi to samo co `:migruj`: sprawdzenie na sucho, podsumowanie z listami do rozwinięcia, zgoda, kopia, wysyłka, zamiana i raport (rozdział 9.2) |
+| Wybór folderu | okno Windows (tkinter w osobnym procesie), lista światów i klonów znalezionych na tym komputerze (launcher Minecrafta, Prism Launcher, Modrinth, CurseForge, `NPC_FOLDER`, ostatnio sprawdzane) albo wklejona ścieżka. W folderze serwera albo gry program pyta, który świat lub klony sprawdzić |
+| Praca w tle | migracja działa w wątku programu, a strona co 0,6 s pyta o stan: pasek postępu na każdym etapie i „Przerwij” aż do chwili zamiany linków w plikach. Po powrocie do Narzędzi (także po zamknięciu karty) widać postęp albo wynik. Naraz działa jedna migracja |
+| Serwer na hostingu | bez FTP w programie: folder świata pobiera się samemu, program zmienia go na miejscu i pokazuje listę zmienionych plików do wgrania z powrotem (przy świecie razem z osobnymi chunkami `c.X.Z.mcc`) |
 
 ## Co się zmieniło w wersji 1.8 (galeria na pierwszym miejscu, konto na komputerze)
 
@@ -465,9 +475,10 @@ Norundria_skins_system/
 │       ├── server.py                   # FastAPI: API + pliki statyczne, tylko 127.0.0.1
 │       ├── security.py                 # sprawdzanie Host/Origin, limit metod
 │       ├── thumbnails.py               # miniatury: widok z przodu (Pillow)
+│       ├── migration.py                # migracja z galerii: wybór folderu, praca w tle, postęp (9.2)
 │       └── static/
 │           ├── index.html · app.css
-│           ├── js/ app.js · gallery.js · details.js · add.js · tools.js · viewer.js
+│           ├── js/ app.js · gallery.js · details.js · add.js · tools.js · migrate.js · viewer.js
 │           │       editor.js · paint.js · skin-layout.js · drafts.js · api.js · ui.js · setup.js
 │           ├── skin-layout.json        # układ tekstury (edytor i miniatury)
 │           └── vendor/ skinview3d.bundle.js + LICENSE (MIT)
@@ -623,6 +634,21 @@ Gdy podany folder zawiera `level.dat`, `:migruj` traktuje go jako świat. Przebi
 7. **Duże światy:** pliki czytamy równolegle (rozpakowywanie zlib działa poza GIL), a konsola przy ponad 100 plikach pokazuje postęp co 10%.
 8. **Grupa w galerii:** skiny ze świata mają `source.type: "world"`, więc w galerii trafiają do grupy „nick (ze świata)”, osobno od skinów dodanych ręcznie i z Mob Clonera.
 
+### 9.2 Migracja w galerii (Narzędzia)
+
+Panel „Migracja NPC” korzysta z tych samych funkcji `migrate.analyze` i `migrate.apply` co konsola. Moduł `web/migration.py` dodaje wybór folderu, pracę w tle i podsumowanie dla strony, a `static/js/migrate.js` rysuje panel.
+
+1. **Wybór folderu:**
+   - przycisk „Wybierz folder…” uruchamia okno wyboru folderu z tkinter w osobnym procesie (`python -I`, `CREATE_NO_WINDOW`, niewidoczne okno główne „zawsze na wierzchu”). Zapytanie czeka na wybór, a drugie okno naraz dostaje 409;
+   - lista miejsc: ostatnio sprawdzane foldery (`data/migracje/ostatnie.json`, 5 najnowszych), światy z `saves` (najnowsze najpierw, najwyżej 30 na launcher) i `customnpcs/clones` w folderach gry: `%APPDATA%\.minecraft`, instancje Prism Launchera, profile Modrinth, instancje CurseForge; do tego `NPC_FOLDER`;
+   - wklejona ścieżka: bez cudzysłowów z „Kopiuj jako ścieżkę”, ze zmiennymi środowiskowymi; ścieżka do `level.dat` oznacza jego folder; ścieżka względna albo do pliku: komunikat.
+2. **Folder z kilkoma rzeczami w środku** (serwer, `.minecraft`, `customnpcs`): strona pokazuje do wyboru światy i klony, a na żądanie także cały folder (tylko pliki tekstowe NPC).
+3. **Praca w tle:** jedna migracja naraz w wątku programu. Etapy: `scanning` (przeglądanie świata), `checking` (pobieranie obrazków), `ready` (podsumowanie czeka na zgodę), `backup`, `upload`, `rewrite`, potem `done`, `failed` albo `cancelled`. Stan jest w pamięci programu, więc przetrwa przejście do galerii i zamknięcie karty, ale nie zamknięcie programu.
+4. **Przerywanie:** do początku etapu `rewrite` żaden plik NPC się nie zmienia, więc „Przerwij” działa w etapach `scanning`, `checking`, `backup` i `upload`. Przerwane sprawdzanie nie pobiera już kolejnych obrazków (`cancel_futures`); przerwana wysyłka zostawia tylko kopię, a strona podaje jej ścieżkę.
+5. **Nic do przeniesienia:** bez pytania o zgodę program zapisuje sam raport, tak jak konsola.
+6. **Wynik:** liczby jak w konsoli, kopia i raport z przyciskiem „Otwórz” (Eksplorator albo domyślny program; otworzyć da się tylko folder, kopię i raport bieżącej migracji), lista zmienionych plików do wgrania na serwer (przy świecie: pliki inne niż w kopii, także osobne chunki `.mcc`) i podpowiedzi: klony obok świata albo pozostałe światy serwera. Po migracji strona odświeża historię wysyłek.
+7. **Błędy:** świat otwarty w grze, brak dostępu do pliku i błąd GitHuba dają komunikat z dopiskiem „Pliki NPC są bez zmian”, gdy nic się nie zmieniło; nieoczekiwany błąd trafia do `data/errors.log`.
+
 ---
 
 ## 10. Funkcja B: pomocnik w przeglądarce
@@ -657,7 +683,7 @@ Gdy podany folder zawiera `level.dat`, `:migruj` traktuje go jako świat. Przebi
   - dane: nazwa, folder, wymiary, model, data, „Dodane przez” (link do grupy w galerii), źródło, „sklonowany z …”;
   - przyciski: Kopiuj link · Kopiuj link stały (styl `commit`) · Pobierz PNG · Klonuj i edytuj · Otwórz na GitHubie.
 - **Dodaj:** link albo plik → podgląd 3D → nazwa i folder → Wyślij → link po około 2 s.
-- **Narzędzia:** panel „Konto na tym komputerze” (nick i stan klucza z datą wygaśnięcia; przyciski „Zmień nick”, „Zmień klucz”, „Utwórz skróty na pulpicie”, gdy ich brak, i „Usuń klucz z tego komputera”, który po potwierdzeniu usuwa klucz razem z nickiem), sprawdzanie integralności, kopia zapasowa, historia wysyłek po 50 wpisów na stronie (najnowsze na pierwszej; przyciski stron nad i pod tabelą; numer strony zostaje po przerysowaniu Narzędzi), raporty migracji.
+- **Narzędzia:** panel „Konto na tym komputerze” (nick i stan klucza z datą wygaśnięcia; przyciski „Zmień nick”, „Zmień klucz”, „Utwórz skróty na pulpicie”, gdy ich brak, i „Usuń klucz z tego komputera”, który po potwierdzeniu usuwa klucz razem z nickiem), sprawdzanie integralności, kopia zapasowa, migracja NPC (9.2), historia wysyłek po 50 wpisów na stronie (najnowsze na pierwszej; przyciski stron nad i pod tabelą; numer strony zostaje po przerysowaniu Narzędzi; po migracji odświeża się sama).
 - **Pasek stanu:** wyłączona ochrona repo, brakujące skiny, zbliżające się wygaśnięcie klucza, nowa wersja programu. Stan odświeża się po powrocie do karty, więc klucz albo nick wpisany (albo usunięty) w czarnym oknie od razu zmienia stronę. Brak klucza albo nicku to nie ostrzeżenie, tylko ekran powitalny.
 
 **Technika:**
@@ -688,6 +714,12 @@ Gdy podany folder zawiera `level.dat`, `:migruj` traktuje go jako świat. Przebi
 | POST | `/api/skins/{id}/hide` | ukrycie (dodanie znacznika) |
 | GET | `/api/history?page=` | jedna strona historii wysyłek (50 wpisów, od 1, najnowsze na pierwszej): `rows`, `page`, `pages`, `total`, `per_page`; numer spoza zakresu daje najbliższą stronę |
 | POST | `/api/tools/check` · `/restore` · `/backup` · `/shortcuts` | sprawdzenie, przywrócenie, kopia zapasowa, skróty na pulpicie |
+| GET | `/api/migrate` | migracja NPC: bieżące zadanie (`job` albo `null`) i miejsca do wyboru (`places`: `path`, `name`, `kind`, `where`, `group`, `modified`) |
+| GET | `/api/migrate/job` | samo zadanie: `stage`, `done`, `total`, `running`, `cancellable`, `cancelling`, `error`, `backup`, `summary` (tylko w etapie `ready`), `result`, `related` |
+| POST | `/api/migrate/choose` | okno wyboru folderu na tym komputerze (`folder`: gdzie zacząć); `{"folder": ""}`, gdy zamknięto je bez wyboru; 409, gdy okno już jest otwarte |
+| POST | `/api/migrate/inspect` | co jest w folderze: `kind` (`world` albo `folder`), `server`, `choices` (światy i klony w środku) |
+| POST | `/api/migrate/scan` · `/apply` · `/cancel` · `/dismiss` | sprawdzenie folderu w tle, zgoda (`id`, `include_unusual`), przerwanie, zamknięcie wyniku; 409, gdy inna migracja trwa albo zadanie nie czeka na zgodę |
+| POST | `/api/migrate/open` | `what`: `folder`, `backup` albo `report` bieżącej migracji, w Eksploratorze; 404, gdy już go nie ma |
 | GET | `/api/drafts` | szkice edytora z dysku, bez pikseli, najnowszy pierwszy |
 | GET | `/api/drafts/{id}` | szkic z pikselami (base64); 404, gdy go nie ma |
 | POST | `/api/drafts/{id}?width=&height=&at=&model=&name=&folder=` | zapis szkicu: surowe bajty RGBA (`application/octet-stream`, bez narzutu base64); `{"saved": false}`, gdy na dysku jest nowszy |
@@ -695,7 +727,7 @@ Gdy podany folder zawiera `level.dat`, `:migruj` traktuje go jako świat. Przebi
 
 **Blokada:** bez działającego klucza albo bez nicku każde inne zapytanie `/api/*` dostaje 403 z `{"error": …, "locked": …}`, gdzie `locked` to `missing` (brak klucza), `foreign` (plik z innego komputera usunięty), `rejected` (GitHub odrzucił klucz) albo `nick`. Strona przechodzi wtedy do ekranu powitalnego. Otwarte zostają `/api/ping`, `/api/status`, `/api/account*` i `/api/drafts*`, bo autozapis szkicu nie może zależeć od klucza. Odpowiedź 401 z GitHuba w trakcie dowolnego zapytania też kończy się 403 z `rejected`.
 
-Wysyłanie trwa około 2 s, więc `POST /api/import/*` zwraca od razu wynik z linkiem. Nie są potrzebne zadania w tle.
+Wysyłanie trwa około 2 s, więc `POST /api/import/*` zwraca od razu wynik z linkiem. Zadaniem w tle jest tylko migracja NPC (9.2), bo trwa minuty.
 
 ---
 
@@ -853,6 +885,12 @@ Przy kolejnych uruchomieniach konsola jest gotowa po około sekundzie. Nie ma me
   - regiony: chunk zostaje w miejscu albo idzie na koniec, pliki `.mcc`, uszkodzony układ pliku;
   - sztuczny świat: NPC w chunkach, w spawnerze, jadący na zombie, w Netherze, w ekwipunku gracza, w `.mcc` i w `linkednpcs`; zmieniają się tylko linki, kopia ma tylko zmienione pliki, uszkodzony chunk trafia do raportu;
   - świat otwarty w innym procesie: program odmawia, a w trakcie zmian drugi proces nie zajmie świata.
+- **Migracja w galerii:**
+  - całe migracje przez API: klony i świat (podsumowanie, zgoda, kopia, raport, lista zmienionych plików z `.mcc`, podpowiedzi), nietypowe wymiary tylko na żądanie, sam raport, gdy nie ma czego przenosić;
+  - świat otwarty przed sprawdzeniem i między sprawdzeniem a zgodą: nic się nie zmienia, bez kopii;
+  - jedna migracja naraz (409), przerwanie przy sprawdzaniu (bez pobierania reszty obrazków) i przy wysyłce (tylko kopia), etap zamiany bez przerywania, błędy i `errors.log`;
+  - miejsca na komputerze (launcher, Prism, Modrinth, CurseForge, `NPC_FOLDER`, ostatnio sprawdzane), foldery serwera i gry, wklejone ścieżki, okno wyboru (podstawiony proces: polskie znaki, zamknięte bez wyboru, brak tkinter, drugie okno naraz), otwieranie tylko ścieżek migracji;
+  - w Edge: lista miejsc, „Wybierz folder…” z wyborem w folderze serwera, pasek postępu, podsumowanie, zgoda, postęp po powrocie z galerii, wynik z kopią, raportem i zmienionymi plikami, podpowiedziane klony z nietypowym obrazkiem, odświeżona historia, przerwanie, stan po ponownym otwarciu strony.
 - **Integracyjne** w `Norundria_skins`, na tymczasowych gałęziach `test-*` (bez osobnego repo testowego):
   - test tworzy gałąź od `main`, ustawia na nią `GITHUB_BRANCH`, a na końcu ją usuwa;
   - **nigdy nie pisze na `main`**: skrypt testowy odmawia działania, gdy gałąź to `main`;
@@ -887,6 +925,7 @@ Przy kolejnych uruchomieniach konsola jest gotowa po około sekundzie. Nie ma me
 | **Dodatek: HD i autozapis** | rozdzielczość i pędzel w edytorze, szkice na dysku i w przeglądarce, limit 2 000 000 B, miniatury HD | praca przetrwa zamknięcie karty i programu oraz wyłączenie komputera; skin HD trafia do repo | ✔ w Edge (1024×1024 płynnie); skin HD w grze na serwerze czeka na Ciebie |
 | **Dodatek: grupy osób** | nick obowiązkowy, `:nick`, grupy w galerii, `source.type: "world"` | każdy może przeglądać tylko skiny jednej osoby; skiny ze świata osobno; dawne skiny pod `mikoslaf` | ✔ testy i Edge |
 | **Dodatek: konto na komputerze** | ekran powitalny, plik konta (DPAPI), blokada bez klucza, galeria w tle bez czarnego okna, nowe skróty | bez klucza nic nie działa; folder wysłany komuś nie zdradza klucza; galeria otwiera się jednym dwuklikiem | ✔ testy i Edge; próba z prawdziwym kluczem czeka na Ciebie |
+| **Dodatek: migracja w galerii** | panel „Migracja NPC”, `web/migration.py`, `js/migrate.js`, historia po stronach | migracja świata i klonów bez konsoli, z wyborem folderu i postępem | ✔ testy i Edge; prawdziwe okno wyboru folderu czeka na Ciebie |
 | **8. Opcje** | tryb pancerny, `.exe`, malowanie po modelu 3D, pędzel w 64×64 | według potrzeb | — |
 
 - **MVP to Fazy 0–3.** Wersja 1.0 to Fazy 0–7.

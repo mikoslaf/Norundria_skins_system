@@ -209,11 +209,15 @@ def scan(world: Path, progress: Callable[[int, int], None] | None = None
     found: list[Found] = []
     problems: list[tuple[str, str]] = []
     with ThreadPoolExecutor(max_workers=min(8, os.cpu_count() or 1)) as pool:  # zlib działa poza GIL
-        for done, (items, errors) in enumerate(pool.map(lambda path: _scan_file(world, path), files), start=1):
-            found += items
-            problems += errors
-            if progress:
-                progress(done, len(files))
+        try:
+            for done, (items, errors) in enumerate(pool.map(lambda path: _scan_file(world, path), files), start=1):
+                found += items
+                problems += errors
+                if progress:
+                    progress(done, len(files))  # może przerwać przeglądanie wyjątkiem
+        except BaseException:
+            pool.shutdown(wait=False, cancel_futures=True)  # przerwane: reszty plików już nie czytamy
+            raise
     return len(files), found, problems
 
 

@@ -4,9 +4,9 @@ Z tego poradnika dowiesz się, jak uruchomić program **Norundria Skins** i jak 
 
 **Do czego służy program?**
 
-- **Galeria w przeglądarce (główna część programu):** wszystkie skiny z podglądem 3D. Kopiujesz link jednym kliknięciem, dodajesz nowy skin albo klonujesz istniejący i go zmieniasz. Każdy skin dostaje **trwały link z GitHuba**, który wklejasz NPC w CustomNPC. Taki link nie wygasa i zawsze pokazuje ten sam obrazek.
+- **Galeria w przeglądarce (główna część programu):** wszystkie skiny z podglądem 3D. Kopiujesz link jednym kliknięciem, dodajesz nowy skin albo klonujesz istniejący i go zmieniasz. Każdy skin dostaje **trwały link z GitHuba**, który wklejasz NPC w CustomNPC. Taki link nie wygasa i zawsze pokazuje ten sam obrazek. W **Narzędziach** hurtowo zamienisz też stare linki u NPC w świecie i w klonach (rozdział 7).
 - **Skrót klawiszowy:** kopiujesz adres obrazka w przeglądarce, naciskasz **Ctrl+Alt+V** i po 2 sekundach link z GitHuba jest w schowku. Bez przełączania okien.
-- **Konsola (czarne okno, dla chętnych):** wklejasz link i dostajesz link z GitHuba. Konsola potrafi też hurtowo zamienić stare linki w plikach NPC.
+- **Konsola (czarne okno, dla chętnych):** wklejasz link i dostajesz link z GitHuba. Stare linki u NPC zamienia też polecenie `:migruj`.
 
 > **Najważniejsza zasada: skinów nie da się usunąć ani podmienić.**
 > Dzięki temu każdy link, który raz wkleisz do gry, działa na zawsze. Szczegóły znajdziesz w rozdziale [12](#12-nic-nie-znika).
@@ -236,60 +236,70 @@ Nazwy przycisków mogą się nieco różnić w zależności od wersji moda.
 
 Ta funkcja zamienia wszystkie stare linki do skinów (imgur, imgbb i inne) na linki z GitHuba. Działa w dwóch miejscach:
 
-- w plikach NPC zapisanych w **Mob Clonerze** CustomNPC (opis poniżej);
-- w **świecie**, czyli u NPC, które już stoją w grze (opis dalej: „NPC postawione w świecie”).
+- w **świecie**, czyli u NPC, które już stoją w grze;
+- w plikach NPC zapisanych w **Mob Clonerze** CustomNPC (folder `customnpcs\clones`).
 
-> Najlepiej robić to przy **wyłączonym serwerze**, żeby gra nie nadpisała zmienionych plików.
+Najwygodniej zrobisz to w galerii: **Narzędzia → Migracja NPC** (opis poniżej). To samo potrafi polecenie `:migruj` w konsoli (opis na końcu rozdziału).
+
+> Zmieniaj pliki przy **wyłączonym serwerze** albo, w grze jednoosobowej, po wyjściu ze świata do menu. Jeśli świat jest otwarty, program to wykryje i niczego nie zmieni. Póki program pracuje, gra nie otworzy tego świata.
+
+### W galerii: Narzędzia → Migracja NPC
+
+1. W galerii wejdź w **Narzędzia**. Panel **Migracja NPC** jest pod panelem „Program”.
+2. Wskaż, co sprawdzić. Możesz:
+   - kliknąć **świat albo klony znalezione na tym komputerze**. Program sam szuka ich w zwykłym launcherze Minecrafta, w Prism Launcherze, w Modrinth i w CurseForge;
+   - kliknąć **Wybierz folder…** i wskazać folder w oknie Windows: folder świata (ten z plikiem `level.dat`), folder `clones` albo cały folder serwera;
+   - wkleić ścieżkę folderu w pole obok i kliknąć **Sprawdź**. Ścieżkę skopiujesz w Eksploratorze: prawy przycisk na folderze → **Kopiuj jako ścieżkę**.
+
+   Gdy wskażesz folder serwera albo gry, program pokaże, co jest w środku, np. **Świat „world”** i **Klony NPC**, i zapyta, co sprawdzić.
+3. Program najpierw **tylko sprawdza**: przegląda pliki i pobiera obrazki ze starych linków. Pasek pokazuje postęp. Możesz to przerwać przyciskiem **Przerwij** albo w tym czasie przejść do galerii: postęp zobaczysz po powrocie do Narzędzi.
+4. Potem zobaczysz podsumowanie: ile linków program przeniesie, ile już jest z GitHuba i ile nie działa (te NPC zostaną bez zmian). Każdą listę możesz rozwinąć. Obrazki o nietypowych wymiarach program przeniesie tylko wtedy, gdy zaznaczysz pole **Przenieś też obrazki o nietypowych wymiarach**.
+5. Kliknij **Zrób kopię i zamień linki** (przy folderze klonów: **Zrób kopię folderu i zamień linki**). Program:
+   - robi kopię obok folderu, z datą w nazwie, np. `world_kopia_2026-12-15_1643`. Przy świecie kopiuje tylko pliki, które zmieni, a przy klonach cały folder;
+   - przenosi skiny na GitHuba. Przy wielu skinach trwa to kilka minut, bo GitHub ogranicza tempo. Pasek pokazuje, ile zostało;
+   - zamienia linki w plikach. W plikach świata zmienia się tylko link do skina, a reszta zostaje dokładnie taka sama.
+
+   Nie zamykaj programu, dopóki nie skończy. Kartę przeglądarki możesz zamknąć.
+6. Na końcu zobaczysz wynik: ile linków zamieniono, gdzie jest kopia i raport (przyciski **Otwórz**) i listę zmienionych plików (**Pokaż zmienione pliki**). Program podpowie też, co jeszcze warto sprawdzić, np. klony obok świata. Przeniesione skiny pojawią się w historii wysyłek z dopiskiem „migracja”.
+
+Raport to plik CSV w folderze `data\migracje`, który otworzysz w Excelu. Każdy wiersz to jeden NPC: plik (w świecie także imię i pozycja x y z), stary link, nowy link i wynik.
+
+Migrację można bezpiecznie powtórzyć, bo linki już przeniesione są pomijane.
+
+### Co program znajduje
+
+Program znajduje NPC w całym świecie: postawione, w spawnerach, w przedmiotach w ekwipunku graczy i w plikach CustomNPC w folderze świata (np. `customnpcs\linkednpcs`, a także `customnpcs\clones`, jeśli klony są w świecie). Klony zapisane poza folderem świata (np. `%APPDATA%\.minecraft\customnpcs\clones` w grze jednoosobowej albo `…\serwer\customnpcs\clones` na serwerze) sprawdź osobno. Galeria podpowie je po migracji świata.
+
+Skiny przeniesione ze świata mają w galerii osobną grupę z dopiskiem „ze świata”, np. **Kasia (ze świata)**, więc nie mieszają się ze skinami dodanymi ręcznie. Skiny z Mob Clonera trafiają do zwykłej grupy z Twoim nickiem.
+
+### Serwer na hostingu
+
+Program zmienia tylko pliki na Twoim komputerze. Świat z serwera na hostingu zmienisz tak:
+
+1. Zatrzymaj serwer.
+2. Pobierz na komputer folder świata (np. `world`) przez panel hostingu albo program do FTP. Jeśli chcesz zmienić też klony, pobierz folder `customnpcs\clones`.
+3. W galerii wybierz pobrany folder (**Narzędzia → Migracja NPC → Wybierz folder…**) i zamień linki.
+4. Wgraj na serwer pliki z listy **Pokaż zmienione pliki**, w te same miejsca, i zastąp stare. Przy świecie te same pliki są też w kopii z datą w nazwie (w kopii są ich stare wersje).
+5. Włącz serwer.
+
+### Cofnięcie zmian
+
+- **Klony:** kopia to cały folder z datą w nazwie. Usuń zmieniony folder i zmień nazwę kopii na nazwę oryginału, np. `clones`.
+- **Świat:** kopia zawiera tylko zmienione pliki, w tych samych podfolderach co w świecie. Przy wyłączonym serwerze skopiuj zawartość kopii do folderu świata i zgódź się na zastąpienie plików.
+
+### W konsoli: `:migruj`
 
 1. Uruchom **Norundria konsola** (plik `start.bat`).
-2. Wpisz `:migruj` i naciśnij Enter.
-   - Jeśli w `.env` nie ustawiono `NPC_FOLDER`, program zapyta o folder. Przeciągnij do okna folder `clones` (np. `…\world\customnpcs\clones`) i naciśnij Enter.
+2. Wpisz `:migruj` i przeciągnij do okna folder świata (ten z plikiem `level.dat`) albo folder `clones`, a potem naciśnij Enter. Możesz też od razu wpisać ścieżkę: `:migruj "C:\…\saves\Test"`. Samo `:migruj` sprawdzi folder z `NPC_FOLDER` w pliku `.env`, a jeśli go nie ustawiono, zapyta o folder.
 3. Program najpierw **tylko sprawdza** pliki i pokazuje podsumowanie, np.:
-   ```
-   Przeszukano plików: 97. Różnych linków do skinów: 120
-     do przeniesienia: 96 · już z GitHuba: 8 (pomijam) · nie działa: 16 (te pliki zostaną bez zmian)
-   Zrobić kopię folderu i zamienić linki? [t/N]
-   ```
-   Jeśli któreś obrazki mają nietypowe wymiary, program zapyta, czy przenieść także je.
-4. Wpisz `t` i naciśnij Enter. Program:
-   - robi **kopię całego folderu** (obok, z datą w nazwie);
-   - przenosi skiny na GitHuba;
-   - zamienia linki w plikach.
-
-   Przy wielu skinach trwa to kilka minut, bo GitHub ogranicza tempo.
-5. Na końcu zobaczysz podsumowanie i nazwę raportu (plik w `data\migracje`). Raport możesz otworzyć w Excelu: każdy wiersz to plik NPC, stary link, nowy link i wynik.
-
-Jeśli coś pójdzie nie tak, przywróć pliki z kopii folderu. Migrację można bezpiecznie powtórzyć, bo linki już przeniesione są pomijane.
-
-### NPC postawione w świecie
-
-NPC, które już stoją w świecie, są zapisane w plikach świata, a nie w Mob Clonerze. Program zmienia je podobnie:
-
-1. **Wyłącz serwer** albo, w grze jednoosobowej, wyjdź ze świata do menu. Jeśli świat jest otwarty, program to wykryje i niczego nie zmieni. Póki program pracuje, gra nie otworzy tego świata.
-2. Wpisz `:migruj` i przeciągnij do okna **folder świata**, czyli ten, w którym jest plik `level.dat`, np.:
-   - na serwerze: `…\serwer\world`;
-   - w grze jednoosobowej: `%APPDATA%\.minecraft\saves\<nazwa świata>`.
-
-   Możesz też od razu wpisać ścieżkę: `:migruj "C:\…\saves\Test"`.
-3. Program przegląda cały świat (duży świat nawet kilka minut) i pokazuje podsumowanie, np.:
    ```
    Przeszukano plików świata: 58. NPC z linkiem do skina: 7. Różnych linków: 6
      do przeniesienia: 1 · już z GitHuba: 5 (pomijam) · nie działa: 0 (te NPC zostaną bez zmian)
    Zrobić kopię zmienianych plików świata i zamienić linki? [t/N]
    ```
-4. Wpisz `t` i naciśnij Enter. Program:
-   - robi **kopię plików, które zmieni** (folder obok świata, z datą w nazwie, np. `Test_kopia_2026-12-15_0010`);
-   - przenosi skiny na GitHuba;
-   - zamienia linki. W plikach świata zmienia się tylko link do skina, a reszta zostaje dokładnie taka sama.
-5. W raporcie (`data\migracje`) każdy wiersz to jeden NPC: plik, imię i pozycja (x y z), stary link, nowy link i wynik.
-
-Skiny przeniesione ze świata mają w galerii osobną grupę z dopiskiem „ze świata”, np. **Kasia (ze świata)**, więc nie mieszają się ze skinami dodanymi ręcznie. Skiny z Mob Clonera trafiają do zwykłej grupy z Twoim nickiem.
-
-Program znajduje NPC w całym świecie: postawione, w spawnerach, w przedmiotach w ekwipunku graczy i w plikach CustomNPC w folderze świata (np. `customnpcs\linkednpcs`, a także `customnpcs\clones`, jeśli klony są w świecie). Klony zapisane poza folderem świata (np. `%APPDATA%\.minecraft\customnpcs\clones` w grze jednoosobowej) zmień osobno, tak jak opisano wyżej.
-
-> **Serwer na hostingu:** zatrzymaj serwer, pobierz folder świata (np. przez FTP), uruchom `:migruj` na pobranym folderze, a potem wgraj zmienione pliki z powrotem. Zmienione pliki to dokładnie te, które są w kopii.
-
-**Cofnięcie zmian:** kopia zawiera tylko zmienione pliki, w tych samych podfolderach co w świecie. Przy wyłączonym serwerze skopiuj zawartość kopii do folderu świata i zgódź się na zastąpienie plików.
+   Jeśli któreś obrazki mają nietypowe wymiary, program zapyta, czy przenieść także je.
+4. Wpisz `t` i naciśnij Enter. Program robi kopię, przenosi skiny na GitHuba i zamienia linki, tak jak w galerii.
+5. Na końcu zobaczysz podsumowanie i nazwę raportu (plik w `data\migracje`).
 
 ---
 
@@ -307,7 +317,8 @@ W galerii możesz:
 - kliknąć **Kopiuj link** pod wybranym skinem (przycisk na chwilę zmieni się na „Skopiowano ✓”);
 - posortować skiny od najnowszych albo po nazwie;
 - kliknąć skin, żeby zobaczyć go **w 3D** (rozdział 9);
-- **wkleić link** (**Ctrl+V**) w dowolnym miejscu strony albo **przeciągnąć plik PNG** na stronę, żeby dodać nowy skin (rozdział 10).
+- **wkleić link** (**Ctrl+V**) w dowolnym miejscu strony albo **przeciągnąć plik PNG** na stronę, żeby dodać nowy skin (rozdział 10);
+- w **Narzędziach** zamienić stare linki u NPC w świecie i w klonach (rozdział 7) i przejrzeć historię wysyłek (rozdział 13).
 
 Przy każdym skinie widać jego wymiary (**64×64**, **64×32** albo **HD**) i nick osoby, która go dodała.
 
@@ -472,11 +483,13 @@ Twój klucz i nick (plik `data\konto.bin`), ustawienia (plik `.env`), historia, 
 | Edytor: „Nie udało się zapisać szkicu!” | Szkic nie zapisał się ani na dysku, ani w przeglądarce. Nie zamykaj karty. Uruchom program ponownie i sprawdź, czy na dysku jest wolne miejsce. Program próbuje zapisać szkic co kilka sekund. |
 | Ostrzeżenie o zniknięciu skinów | Wpisz `:sprawdz` (rozdział 13) i powiadom administratora. Skiny usunięte celowo przez administratora (rozdział 17) nie są zgłaszane. |
 | Migracja: „nie działa” przy wielu linkach | Te linki są martwe (np. obrazek usunięty z imgur). Pliki tych NPC zostały bez zmian. Wyślij skiny ręcznie (rozdział 5) i wklej nowe linki w grze. |
-| Migracja: „serwer nie odpowiadał” | Serwer z obrazkami (np. imgbb) chwilowo nie odpowiada, ale linki zwykle są dobre. Te pliki zostały bez zmian. Uruchom `:migruj` jeszcze raz za jakiś czas: przeniesione już linki program pominie i spróbuje przenieść resztę. |
+| Migracja: „serwer nie odpowiadał” | Serwer z obrazkami (np. imgbb) chwilowo nie odpowiada, ale linki zwykle są dobre. Te pliki zostały bez zmian. Za jakiś czas sprawdź ten folder jeszcze raz (**Narzędzia → Migracja NPC** albo `:migruj`): przeniesione już linki program pominie i spróbuje przenieść resztę. |
 | Migracja zmieniła coś nie tak | Zamknij program i przywróć folder z kopii, którą program zrobił przed zmianami (folder z datą w nazwie). Przy świecie kopia ma tylko zmienione pliki: przy wyłączonym serwerze skopiuj je do folderu świata z zastąpieniem. |
 | „Świat jest otwarty w grze albo na serwerze” | Wyjdź ze świata do menu gry albo zatrzymaj serwer i spróbuj ponownie. Jeśli gra jest zamknięta, a komunikat wraca, sprawdź w Menedżerze zadań, czy nie działa jeszcze proces Java. |
 | Migracja świata: „Nie udało się odczytać fragmentów świata” | Część pliku świata jest uszkodzona albo zapisana sposobem, którego program nie zna (np. kompresja LZ4 z nowszych wersji gry). Jeśli były tam NPC, zostały bez zmian. Lista jest w raporcie (wynik „nie udało się odczytać”). |
-| Migracja: „Nie udało się zmienić plików” | Programowi nie udało się zapisać części plików, np. przez brak uprawnień. Te pliki zostały bez zmian, a powód jest w raporcie. Usuń przyczynę i uruchom `:migruj` jeszcze raz. |
+| Migracja: „Nie udało się zmienić plików” | Programowi nie udało się zapisać części plików, np. przez brak uprawnień. Te pliki zostały bez zmian, a powód jest w raporcie. Usuń przyczynę i sprawdź folder jeszcze raz. |
+| Migracja: nie widać okna wyboru folderu | Okno mogło otworzyć się pod przeglądarką: sprawdź pasek zadań. Możesz też wkleić ścieżkę folderu w pole obok przycisku (w Eksploratorze: prawy przycisk na folderze → **Kopiuj jako ścieżkę**). |
+| Migracja: świata z serwera nie ma na liście | Program widzi tylko pliki na tym komputerze. Pobierz folder świata z serwera i wybierz go przyciskiem **Wybierz folder…** (rozdział 7, „Serwer na hostingu”). |
 | Program prosi o klucz, a chcę tylko oglądać | Bez klucza program się nie otworzy. Poproś administratora o klucz (rozdział 17). |
 | Galeria prosi tylko o nick („Jeszcze tylko nick”) | Nick zapisuje się przy każdym skinie, więc jest obowiązkowy. Wpisz go i kliknij **Zapisz i otwórz galerię**. |
 | Chcę usunąć klucz z komputera (np. oddaję komputer) | W galerii kliknij **Narzędzia → Usuń klucz z tego komputera** (rozdział 3). |

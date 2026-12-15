@@ -13,6 +13,7 @@ import subprocess
 import sys
 import time
 from pathlib import Path
+from typing import Literal
 
 from fastapi import FastAPI, Form, Query, Request, UploadFile
 from fastapi.responses import FileResponse, JSONResponse, Response
@@ -29,7 +30,7 @@ from ..drafts import Draft, DraftError, Drafts
 from ..github_store import GitHubError
 from ..naming import github_page
 from ..uploader import NO_KEY, Result, UnusualSize, UploadError
-from . import security, thumbnails
+from . import migration, security, thumbnails
 
 APP_ID = "norundria-skins"
 STATIC = Path(__file__).parent / "static"
@@ -70,6 +71,19 @@ class Preview(BaseModel):
     url: str = Field(max_length=2000)
 
 
+class MigrateFolder(BaseModel):
+    folder: str = Field("", max_length=2000)
+
+
+class MigrateApply(BaseModel):
+    id: str = Field(max_length=40)
+    include_unusual: bool = False
+
+
+class MigrateOpen(BaseModel):
+    what: Literal["backup", "report", "folder"]
+
+
 class AccountForm(BaseModel):
     token: str = Field("", max_length=500)  # pusty: zostaje zapisany klucz (zmiana samego nicku)
     nick: str = Field("", max_length=200)
@@ -80,7 +94,9 @@ def create_app(app: App) -> FastAPI:
     settings, catalog, uploader = app.settings, app.catalog, app.uploader
     owner = repo_owner(settings.repo)  # do niego należą skiny sprzed obowiązkowego nicku
     drafts = Drafts(settings.data_dir)
+    migrations = migration.Migrations(uploader, settings.data_dir, lambda exc: log_error(app.settings, exc))
     api = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
+    api.state.migrations = migrations  # testy zaglądają do trwającej migracji
     protection = {"checked": None, "ok": True}
     thumbs: dict[tuple[str, str], bytes] = {}
 
@@ -114,6 +130,10 @@ def create_app(app: App) -> FastAPI:
     @api.exception_handler(DraftError)
     def bad_input(_, exc):
         return error(400, str(exc))
+
+    @api.exception_handler(migration.Conflict)
+    def conflict(_, exc):
+        return error(409, str(exc))
 
     @api.exception_handler(GitHubError)
     def github_problem(_, exc):
@@ -299,6 +319,51 @@ def create_app(app: App) -> FastAPI:
     @api.get("/api/history")
     def upload_history(page: int = 1):
         return history.history_page(settings.data_dir, page)
+
+    # ---------------------------------------------------------------- migracja NPC (Narzędzia)
+
+    @api.get("/api/migrate")
+    def migration_state():
+        return {"job": migrations.snapshot(), "places": migration.places(app.settings, migrations.recent)}
+
+    @api.get("/api/migrate/job")
+    def migration_job():
+        return {"job": migrations.snapshot()}
+
+    @api.post("/api/migrate/choose")
+    def migration_choose(body: MigrateFolder):
+        """Okno wyboru folderu na tym komputerze; czeka, aż ktoś wybierze folder albo zamknie okno."""
+        return {"folder": migration.choose_folder(body.folder)}
+
+    @api.post("/api/migrate/inspect")
+    def migration_inspect(body: MigrateFolder):
+        return migration.inspect(migration.folder_from(body.folder))
+
+    @api.post("/api/migrate/scan")
+    def migration_scan(body: MigrateFolder):
+        return {"job": migrations.scan(migration.folder_from(body.folder))}
+
+    @api.post("/api/migrate/apply")
+    def migration_apply(body: MigrateApply):
+        return {"job": migrations.apply(body.id, body.include_unusual)}
+
+    @api.post("/api/migrate/cancel")
+    def migration_cancel():
+        return {"job": migrations.cancel()}
+
+    @api.post("/api/migrate/dismiss")
+    def migration_dismiss():
+        migrations.dismiss()
+        return {"job": None}
+
+    @api.post("/api/migrate/open")
+    def migration_open(body: MigrateOpen):
+        """Otwiera kopię, raport albo folder bieżącej migracji. Innych ścieżek strona otworzyć nie może."""
+        target = migrations.target(body.what)
+        if target is None:
+            return error(404, "Tego pliku albo folderu już nie ma.")
+        migration.open_path(target)
+        return {"opened": str(target)}
 
     # ---------------------------------------------------------------- odczyt skinów
 

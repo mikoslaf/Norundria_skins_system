@@ -261,7 +261,7 @@ class Console:
 
     def progress(self, label: str) -> Callable[[int, int], None]:
         def report(done: int, total: int) -> None:
-            if done == total or done % 10 == 0:
+            if done and (done == total or done % 10 == 0):
                 self.say(f"    {label} {done}/{total}")
         return report
 

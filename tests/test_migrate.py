@@ -1,6 +1,7 @@
 """Migracja plików klonów CustomNPC."""
 
 import csv
+import threading
 from dataclasses import replace
 from pathlib import Path
 
@@ -69,7 +70,9 @@ def report_rows(path):
 
 def test_analysis_changes_nothing(uploader, store, clones):
     before = snapshot(clones)
-    plan = migrate.analyze(uploader, clones)
+    calls = []
+    plan = migrate.analyze(uploader, clones, lambda done, total: calls.append((done, total)))
+    assert calls[0] == (0, 5) and calls[-1] == (5, 5) and len(calls) == 6  # od początku pobierania
     assert plan.files == 7 and len(plan.links) == 6
     assert len(plan.ready) == 4 and len(plan.dead) == 1 and plan.own == {OWN}
     assert list(plan.unusual) == ["https://i.imgur.com/removed-like.png"]
@@ -156,6 +159,56 @@ def test_silent_server_is_not_called_dead(settings, store, uploader, clones):
     script = Script(f':migruj "{clones}"', "n", "n", ":koniec")
     Console(App(settings, store, uploader.catalog, uploader), ask=script.ask, say=script.say).run()
     assert "serwer nie odpowiadał: 1" in script.text
+
+
+class Stop(Exception):
+    """Jak przycisk „Przerwij” w galerii: wyjątek z progress albo stage."""
+
+
+def test_apply_reports_stages_and_changed_files(uploader, store, clones):
+    plan = migrate.analyze(uploader, clones)
+    stages = []
+    report = migrate.apply(uploader, plan, stage=stages.append)
+    assert stages == ["backup", "upload", "rewrite"] and plan.backup == report.backup
+    assert report.changed_files == sorted(clones / name for name in ("1/Kowal.json", "1/Kowal Drugi.json", "2/Straz.json"))
+
+
+def test_stopped_before_rewriting_changes_no_npc_file(uploader, store, clones):
+    before = snapshot(clones)
+    plan = migrate.analyze(uploader, clones)
+
+    def stage(name):
+        if name == "rewrite":
+            raise Stop
+
+    with pytest.raises(Stop):
+        migrate.apply(uploader, plan, stage=stage)
+    assert snapshot(clones) == before and snapshot(plan.backup) == before  # została tylko kopia
+
+
+def test_stopped_analysis_does_not_download_the_rest(uploader, tmp_path, monkeypatch):
+    folder = tmp_path / "klony"
+    folder.mkdir()
+    urls = [f"https://i.imgur.com/{number:02}.png" for number in range(20)]
+    for number, url in enumerate(urls):
+        (folder / f"{number:02}.json").write_bytes(clone(url))
+    fetched, release = [], threading.Event()
+
+    def fetch(url, **_):
+        fetched.append(url)
+        if url != urls[0]:
+            release.wait(10)
+        return make_skin(1)
+
+    def stop(done, total):
+        if done:  # pierwszy obrazek gotowy
+            threading.Timer(0.3, release.set).start()  # pobierania w toku kończą się dopiero po przerwaniu
+            raise Stop
+
+    monkeypatch.setattr(imaging, "fetch_url", fetch)
+    with pytest.raises(Stop):
+        migrate.analyze(uploader, folder, stop)
+    assert len(fetched) == 5  # 4 naraz i jedno zaczęte po pierwszym; pozostałych 15 już nie
 
 
 def test_names_skip_ordering_marks(tmp_path):

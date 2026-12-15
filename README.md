@@ -9,7 +9,8 @@ zasada **tylko dodawanie**: niczego nie da się podmienić, a usunięte pliki s�
 ## Co potrafi
 
 - **Galeria w przeglądarce** (główna część, tylko na tym komputerze): skiny pogrupowane po osobach, podgląd 3D, dodawanie, edytor skinów (także HD), narzędzia. Otwiera się dwuklikiem, bez czarnego okna.
-- **Konsola:** link albo plik → link z GitHuba w schowku; hurtowa zamiana starych linków w plikach klonów CustomNPC i u NPC postawionych w świecie.
+- **Migracja NPC** (w galerii: Narzędzia, w konsoli: `:migruj`): hurtowa zamiana starych linków w plikach klonów CustomNPC i u NPC postawionych w świecie, z kopią, raportem i listą zmienionych plików do wgrania na serwer.
+- **Konsola:** link albo plik → link z GitHuba w schowku; te same narzędzia co w galerii, w tym migracja NPC.
 - **Skrót klawiszowy (Windows):** skopiuj adres obrazka, naciśnij Ctrl+Alt+V → link w schowku. Także w tle, z ikonką przy zegarze.
 - **Pilnowanie zasady „nic nie znika”:** strażnik w repozytorium, rejestr skinów, przywracanie, kopie zapasowe.
 - **Konto na komputerze:** program działa tylko z kluczem dostępu od administratora. Klucz i nick wpisuje się raz; zapisują się zaszyfrowane (Windows DPAPI), więc w folderze wysłanym komuś innemu klucz się nie odczyta.

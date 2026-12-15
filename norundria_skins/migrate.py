@@ -59,6 +59,7 @@ class MigrationPlan:
     dead: dict[str, str] = field(default_factory=dict)          # link -> powód
     busy: dict[str, str] = field(default_factory=dict)          # serwer chwilowo nie odpowiadał: spróbować później
     ready: dict[str, Prepared] = field(default_factory=dict)
+    backup: Path | None = None                                  # kopia zrobiona przez apply (także przerwane)
 
     @property
     def places(self) -> int:
@@ -82,6 +83,7 @@ class MigrationReport:
     report: Path | None
     entries: int = 0                                         # zmienione wpisy SkinUrl (w świecie: NPC)
     failed: dict[Path, str] = field(default_factory=dict)    # plik -> powód, gdy nie udało się go zmienić
+    changed_files: list[Path] = field(default_factory=list)  # np. do wgrania z powrotem na serwer
 
 
 def scan(folder: Path) -> tuple[int, dict[str, list[Place]]]:
@@ -138,18 +140,24 @@ def analyze(uploader: Uploader, folder: Path, progress: Callable[[int, int], Non
         return uploader.prepare(imaging.fetch_url(url, attempts=4), name=place.name, source_type=kind,
                                 source_url=url, npc_file=place.path.name, allow_unusual=True)
 
+    if progress and wanted:
+        progress(0, len(wanted))  # początek pobierania obrazków (w galerii: nowy etap na pasku postępu)
     with ThreadPoolExecutor(max_workers=4) as pool:
         tasks = {pool.submit(load, url): url for url in wanted}
-        for done, task in enumerate(as_completed(tasks), start=1):
-            url = tasks[task]
-            try:
-                plan.ready[url] = task.result()
-            except imaging.ImageError as error:
-                (plan.busy if error.temporary else plan.dead)[url] = str(error)
-            except UploadError as error:
-                plan.dead[url] = str(error)
-            if progress:
-                progress(done, len(wanted))
+        try:
+            for done, task in enumerate(as_completed(tasks), start=1):
+                url = tasks[task]
+                try:
+                    plan.ready[url] = task.result()
+                except imaging.ImageError as error:
+                    (plan.busy if error.temporary else plan.dead)[url] = str(error)
+                except UploadError as error:
+                    plan.dead[url] = str(error)
+                if progress:
+                    progress(done, len(wanted))  # może przerwać sprawdzanie wyjątkiem (np. przycisk w galerii)
+        except BaseException:
+            pool.shutdown(wait=False, cancel_futures=True)  # przerwane: nie pobieramy już reszty obrazków
+            raise
     plan.ready = {url: plan.ready[url] for url in wanted if url in plan.ready}  # stała kolejność
     return plan
 
@@ -181,6 +189,20 @@ def backup_files(folder: Path, paths: list[Path]) -> Path:
     return target
 
 
+def changed_on_disk(folder: Path, backup: Path, paths) -> list[Path]:
+    """Pliki świata inne niż w kopii: także osobne chunki regionu (.mcc), które zmieniły się razem z nim."""
+    result = set()
+    for path in paths:
+        for source in world.files_to_back_up(path):
+            copy = backup / source.relative_to(folder)
+            try:
+                if not copy.is_file() or source.read_bytes() != copy.read_bytes():
+                    result.add(source)
+            except OSError:
+                result.add(source)
+    return sorted(result)
+
+
 def rewrite(path: Path, links: dict[str, str]) -> int:
     """Podmienia adresy w jednym pliku tekstowym. Zapis przez plik tymczasowy, żeby nie zostawić połówki."""
     data = path.read_bytes()
@@ -209,7 +231,12 @@ def _rewrite_any(path: Path, links: dict[str, str]) -> int:
 
 
 def apply(uploader: Uploader, plan: MigrationPlan, include_unusual: bool = False,
-          progress: Callable[[int, int], None] | None = None) -> MigrationReport:
+          progress: Callable[[int, int], None] | None = None,
+          stage: Callable[[str], None] | None = None) -> MigrationReport:
+    """Kopia, wysłanie skinów i zamiana linków. stage dostaje kolejne etapy („backup”, „upload”, „rewrite”),
+    np. dla paska postępu w galerii; wyjątek z niego albo z progress przerywa pracę, zanim zmieni się
+    jakikolwiek plik NPC (zostaje tylko kopia)."""
+    step = stage or (lambda name: None)
     selected = plan.selected(include_unusual)
     new_links: dict[str, str] = {}
     backup = None
@@ -219,12 +246,16 @@ def apply(uploader: Uploader, plan: MigrationPlan, include_unusual: bool = False
         paths = sorted({place.path for url in selected for place in plan.links[url]})
         with world.locked(plan.folder) if plan.world else nullcontext():  # świat zajęty do końca zmian
             # najpierw kopia, dopiero potem jakiekolwiek zmiany
+            step("backup")
             backup = backup_files(plan.folder, paths) if plan.world else backup_folder(plan.folder)
+            plan.backup = backup
+            step("upload")
             skins = uploader.upload_many(list(selected.values()),
                                          f"Migracja NPC: {len({item.skin_id for item in selected.values()})} skinów",
                                          progress)
             new_links = {url: uploader.link(skins[item.skin_id])
                          for url, item in selected.items() if item.skin_id in skins}
+            step("rewrite")
             for path in sorted({place.path for url in new_links for place in plan.links[url]}):
                 try:
                     count = _rewrite_any(path, new_links)
@@ -239,7 +270,8 @@ def apply(uploader: Uploader, plan: MigrationPlan, include_unusual: bool = False
             item = selected[url]
             history.record(uploader.settings.data_dir, url, link, item.folder, item.name, "migracja")
     report = _write_report(uploader, plan, new_links, failed)
-    return MigrationReport(len(new_links), len(changed), backup, report, sum(changed.values()), failed)
+    files = changed_on_disk(plan.folder, backup, changed) if plan.world and backup else sorted(changed)
+    return MigrationReport(len(new_links), len(changed), backup, report, sum(changed.values()), failed, files)
 
 
 def _write_report(uploader: Uploader, plan: MigrationPlan, new_links: dict[str, str],
@@ -257,7 +289,7 @@ def _write_report(uploader: Uploader, plan: MigrationPlan, new_links: dict[str, 
         elif url in plan.dead:
             status = f"nie działa: {plan.dead[url]}"
         elif url in plan.busy:
-            status = "serwer nie odpowiadał: uruchom :migruj jeszcze raz później"
+            status = "serwer nie odpowiadał: sprawdź ten folder jeszcze raz później"
         elif url in plan.unusual:
             item = plan.ready[url]
             status = f"pominięto: nietypowe wymiary {item.width}×{item.height}"

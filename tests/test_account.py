@@ -157,7 +157,8 @@ def test_build_app_uses_account_file_and_environment_wins(tmp_path, monkeypatch)
 
 def test_gated_paths():
     assert all(is_gated(path) for path in ("/api/skins", "/api/skins/0123456789ab/thumb.png", "/api/tools/check",
-                                           "/api/import/url", "/api/history", "/api/accounts", "/api/pingx"))
+                                           "/api/import/url", "/api/history", "/api/accounts", "/api/pingx",
+                                           "/api/migrate", "/api/migrate/scan", "/api/migrate/choose"))
     assert not any(is_gated(path) for path in ("/", "/static/js/app.js", "/api/ping", "/api/status", "/api/account",
                                                "/api/account/forget", "/api/drafts", "/api/drafts/x1/delete"))
 

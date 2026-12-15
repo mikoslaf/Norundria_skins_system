@@ -1,14 +1,16 @@
 """Migracja NPC postawionych w świecie (pliki regionów i .dat)."""
 
 import gzip
+import os
 import subprocess
+import threading
 import sys
 from pathlib import Path
 
 import pytest
 from nbt_build import B, C, D, I, L, S, data, region_file
 from test_cli import Script
-from test_migrate import OWN, clone, fake_downloads, report_rows, snapshot  # noqa: F401 - fake_downloads to fixture
+from test_migrate import OWN, Stop, clone, fake_downloads, report_rows, snapshot  # noqa: F401 - fake_downloads to fixture
 
 from norundria_skins import migrate, nbt, world
 from norundria_skins.app import App
@@ -120,6 +122,7 @@ def test_apply_changes_only_skin_links(uploader, store, test_world, tmp_path):
 
     changed = [MAIN, EXTERNAL, NETHER, PLAYER, LINKED]
     assert snapshot(report.backup) == {path.as_posix(): before[path.as_posix()] for path in changed}
+    assert report.changed_files == sorted(test_world / path for path in changed)  # z osobnym chunkiem .mcc
     assert report.backup.parent == test_world.parent and report.backup.name.startswith("Test_kopia_")
     assert not list(test_world.rglob("*.tmp"))
 
@@ -238,6 +241,30 @@ def test_game_cannot_open_world_during_migration(test_world, game):
     with world.locked(test_world):
         assert game() == "zajety"
     assert game() == "zablokowany"
+
+
+def test_stopped_world_scan_reads_no_more_files(tmp_path, monkeypatch):
+    region = tmp_path / "Duży" / "region"
+    region.mkdir(parents=True)
+    for number in range(40):
+        (region / f"r.{number}.0.mca").write_bytes(b"")
+    first = sorted(region.iterdir())[0]
+    read, release = [], threading.Event()
+
+    def scan_file(folder, path):
+        read.append(path)
+        if path != first:
+            release.wait(10)
+        return [], []
+
+    def stop(done, total):
+        threading.Timer(0.3, release.set).start()
+        raise Stop
+
+    monkeypatch.setattr(world, "_scan_file", scan_file)
+    with pytest.raises(Stop):
+        world.scan(region.parent, stop)
+    assert len(read) <= min(8, os.cpu_count() or 1) + 1  # zaczęte przed przerwaniem; pozostałych już nie
 
 
 def test_world_without_lock_file(uploader, test_world):
