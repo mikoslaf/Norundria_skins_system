@@ -9,8 +9,17 @@ export const LAYER_NAMES = { inner: "Wewnętrzna", outer: "Zewnętrzna" };
 
 const MIRRORED_FACE = { front: "front", back: "back", top: "top", bottom: "bottom", right: "left", left: "right" };
 
+export const STANDARD_WIDTHS = [64, 128, 256, 512, 1024];
+
 export const isStandard = (width, height) =>
-  [64, 128, 256, 512, 1024].includes(width) && (height === width || height === width / 2);
+  STANDARD_WIDTHS.includes(width) && (height === width || height === width / 2);
+
+/** Ile pikseli tekstury przypada na jeden piksel zwykłego skina 64×64 (1 dla nietypowych wymiarów). */
+export const scaleOf = (width, height) => (isStandard(width, height) ? width / 64 : 1);
+
+/** Typowe rozdzielczości o tych samych proporcjach: [[64, 64], [128, 128], …] albo [[64, 32], …]. */
+export const standardSizes = (width, height) =>
+  (isStandard(width, height) ? STANDARD_WIDTHS.map((side) => [side, (side * height) / width]) : []);
 
 /** Ściany dla danych wymiarów i modelu. map[piksel] = numer ściany albo -1 (obszar nieużywany). */
 export function buildLayout(table, width, height, model) {

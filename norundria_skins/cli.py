@@ -13,6 +13,7 @@ import pyperclip
 
 from . import history, integrity, migrate, wizard, world
 from .app import App, key_status, log_error
+from .drafts import Drafts
 from .github_store import GitHubError
 from .imaging import MAX_DOWNLOAD_BYTES, ImageError
 from .naming import normalize_folder
@@ -105,6 +106,12 @@ class Console:
                      f"    {self.app.update.url}")
         if self.gallery_url:
             self.say(f"  Galeria w przeglądarce: {self.gallery_url} (wpisz :g, żeby otworzyć)")
+        drafts = Drafts(settings.data_dir).list()
+        if drafts:
+            name = drafts[0].name or drafts[0].id
+            waiting = (f"czeka niezapisany szkic „{name}”" if len(drafts) == 1 else
+                       f"czekają niezapisane szkice ({len(drafts)}, ostatni: „{name}”)")
+            self.say(f"  ! W edytorze {waiting}. Dokończysz w galerii (:g).")
         if self.hotkey_note:
             self.say(f"  {self.hotkey_note}")
         self.say("  Wklej link albo przeciągnij plik PNG do okna. Pomoc: :pomoc")

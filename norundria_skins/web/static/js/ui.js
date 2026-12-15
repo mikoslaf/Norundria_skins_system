@@ -1,4 +1,5 @@
 // Drobne pomoce interfejsu. Dane ze skinów wstawiamy tylko jako tekst (nigdy innerHTML).
+import { isStandard } from "./skin-layout.js";
 
 export function h(tag, props = {}, ...children) {
   const node = document.createElement(tag);
@@ -14,12 +15,12 @@ export function h(tag, props = {}, ...children) {
 }
 
 let toastTimer;
-export function toast(message, isError = false) {
+export function toast(message, isError = false, seconds = isError ? 6 : 2.5) {
   const box = document.getElementById("toast");
   box.textContent = message;
   box.className = isError ? "show error" : "show";
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => (box.className = ""), isError ? 6000 : 2500);
+  toastTimer = setTimeout(() => (box.className = ""), seconds * 1000);
 }
 
 export async function copyText(text) {
@@ -57,8 +58,7 @@ export function formatDate(iso) {
 }
 
 export function sizeLabel(width, height) {
-  const standard = [64, 128, 256, 512, 1024].includes(width) && (height === width || height === width / 2);
-  return standard && width > 64 ? `HD ${width}×${height}` : `${width}×${height}`;
+  return isStandard(width, height) && width > 64 ? `HD ${width}×${height}` : `${width}×${height}`;
 }
 
 export const MODEL_NAMES = { classic: "klasyczny", slim: "smukły", unknown: "nieznany" };

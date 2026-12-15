@@ -29,6 +29,11 @@ export const postJson = (path, body = {}) =>
 
 export const postForm = (path, form) => request(path, { method: "POST", headers: CLIENT, body: form });
 
+/** Surowe bajty (np. piksele szkicu). keepalive: zapytanie przeżyje zamknięcie karty (tylko do 64 KB). */
+export const postBytes = (path, bytes, { keepalive = false } = {}) => request(path, {
+  method: "POST", headers: { ...CLIENT, "Content-Type": "application/octet-stream" }, body: bytes, keepalive,
+});
+
 /** Wysyła; gdy serwer zgłosi nietypowe wymiary, pyta i ponawia z allow_unusual. */
 export async function sendWithConfirm(send) {
   try {

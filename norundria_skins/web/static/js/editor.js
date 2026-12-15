@@ -1,11 +1,14 @@
 // Edytor skinów: kopia pikseli, płótno 2D z teksturą i podgląd 3D na żywo.
 // Oryginał w repozytorium nigdy się nie zmienia — zapis zawsze tworzy nowy plik.
+// Szkic zapisuje się sam na dysku i w przeglądarce (drafts.js), więc praca przetrwa awarię.
 import { get, postJson } from "./api.js";
+import { DraftSaver, loadDraft } from "./drafts.js";
 import {
-  History, PixelBuffer, Stroke, alphaOf, fill, fromBase64, fromHex, line, paint, palette, toBase64, toHex, toModern,
+  History, PixelBuffer, Stroke, alphaOf, brush, brushCorner, fill, fromBase64, fromHex, line, palette, rescale,
+  toBase64, toHex, toModern,
 } from "./paint.js";
 import {
-  FACE_NAMES, LAYER_NAMES, PART_NAMES, buildLayout, isStandard, matches, mirrorPoint,
+  FACE_NAMES, LAYER_NAMES, PART_NAMES, buildLayout, isStandard, matches, mirrorPoint, scaleOf, standardSizes,
 } from "./skin-layout.js";
 import { copyAndTell, formatDate, h, sizeLabel, toast } from "./ui.js";
 import { viewerPanel } from "./viewer.js";
@@ -22,35 +25,23 @@ function stored(key) {
   }
 }
 
-function readDraft(key) {
-  const saved = stored(key);
-  if (!saved?.data) return null;
-  try {
-    const data = fromBase64(saved.data);
-    if (data.length !== saved.width * saved.height * 4) return null;
-    return { ...saved, buffer: new PixelBuffer(saved.width, saved.height, data) };
-  } catch {
-    return null;
-  }
-}
-
 export async function editorView(root, skinId, status) {
   root.replaceChildren(h("p", { class: "muted" }, "Ładuję…"));
-  const [skin, raw, folderInfo, table] = await Promise.all([
+  const [skin, raw, folderInfo, table, draft] = await Promise.all([
     get(`/api/skins/${skinId}`), get(`/api/skins/${skinId}/pixels`), get("/api/folders"),
-    get("/static/skin-layout.json")]);
+    get("/static/skin-layout.json"), loadDraft(skinId)]);
 
   const original = new PixelBuffer(raw.width, raw.height, fromBase64(raw.data));
   const originalModel = skin.model === "slim" ? "slim" : "classic";
-  const draftKey = `norundria:szkic:${skin.id}`;
-  const draft = readDraft(draftKey);
+  const defaultName = `${skin.name} (kopia)`.slice(0, 60);
 
-  let buffer = draft?.buffer || original.clone();
+  let buffer = draft ? new PixelBuffer(draft.width, draft.height, draft.data) : original.clone();
   let model = draft?.model === "slim" ? "slim" : draft?.model === "classic" ? "classic" : originalModel;
   let layout = buildLayout(table, buffer.width, buffer.height, model);
   const history = new History();
   const selection = { part: "", face: "", layer: "" };
   let tool = "pencil";
+  let brushSize = 1;
   let mirrored = false;
   let colour = palette(buffer)[0] || "#3c8c46";
   let recent = stored(COLOURS_KEY) || [];
@@ -63,8 +54,8 @@ export async function editorView(root, skinId, status) {
   let spaceHeld = false;
   let frame = null;
   let previewTimer = null;
-  let draftTimer = null;
-  let draftWarned = false;
+  let paletteTimer = null;
+  let imageData = null; // widok na piksele bufora dla płótna
 
   // ---------------------------------------------------------------- elementy
 
@@ -76,6 +67,8 @@ export async function editorView(root, skinId, status) {
   const toolButtons = TOOLS.map(([id, label, key]) => h("button", {
     type: "button", title: `Skrót: ${key.toUpperCase()}`, "data-tool": id, onclick: () => setTool(id),
   }, label));
+  const brushSelect = h("select", { onchange: () => { setBrush(Number(brushSelect.value)); brushSelect.blur(); } });
+  const brushLabel = h("label", {}, "Pędzel ", brushSelect);
   const mirrorButton = h("button", { type: "button", title: "Maluj po obu stronach postaci (M)", onclick: toggleMirror }, "Lustro");
   const undoButton = h("button", { type: "button", title: "Ctrl+Z", onclick: () => step("undo") }, "↶ Cofnij");
   const redoButton = h("button", { type: "button", title: "Ctrl+Y", onclick: () => step("redo") }, "↷ Ponów");
@@ -99,19 +92,31 @@ export async function editorView(root, skinId, status) {
   const recentBox = h("div", { class: "swatches" });
   const paletteBox = h("div", { class: "swatches" });
 
-  const nameInput = h("input", { maxLength: 60, required: true, value: draft?.name ?? `${skin.name} (kopia)`.slice(0, 60), oninput: scheduleDraft });
-  const folderInput = h("input", { value: draft?.folder ?? (skin.folder || folderInfo.default), list: "editor-folders", oninput: scheduleDraft });
+  const nameInput = h("input", { maxLength: 60, required: true, value: draft?.name ?? defaultName, oninput: () => saver.touch() });
+  const folderInput = h("input", { value: draft?.folder ?? (skin.folder || folderInfo.default), list: "editor-folders", oninput: () => saver.touch() });
   const modelSelect = h("select", { onchange: () => setModel(modelSelect.value) },
     h("option", { value: "classic" }, "Klasyczny (Steve)"), h("option", { value: "slim" }, "Smukły (Alex)"));
+  const sizeSelect = h("select", { title: "Większa rozdzielczość to drobniejsze szczegóły", onchange: () => resize(Number(sizeSelect.value)) });
   const saveButton = h("button", { type: "submit", class: "primary", disabled: !status.can_write }, "Zapisz jako nowy skin");
   const convertButton = h("button", { type: "button", onclick: convert, title: "Doda osobne lewe kończyny i drugą warstwę" }, "Konwertuj do 64×64");
   const resetButton = h("button", { type: "button", onclick: reset }, "Zacznij od oryginału");
+  const draftState = h("p", { class: "draft-state muted" }, "Zmiany zapisują się same na tym komputerze.");
   const result = h("div");
   const sizeInfo = h("span");
 
   const draftNotice = draft && h("div", { class: "alert draft" },
     h("span", {}, `Przywrócono niezapisany szkic z ${formatDate(draft.at) || "poprzedniego razu"}.`),
     h("button", { type: "button", onclick: reset }, "Zacznij od oryginału"));
+
+  const saver = new DraftSaver({
+    id: skin.id,
+    snapshot: (at) => (buffer.equals(original) && model === originalModel ? null : {
+      id: skin.id, width: buffer.width, height: buffer.height, model, name: nameInput.value,
+      folder: folderInput.value, at, data: buffer.bytes.slice(),
+    }),
+    report: showDraftState,
+    changedAt: draft?.at || 0,
+  });
 
   // ---------------------------------------------------------------- rysowanie
 
@@ -126,12 +131,20 @@ export async function editorView(root, skinId, status) {
     return context.createPattern(tile, "repeat");
   })();
 
-  function syncTexture() {
+  /** Przepisuje piksele na teksturę: cały obraz albo tylko zmieniony prostokąt (ważne w HD). */
+  function syncTexture(area = null) {
     if (texture.width !== buffer.width || texture.height !== buffer.height) {
       texture.width = buffer.width;
       texture.height = buffer.height;
+      area = null;
     }
-    texture.getContext("2d").putImageData(new ImageData(buffer.bytes, buffer.width, buffer.height), 0, 0);
+    if (imageData?.data !== buffer.bytes) {
+      imageData = new ImageData(buffer.bytes, buffer.width, buffer.height);
+      area = null;
+    }
+    const target = texture.getContext("2d");
+    if (area) target.putImageData(imageData, 0, 0, area.x, area.y, area.w, area.h);
+    else target.putImageData(imageData, 0, 0);
   }
 
   function fit() {
@@ -162,7 +175,8 @@ export async function editorView(root, skinId, status) {
     const height = buffer.height * zoom;
     context.fillStyle = checker;
     context.fillRect(0, 0, width, height);
-    context.imageSmoothingEnabled = false;
+    context.imageSmoothingEnabled = zoom < 1; // pomniejszone HD: uśrednij zamiast gubić piksele
+    context.imageSmoothingQuality = "high";
     context.drawImage(texture, 0, 0, width, height);
 
     const filtered = Boolean(selection.part || selection.face || selection.layer);
@@ -177,19 +191,22 @@ export async function editorView(root, skinId, status) {
     }
 
     context.lineWidth = 1;
-    if (gridBox.checked && zoom >= 8) {
+    const grid = (spacing, color) => {
       context.beginPath();
-      for (let x = 0; x <= buffer.width; x++) {
+      for (let x = 0; x <= buffer.width; x += spacing) {
         context.moveTo(Math.round(x * zoom) + 0.5, 0);
         context.lineTo(Math.round(x * zoom) + 0.5, height);
       }
-      for (let y = 0; y <= buffer.height; y++) {
+      for (let y = 0; y <= buffer.height; y += spacing) {
         context.moveTo(0, Math.round(y * zoom) + 0.5);
         context.lineTo(width, Math.round(y * zoom) + 0.5);
       }
-      context.strokeStyle = "rgba(255, 255, 255, .09)";
+      context.strokeStyle = color;
       context.stroke();
-    }
+    };
+    const scale = scaleOf(buffer.width, buffer.height);
+    if (gridBox.checked && zoom >= 8) grid(1, "rgba(255, 255, 255, .09)");
+    if (gridBox.checked && scale > 1 && zoom * scale >= 8) grid(scale, "rgba(255, 255, 255, .2)"); // piksele skina 64×64
     for (const region of layout.regions) {
       context.strokeStyle = filtered && matches(region, selection) ? "#63c46f" : "rgba(255, 255, 255, .35)";
       context.strokeRect(Math.round(region.x * zoom) + 0.5, Math.round(region.y * zoom) + 0.5,
@@ -197,14 +214,20 @@ export async function editorView(root, skinId, status) {
     }
 
     if (hover) {
-      const outline = ([x, y], color) => {
+      const outline = (x, y, across, down, color) => {
         context.strokeStyle = color;
         context.lineWidth = 2;
-        context.strokeRect(x * zoom, y * zoom, zoom, zoom);
+        context.strokeRect(x * zoom, y * zoom, across * zoom, down * zoom);
       };
-      outline(hover, "#ffffff");
-      const other = mirrored && mirrorPoint(layout, ...hover);
-      if (other) outline(other, "#e3b341");
+      const size = tool === "pencil" || tool === "eraser" ? brushSize : 1;
+      const [left, top] = brushCorner(hover, size);
+      outline(left, top, size, size, "#ffffff");
+      const first = mirrored && mirrorPoint(layout, left, top);
+      const last = mirrored && mirrorPoint(layout, left + size - 1, top + size - 1);
+      if (first && last) {
+        outline(Math.min(first[0], last[0]), Math.min(first[1], last[1]),
+          Math.abs(first[0] - last[0]) + 1, Math.abs(first[1] - last[1]) + 1, "#e3b341");
+      }
     }
   }
 
@@ -222,9 +245,9 @@ export async function editorView(root, skinId, status) {
     }, 100);
   }
 
-  /** Po każdej zmianie pikseli. */
-  function changed() {
-    syncTexture();
+  /** Po każdej zmianie pikseli; area to zmieniony prostokąt (bez niego odświeża całość). */
+  function changed(area) {
+    syncTexture(area);
     requestDraw();
     refreshPreview();
   }
@@ -234,6 +257,13 @@ export async function editorView(root, skinId, status) {
   function setTool(next) {
     tool = next;
     toolButtons.forEach((button) => button.classList.toggle("active", button.dataset.tool === tool));
+    requestDraw();
+  }
+
+  function setBrush(size) {
+    brushSize = size;
+    brushSelect.value = String(size);
+    requestDraw();
   }
 
   function toggleMirror() {
@@ -279,6 +309,22 @@ export async function editorView(root, skinId, status) {
     modelSelect.value = legacy ? "classic" : model;
     modelSelect.disabled = legacy;
     convertButton.hidden = !legacy;
+    convertButton.textContent = `Konwertuj do ${sizeLabel(buffer.width, buffer.width)}`;
+
+    const sizes = standardSizes(buffer.width, buffer.height);
+    sizeSelect.replaceChildren(...(sizes.length ? sizes : [[buffer.width, buffer.height]]).map(([across, down]) =>
+      h("option", { value: across }, across === 64 ? `${across}×${down} (zwykły)` : sizeLabel(across, down))));
+    sizeSelect.value = String(buffer.width);
+    sizeSelect.disabled = !sizes.length;
+
+    const scale = scaleOf(buffer.width, buffer.height);
+    const brushes = [];
+    for (let size = 1; size <= scale; size *= 2) brushes.push(size);
+    brushSelect.replaceChildren(...brushes.map((size) => h("option", { value: size }, `${size} px`)));
+    brushSelect.title = `Grubość ołówka i gumki (klawisze [ i ]). ${scale} px to jeden piksel zwykłego skina 64×64.`;
+    setBrush(Math.min(brushSize, scale));
+    brushLabel.hidden = scale === 1;
+
     sizeInfo.textContent = `Wymiary: ${sizeLabel(buffer.width, buffer.height)}.`
       + (standard ? "" : " Nietypowe wymiary: bez podziału na części i bez podglądu 3D.");
   }
@@ -290,8 +336,9 @@ export async function editorView(root, skinId, status) {
 
   function edited() {
     updateHistoryButtons();
-    paletteBox.replaceChildren(...palette(buffer).map(swatch));
-    scheduleDraft();
+    clearTimeout(paletteTimer); // w dużym HD liczenie kolorów chwilę trwa, więc nie po każdym ruchu
+    paletteTimer = setTimeout(() => paletteBox.replaceChildren(...palette(buffer).map(swatch)), 300);
+    saver.touch();
   }
 
   function setModel(next) {
@@ -300,29 +347,18 @@ export async function editorView(root, skinId, status) {
     syncLayout();
     viewer.load(texture, model);
     requestDraw();
-    scheduleDraft();
+    saver.touch();
   }
 
-  function writeDraft() {
-    clearTimeout(draftTimer);
-    draftTimer = null;
-    try {
-      if (buffer.equals(original) && model === originalModel) localStorage.removeItem(draftKey);
-      else {
-        localStorage.setItem(draftKey, JSON.stringify({
-          width: buffer.width, height: buffer.height, model, name: nameInput.value, folder: folderInput.value,
-          data: toBase64(buffer.bytes), at: new Date().toISOString(),
-        }));
-      }
-    } catch {
-      if (!draftWarned) toast("Nie udało się zapisać szkicu w przeglądarce. Zapisz skin przed wyjściem.", true);
-      draftWarned = true;
-    }
-  }
-
-  function scheduleDraft() {
-    clearTimeout(draftTimer);
-    draftTimer = setTimeout(writeDraft, 500);
+  function showDraftState({ disk, browser, removed, at }) {
+    const time = new Date(at).toLocaleTimeString("pl-PL");
+    const [text, kind] = removed ? ["Brak zmian względem oryginału.", "muted"]
+      : disk ? [`✓ Szkic zapisany na tym komputerze o ${time}.`, "muted"]
+        : browser ? [`Program nie odpowiada, więc szkic jest tylko w przeglądarce (${time}). `
+          + "Uruchom program ponownie, zanim zapiszesz skin.", "warn"]
+          : ["Nie udało się zapisać szkicu! Nie zamykaj tej karty i uruchom program ponownie.", "error"];
+    draftState.textContent = text;
+    draftState.className = `draft-state ${kind}`;
   }
 
   // ---------------------------------------------------------------- działania
@@ -338,11 +374,16 @@ export async function editorView(root, skinId, status) {
   }
 
   function paintTo(point) {
-    for (const [x, y] of line(previous || point, point)) {
-      paint(layout, stroke, x, y, fromHex(colour), { selection, mirror: mirrored, erase: tool === "eraser" });
+    const size = brushSize;
+    const value = fromHex(colour);
+    const options = { selection, mirror: mirrored, erase: tool === "eraser" };
+    const cell = ([x, y]) => [Math.floor(x / size), Math.floor(y / size)];
+    for (const [x, y] of line(cell(previous || point), cell(point))) {
+      brush(layout, stroke, [x * size, y * size], size, value, options);
     }
     previous = point;
-    changed();
+    const area = stroke.takeDirty();
+    if (area) changed(area);
   }
 
   function pick([x, y]) {
@@ -352,7 +393,7 @@ export async function editorView(root, skinId, status) {
     if (tool === "picker") setTool("pencil");
   }
 
-  /** Zmiana całego obrazu (konwersja, powrót do oryginału), którą też da się cofnąć. */
+  /** Zmiana całego obrazu (konwersja, rozdzielczość, powrót do oryginału), którą też da się cofnąć. */
   function replaceImage(next) {
     history.push({ replaced: true, before: buffer, after: next });
     buffer = next;
@@ -364,18 +405,35 @@ export async function editorView(root, skinId, status) {
 
   function convert() {
     replaceImage(toModern(table, buffer));
-    toast("Zamieniono na 64×64: lewa ręka i noga to lustro prawych.");
+    toast(`Zamieniono na ${sizeLabel(buffer.width, buffer.height)}: lewa ręka i noga to lustro prawych.`);
+  }
+
+  /** Przełącza rozdzielczość (64×64 ↔ HD), zachowując proporcje. */
+  function resize(width) {
+    sizeSelect.blur();
+    if (width === buffer.width) return;
+    const height = (width * buffer.height) / buffer.width;
+    const factor = Math.max(width, buffer.width) / Math.min(width, buffer.width);
+    const smaller = width < buffer.width;
+    replaceImage(rescale(buffer, width, height));
+    toast(smaller
+      ? `Zmniejszono do ${sizeLabel(width, height)}: z każdego kwadratu ${factor}×${factor} został najczęstszy kolor. `
+        + "Ctrl+Z cofa."
+      : `Powiększono do ${sizeLabel(width, height)}. Wygląd się nie zmienił: każdy piksel to teraz kwadrat `
+        + `${factor}×${factor}, więc możesz malować drobniejsze szczegóły. Pędzel ${scaleOf(width, height)} px maluje `
+        + "jak dawniej jeden piksel.",
+    false, 7);
   }
 
   function reset() {
     draftNotice?.remove();
     result.replaceChildren();
     model = originalModel;
-    nameInput.value = `${skin.name} (kopia)`.slice(0, 60);
+    nameInput.value = defaultName;
     if (buffer.equals(original)) {
       syncLayout();
       viewer.load(texture, model);
-      scheduleDraft();
+      saver.touch();
     } else replaceImage(original.clone());
   }
 
@@ -413,8 +471,10 @@ export async function editorView(root, skinId, status) {
     if (tool === "fill") {
       const refused = fill(layout, stroke, point, fromHex(colour), { selection, mirror: mirrored });
       if (refused) toast("To miejsce jest poza wybranym obszarem.");
+      const area = stroke.takeDirty();
       finishStroke();
-      return changed();
+      if (area) changed(area);
+      return;
     }
     if (tool === "eraser" && layout.regions[layout.map[point[1] * buffer.width + point[0]]]?.layer === "inner") {
       toast("Gumka działa tylko na warstwie zewnętrznej.");
@@ -472,6 +532,11 @@ export async function editorView(root, skinId, status) {
       if (!hover) return;
     } else if (key === "m") {
       toggleMirror();
+    } else if (key === "[" || key === "]") {
+      const sizes = [...brushSelect.options].map((option) => Number(option.value));
+      const next = sizes[sizes.indexOf(brushSize) + (key === "]" ? 1 : -1)];
+      if (!next) return;
+      setBrush(next);
     } else {
       const chosen = TOOLS.find(([, , shortcut]) => shortcut === key);
       if (!chosen) return;
@@ -499,14 +564,17 @@ export async function editorView(root, skinId, status) {
     saveButton.disabled = true;
     result.replaceChildren(h("p", { class: "muted" }, "Wysyłam…"));
     try {
+      const sentAt = saver.changedAt; // stan wysłany do repo
       const sent = await postJson("/api/import/pixels", {
         width: buffer.width, height: buffer.height, data: toBase64(buffer.bytes), name,
         folder: folderInput.value.trim(), model: modelSelect.value, parent: skin.id,
       });
-      clearTimeout(draftTimer); // te piksele są już w repo, szkic nie jest potrzebny
-      draftTimer = null;
-      localStorage.removeItem(draftKey);
-      draftNotice?.remove();
+      if (saver.changedAt === sentAt) { // zmiany zrobione w trakcie wysyłania zostają w szkicu
+        await saver.discard(); // te piksele są już w repo, szkic nie jest potrzebny
+        draftNotice?.remove();
+        draftState.textContent = "Skin jest w repozytorium, więc szkic usunięto. Dalsze zmiany znów zapiszą się same.";
+        draftState.className = "draft-state muted";
+      }
       result.replaceChildren(h("div", { class: "panel result" },
         h("strong", {}, sent.duplicate
           ? `Taki skin już jest w repo („${sent.name}”, folder ${sent.folder}) — nic nie wysłano.`
@@ -535,11 +603,12 @@ export async function editorView(root, skinId, status) {
           toolButtons, separator(), mirrorButton, separator(), undoButton, redoButton, separator(),
           h("label", {}, gridBox, " Siatka"),
           h("button", { type: "button", onclick: () => { view.fitted = false; requestDraw(); } }, "Dopasuj widok")),
-        h("div", { class: "toolbar" }, h("span", { class: "muted" }, "Maluj tylko:"), partSelect, faceSelect, layerSelect),
+        h("div", { class: "toolbar" }, h("span", { class: "muted" }, "Maluj tylko:"), partSelect, faceSelect, layerSelect,
+          brushLabel),
         board,
         h("p", { class: "muted hint" },
-          "Kółko myszy: przybliżanie · spacja i przeciąganie: przesuwanie · Alt+klik: pobranie koloru. ",
-          "Oryginał się nie zmieni. ", sizeInfo)),
+          "Kółko myszy: przybliżanie · spacja i przeciąganie: przesuwanie · Alt+klik: pobranie koloru · "
+          + "[ i ]: grubość pędzla w HD. Oryginał się nie zmieni. ", sizeInfo)),
       h("div", { class: "side" },
         h("div", { class: "panel" }, viewer.element),
         h("div", { class: "panel" },
@@ -552,7 +621,9 @@ export async function editorView(root, skinId, status) {
           h("label", { class: "field" }, h("span", {}, "Folder"), folderInput),
           h("datalist", { id: "editor-folders" }, folderInfo.folders.map((folder) => h("option", { value: folder }))),
           h("label", { class: "field" }, h("span", {}, "Model"), modelSelect),
+          h("label", { class: "field" }, h("span", {}, "Rozdzielczość (HD: drobniejsze szczegóły)"), sizeSelect),
           h("div", { class: "actions" }, saveButton, convertButton, resetButton),
+          draftState,
           result))));
 
   setTool(tool);
@@ -562,22 +633,37 @@ export async function editorView(root, skinId, status) {
   recentBox.replaceChildren(...recent.map(swatch));
   paletteBox.replaceChildren(...palette(buffer).map(swatch));
   updateHistoryButtons();
+  if (draft && draft.where !== "disk") saver.touch(draft.at); // szkic tylko z przeglądarki: od razu kopia na dysk
 
-  const flush = () => { if (draftTimer) writeDraft(); };
+  // Zamykanie karty: zapis od razu, a jeśli jeszcze trwa, przeglądarka zapyta, czy na pewno wyjść.
+  const onBeforeUnload = (event) => {
+    saver.flush({ keepalive: true });
+    if (!saver.pending) return;
+    event.preventDefault();
+    event.returnValue = true; // starsze przeglądarki
+  };
+  const onPageHide = () => saver.flush({ keepalive: true });
+  const onVisibility = () => { if (document.visibilityState === "hidden") saver.flush({ keepalive: true }); };
   const observer = new ResizeObserver(() => { view.fitted = false; requestDraw(); });
   observer.observe(board);
   document.addEventListener("keydown", onKeyDown);
   document.addEventListener("keyup", onKeyUp);
-  window.addEventListener("beforeunload", flush);
+  document.addEventListener("visibilitychange", onVisibility);
+  window.addEventListener("beforeunload", onBeforeUnload);
+  window.addEventListener("pagehide", onPageHide);
 
   return () => {
-    flush();
+    saver.flush();
+    saver.close();
     observer.disconnect();
     document.removeEventListener("keydown", onKeyDown);
     document.removeEventListener("keyup", onKeyUp);
-    window.removeEventListener("beforeunload", flush);
+    document.removeEventListener("visibilitychange", onVisibility);
+    window.removeEventListener("beforeunload", onBeforeUnload);
+    window.removeEventListener("pagehide", onPageHide);
     cancelAnimationFrame(frame);
     clearTimeout(previewTimer);
+    clearTimeout(paletteTimer);
     viewer.dispose();
   };
 }

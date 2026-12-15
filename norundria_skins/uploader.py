@@ -119,7 +119,10 @@ class Uploader:
             "tool": f"norundria-skins/{__version__}",
         })
         if len(png) > imaging.MAX_SKIN_BYTES:
-            raise UploadError("Obrazek po zapisie ma ponad 2 MB.")
+            size = f"{-(-len(png) // 10_000) / 100:.2f}".replace(".", ",")  # w górę: 2 000 001 B to „2,01”
+            raise UploadError(f"Plik skina ma {size} MB, a CustomNPC na serwerze nie pobierze skina większego "
+                              f"niż 2 MB, więc NPC zostałby bez skina. Zmniejsz rozdzielczość albo uprość obrazek "
+                              f"(mniej kolorów i szumu).")
 
         warnings = []
         if page_url:

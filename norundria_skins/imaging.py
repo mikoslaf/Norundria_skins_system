@@ -13,7 +13,9 @@ import requests
 from PIL import Image
 
 MAX_DOWNLOAD_BYTES = 5 * 1024 * 1024
-MAX_SKIN_BYTES = 2 * 1024 * 1024
+# CustomNPC na serwerze (poza grą jednoosobową) nie pobiera skina, którego plik ma ponad 2 000 000 bajtów
+# (ImageDownloadAlt w CustomNPCs 1.16.5). Dotyczy to praktycznie tylko dużych skinów HD.
+MAX_SKIN_BYTES = 2_000_000
 MAX_SIDE = 2048
 STANDARD_WIDTHS = (64, 128, 256, 512, 1024)
 

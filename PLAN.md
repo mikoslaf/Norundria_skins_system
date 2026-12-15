@@ -1,10 +1,21 @@
 # Norundria Skins — plan projektu
 
-> **Status:** Fazy 1–7, skrót klawiszowy i migracja świata zbudowane; test w grze (Faza 0) i wydanie paczki czekają na właściciela · **Wersja planu:** 1.5 · **Data:** 2026-12-15
+> **Status:** Fazy 1–7, skrót klawiszowy, migracja świata i edytor HD z autozapisem zbudowane; test w grze (Faza 0) i wydanie paczki czekają na właściciela · **Wersja planu:** 1.6 · **Data:** 2026-12-15
 > **Repozytorium skinów:** [mikoslaf/Norundria_skins](https://github.com/mikoslaf/Norundria_skins)
 > **Powiązane pliki:** [PORADNIK.md](PORADNIK.md) (dla użytkowników) · [.env.example](.env.example) (wzór ustawień)
 
 Ten dokument opisuje, **co** budujemy, **jak** to działa i **w jakiej kolejności** powstaje. Otwarte pytania są w [rozdziale 18](#18-decyzje-i-otwarte-pytania).
+
+## Co się zmieniło w wersji 1.6 (skiny HD i autozapis w edytorze)
+
+| Temat | Jak jest zbudowane |
+|---|---|
+| Limit pliku | **2 000 000 bajtów** zamiast 2 MiB (2 097 152): więcej CustomNPC 1.16.5 na serwerze nie pobierze (5.4). Wysyłka odmawia z wyjaśnieniem, co zrobić |
+| Rozdzielczość w edytorze | 64 ↔ HD 128–1024, powiększanie bez zmiany wyglądu, zmniejszanie najczęstszym kolorem kwadratu, cofane przez Ctrl+Z (rozdział 11) |
+| Pędzel | w HD 1, 2, 4… px aż do W/64, wyrównany do siatki; klawisze `[` i `]` |
+| Wydajność HD | odświeżanie tylko zmienionego prostokąta, paleta z próbkowaniem, historia z limitem 256 MB; 1024×1024 działa płynnie |
+| Szkice | na dysku (`data/szkice`, PNG z `fsync` i podmianą atomową) i w IndexedDB; wygrywa nowszy; po powrocie programu szkic sam trafia na dysk; widać je w galerii, na stronie skina i w konsoli |
+| Miniatury HD | zmniejszane filtrem BOX (średnia), a nie co k-tym pikselem |
 
 ## Co się zmieniło w wersji 1.5 (migracja NPC w świecie)
 
@@ -286,7 +297,9 @@ Metadane zapisujemy w bloku `iTXt` o kluczu `norundria` jako JSON w UTF-8. Zwyk�
 - **Zapis:** PNG RGBA 8-bit z naszym blokiem metadanych. Inne bloki (EXIF, cudze teksty) usuwamy. WebP, JPEG, GIF i BMP konwertujemy do PNG. Przy JPEG wyświetlamy ostrzeżenie o stratnej jakości.
 - **Przyjmowane bez pytań** są wszystkie typowe skiny: szerokość W = 64, 128, 256, 512 lub 1024 i wysokość W albo W/2. To obejmuje 64×64, 64×32 i HD.
 - **Inne wymiary**, np. tekstura innego modelu, przechodzą po potwierdzeniu. Konsola pyta „Wysłać mimo to? [t/N]”, strona pokazuje okno z pytaniem.
-- **Odrzucamy:** animacje, pliki większe niż 2 MB i obrazy szersze lub wyższe niż 2048 px.
+- **Odrzucamy:** animacje, obrazy szersze lub wyższe niż 2048 px i pliki skina (gotowy PNG) większe niż **2 000 000 bajtów**. Źródło z linku może mieć do 5 MB, bo po zamianie na PNG zwykle maleje.
+- **Dlaczego 2 000 000 bajtów?** Tyle przyjmuje CustomNPC 1.16.5 na serwerze. Sprawdziliśmy to w kodzie klasy `ImageDownloadAlt`: skin z linku jest pobierany tylko przy kodzie 200 i `Content-Type: image/png`, a poza grą jednoosobową tylko wtedy, gdy `Content-Length` nie przekracza 2 000 000. Większy plik nie pokaże się w grze, a NPC zostanie bez skina. Przekroczyć go może tylko HD o szerokości 1024 (512×512 to najwyżej ~1,05 MB nawet bez kompresji). Zmierzone: skin 64×64 powiększony do 1024×1024 ma ~26 KB, gładki gradient na całej teksturze 1024×1024 ~126 KB, a 1024×1024 losowych pikseli 4,2 MB.
+- **HD w CustomNPC:** ta sama klasa przyjmuje obraz o szerokości równej wysokości albo dwa razy większej i skaluje go według szerokości / 64. Skiny HD działają więc bez żadnych zmian w grze.
 - **Nie normalizujemy przezroczystych pikseli.** Gra rysuje warstwę bazową jako nieprzezroczystą, więc „niewidoczny” kolor może być widoczny.
 
 ### 5.5 Linki
@@ -319,7 +332,7 @@ GitHub nie potrafi zablokować usuwania plików i jednocześnie pozwalać na bez
 - Moduł `github_store.py` jest **jedynym** miejscem, które pisze do GitHuba.
 - Skin wysyłamy przez `PUT /contents/…` **bez pola `sha`**. GitHub przyjmuje takie zapytanie tylko dla nowej ścieżki. Istniejącej nie da się w ten sposób nadpisać, co sprawdziliśmy: HTTP 422. Funkcja wysyłająca nie ma nawet parametru `sha`.
 - Klient HTTP ma listę dozwolonych wywołań (7.2). `DELETE`, `PUT` ze `sha` i `PATCH` z `force: true` rzucają wyjątek jeszcze przed wysłaniem. Pilnuje tego test jednostkowy.
-- Strona nie ma żadnego endpointu usuwania ani edycji. Metody inne niż GET, HEAD i POST dostają 405.
+- Strona nie ma żadnego endpointu usuwania ani edycji skinów. Usunąć można tylko lokalny szkic edytora w `data/szkice`. Metody inne niż GET, HEAD i POST dostają 405.
 
 ### W2: klucze (fine-grained personal access tokens)
 
@@ -411,6 +424,7 @@ Norundria_skins_system/
 │   ├── github_store.py                 # JEDYNY moduł piszący do GitHuba (W1), z allowlistą
 │   ├── catalog.py                      # lista skinów, metadane, cache w data/, ETag
 │   ├── uploader.py                     # wysyłanie: wspólne dla konsoli, migracji i strony
+│   ├── drafts.py                       # szkice edytora na dysku (data/szkice, PNG)
 │   ├── migrate.py                      # migracja plików NPC i świata (rozdział 9)
 │   ├── nbt.py                          # binarny NBT i pliki regionów, zapis bajt w bajt
 │   ├── world.py                        # świat: NPC w plikach .mca/.dat, blokada session.lock
@@ -430,7 +444,7 @@ Norundria_skins_system/
 │       └── static/
 │           ├── index.html · app.css
 │           ├── js/ app.js · gallery.js · details.js · add.js · tools.js · viewer.js
-│           │       editor.js · paint.js · skin-layout.js · api.js · ui.js
+│           │       editor.js · paint.js · skin-layout.js · drafts.js · api.js · ui.js
 │           ├── skin-layout.json        # układ tekstury (edytor i miniatury)
 │           └── vendor/ skinview3d.bundle.js + LICENSE (MIT)
 ├── skins_repo/                         # szablon repo skinów: README + strażnik
@@ -440,7 +454,7 @@ Norundria_skins_system/
 │   ├── setup_skins_repo.py             # wgrywa szablon, zakłada ruleset
 │   └── test_*_live.py                  # testy na prawdziwym GitHubie (gałęzie test-*)
 ├── tests/
-└── data/                               # w .gitignore: cache, rejestr, historia, kopie, raporty
+└── data/                               # w .gitignore: cache, rejestr, historia, kopie, raporty, szkice
 ```
 
 `.gitignore` dostaje dodatkowo `.venv/`, `data/` i `__pycache__/`.
@@ -634,6 +648,10 @@ Gdy podany folder zawiera `level.dat`, `:migruj` traktuje go jako świat. Przebi
 | POST | `/api/skins/{id}/hide` | ukrycie (dodanie znacznika) |
 | GET | `/api/history` | historia wysyłek |
 | POST | `/api/tools/check` · `/restore` · `/backup` | sprawdzenie, przywrócenie, kopia zapasowa |
+| GET | `/api/drafts` | szkice edytora z dysku, bez pikseli, najnowszy pierwszy |
+| GET | `/api/drafts/{id}` | szkic z pikselami (base64); 404, gdy go nie ma |
+| POST | `/api/drafts/{id}?width=&height=&at=&model=&name=&folder=` | zapis szkicu: surowe bajty RGBA (`application/octet-stream`, bez narzutu base64); `{"saved": false}`, gdy na dysku jest nowszy |
+| POST | `/api/drafts/{id}/delete` | usunięcie szkicu (tylko pliku w `data/szkice`) |
 
 Wysyłanie trwa około 2 s, więc `POST /api/import/*` zwraca od razu wynik z linkiem. Nie są potrzebne zadania w tle.
 
@@ -663,17 +681,37 @@ Oryginał nigdy się nie zmienia.
   - cofnij i ponów (Ctrl+Z / Ctrl+Y, 100 kroków).
 - **Widok:** przybliżanie kółkiem myszy, przesuwanie spacją z przeciąganiem, siatka pikseli.
 - **Kolory:** próbnik, ostatnio używane kolory i paleta wyciągnięta ze skina.
-- **Wszystkie formaty:** edycja w natywnej rozdzielczości (tabela UV skalowana dla HD). Skin 64×32 zostaje 64×32; opcjonalnie przycisk „Konwertuj do 64×64”, który tworzy lewe kończyny jako lustro prawych, tak jak Minecraft.
-- **Szkic zapisuje się sam** w przeglądarce (`localStorage`).
+- **Wszystkie formaty:** edycja w natywnej rozdzielczości (tabela UV skalowana dla HD). Skin 64×32 zostaje 64×32; opcjonalnie przycisk „Konwertuj do 64×64” (w HD „Konwertuj do HD 128×128” itd.), który tworzy lewe kończyny jako lustro prawych, tak jak Minecraft.
 - **Zapis bez zmian:** program pokazuje komunikat „To ten sam skin co oryginał” i niczego nie wysyła.
+
+**HD:**
+
+- **Rozdzielczość** w formularzu: 64 ↔ HD 128, 256, 512, 1024 z zachowaniem proporcji (W×W albo W×W/2). Zmiana jest jednym krokiem historii, więc Ctrl+Z ją cofa.
+  - **Powiększenie** najbliższym sąsiadem: wygląd się nie zmienia, każdy piksel staje się kwadratem k×k.
+  - **Zmniejszenie:** z każdego kwadratu zostaje najczęstszy kolor, a wszystkie w pełni przezroczyste piksele liczą się jako jeden kolor. Średnia rozmyłaby krawędzie i zostawiła półprzezroczyste piksele na warstwie bazowej.
+- **Pędzel** (tylko w HD): 1, 2, 4… px aż do skali W/64, wyrównany do siatki swojej wielkości; klawisze `[` i `]`. Największy maluje jak jeden piksel skina 64×64. Każdy piksel pędzla przechodzi przez te same reguły co ołówek (wybór obszaru, lustro, gumka tylko na zewnątrz).
+- **Siatka:** drobna przy dużym przybliżeniu, a w HD dodatkowo grubsza co W/64 px (piksele skina 64×64).
+- **Wydajność 1024×1024** (zmierzone w Edge): zmiana rozdzielczości 15 ms, kreska pędzlem 16 px przez całą teksturę ~0,2 s, autozapis na dysku ~0,7 s od końca kreski. Służą temu: odświeżanie tylko zmienionego prostokąta tekstury, paleta liczona 300 ms po zmianie i z próbkowaniem, cofanie zapisujące tylko zmienione piksele i limit historii 256 MB (najstarsze kroki odpadają).
+- **Limit pliku 2 000 000 B** (5.4) sprawdza wysyłka, więc dotyczy też edytora.
+
+**Szkice (autozapis):** praca ma przetrwać zamknięcie karty, zamknięcie programu i nagłe wyłączenie komputera.
+
+- **Dwie kopie:** plik `data/szkice/<id oryginału>.png` (moduł `drafts.py`) i IndexedDB przeglądarki (baza `norundria`, magazyn `szkice`). Kopia w przeglądarce działa także wtedy, gdy program jest zamknięty.
+- **Plik na dysku:** PNG z dokładnymi pikselami RGBA (także kolorami przezroczystych) i blokiem iTXt `norundria-szkic` (nazwa, folder, model, czas). Zapis do pliku tymczasowego, `fsync` i podmiana (`os.replace`), więc po awarii prądu zostaje stara albo nowa wersja, nigdy pół pliku. IndexedDB zapisuje z `durability: "strict"`.
+- **Kiedy:** najpóźniej 0,5 s po zmianie, także w trakcie długiej kreski; nigdy dwa zapisy naraz. Przy zamykaniu karty (`beforeunload`, `pagehide`, ukrycie karty) zapis rusza od razu. Jeśli jeszcze trwa, przeglądarka pyta, czy wyjść.
+- **Która kopia wygrywa:** nowsza według `at`, czyli czasu ostatniej zmiany (nie zapisu). Czas rośnie zawsze, nawet przy cofniętym zegarze, a przywrócony szkic zachowuje swój. Starsza kopia nie zastąpi nowszej ani na dysku, ani w przeglądarce (np. z drugiej karty).
+- **Program zamknięty:** szkic trafia tylko do przeglądarki, a edytor co 5 s sprawdza `/api/ping`. Gdy program wróci, ten sam szkic sam trafia na dysk. Gdy nie uda się zapisać nigdzie, edytor ponawia próbę co 5 s i ostrzega na czerwono.
+- **Szkic znika** po zapisaniu skina w repo (chyba że w trakcie wysyłania coś zmieniono), po „Zacznij od oryginału” i po „Porzuć” w galerii.
+- **Widać je:** pod formularzem edytora (stan ostatniego zapisu), w galerii (panel „Niedokończone szkice z edytora”: Dokończ / Porzuć), na stronie skina („Dokończ szkic” zamiast „Klonuj i edytuj”) i w konsoli przy starcie.
+- **Stara wersja** trzymała szkic w `localStorage` (tam nie zmieściłby się skin 1024×1024). Edytor przenosi taki szkic do nowych kopii i usuwa go z `localStorage`.
 
 **Później (Faza 8):**
 
 - malowanie bezpośrednio po modelu 3D (raycasting; wymaga wersji ESM skinview3d i three.js);
-- rozmiar pędzla;
+- pędzel grubszy niż 1 px także w skinach 64×64 (w HD już jest);
 - warstwy robocze.
 
-Moduł `skin-layout.js` zawiera tabelę regionów UV dla formatów 64×64 i 64×32 oraz dla rąk 3 px modelu smukłego. Generator miniatur w Pythonie ma kopię tej tabeli, pilnowaną testem zgodności.
+Tabela regionów UV dla formatów 64×64 i 64×32 oraz dla rąk 3 px modelu smukłego jest w jednym pliku `skin-layout.json`, który czytają edytor (`skin-layout.js`) i miniatury w Pythonie. Dla HD obie strony mnożą ją przez W/64.
 
 ---
 
@@ -734,7 +772,7 @@ Przy kolejnych uruchomieniach konsola jest gotowa po około sekundzie. Nie ma me
   - poradnik ostrzega przed udostępnianiem folderu programu.
 - **Serwer pomocnika:**
   - słucha wyłącznie na `127.0.0.1`;
-  - chroni przed złośliwymi stronami otwartymi w tej samej przeglądarce (CSRF, DNS rebinding): sprawdza nagłówki `Host` i `Origin`, `POST` przyjmuje tylko jako JSON albo `multipart` z nagłówkiem `X-Requested-With` i nie wysyła nagłówków CORS.
+  - chroni przed złośliwymi stronami otwartymi w tej samej przeglądarce (CSRF, DNS rebinding): sprawdza nagłówki `Host` i `Origin`, `POST` (JSON, `multipart` albo surowe bajty szkicu) przyjmuje tylko z nagłówkiem `X-Requested-With` i nie wysyła nagłówków CORS.
 - **SSRF:** pobieramy obrazy tylko z adresów publicznych.
 - **Obrazy:** obowiązują limity rozmiaru i `MAX_IMAGE_PIXELS`, a dekoduje je wyłącznie Pillow.
 - **Strażnik:** jego kod jest w pliku workflow, chronionym przed kluczami użytkowników (W2, W4).
@@ -751,7 +789,10 @@ Przy kolejnych uruchomieniach konsola jest gotowa po około sekundzie. Nie ma me
   - metadane iTXt: zapis i odczyt, polskie znaki;
   - klasyfikacja wymiarów i detekcja modelu;
   - allowlista klienta GitHub: `DELETE`, `PUT` ze `sha` i `force: true` muszą rzucić wyjątek;
-  - logika edytora w Node (`tests/js/`): układ tekstury, lustro, wypełnianie, cofanie, konwersja 64×32.
+  - logika edytora w Node (`tests/js/`): układ tekstury, lustro, wypełnianie, cofanie, konwersja 64×32, zmiana rozdzielczości, pędzel HD, autozapis (kolejność zapisów, ponawianie, czekanie na program, porzucanie);
+  - szkice na dysku: dokładne piksele (także kolory przezroczystych), odrzucanie starszej kopii, uszkodzone pliki, API z ochroną zapytań, przypomnienie w konsoli;
+  - HD: limit 2 000 000 B (szum 1024×1024 odrzucony z wyjaśnieniem), wysyłka skina 512×512 (smukły), uśredniona miniatura.
+- **W przeglądarce** (Edge bez okna, sterowany przez DevTools; skrypt poza repo): autozapis na dysku i w IndexedDB, zamknięty i znów uruchomiony program, pytanie przy zamykaniu karty, przeniesienie szkicu z `localStorage`, HD 256 i 1024 aż do wysyłki.
 - **Migracja:**
   - przygotowane pliki klonów w formacie NBT-tekst: próba na sucho niczego nie zmienia;
   - kopia powstaje przed zmianami;
@@ -793,7 +834,8 @@ Przy kolejnych uruchomieniach konsola jest gotowa po około sekundzie. Nie ma me
 | **7. Integralność i porządek** | rejestr, przywracanie, kopia zapasowa, alerty, ukrywanie znacznikiem | usunięcie zostaje wykryte i odwrócone | ✔ sprawdzone na gałęzi testowej |
 | **Dodatek: migracja świata** | `nbt.py`, `world.py`, `:migruj` z folderem świata | NPC postawione w świecie dostają linki z GitHuba, reszta plików bez zmian | ✔ kopia świata Test: 2 NPC zmienione, reszta bajt w bajt |
 | **Dodatek: skrót klawiszowy** | `HOTKEY`, odczyt schowka, ikonka przy zegarze, tryb w tle, autostart | skopiowany adres obrazka + skrót = link w schowku, bez czarnego okna | ✔ prawdziwe naciśnięcie klawiszy: link po 1,8–2,0 s (gałąź testowa) |
-| **8. Opcje** | tryb pancerny, `.exe`, malowanie po modelu 3D, rozmiar pędzla | według potrzeb | — |
+| **Dodatek: HD i autozapis** | rozdzielczość i pędzel w edytorze, szkice na dysku i w przeglądarce, limit 2 000 000 B, miniatury HD | praca przetrwa zamknięcie karty i programu oraz wyłączenie komputera; skin HD trafia do repo | ✔ w Edge (1024×1024 płynnie); skin HD w grze na serwerze czeka na Ciebie |
+| **8. Opcje** | tryb pancerny, `.exe`, malowanie po modelu 3D, pędzel w 64×64 | według potrzeb | — |
 
 - **MVP to Fazy 0–3.** Wersja 1.0 to Fazy 0–7.
 - **PORADNIK.md jest jednocześnie specyfikacją zachowania programu.** Każda faza kończy się sprawdzeniem, czy opisane tam kroki działają dokładnie tak, jak napisano.
@@ -818,6 +860,8 @@ Przy kolejnych uruchomieniach konsola jest gotowa po około sekundzie. Nie ma me
 | Zmiana plików świata przy włączonym serwerze | serwer nadpisze zmiany albo uszkodzi plik | blokada `session.lock` (od 1.16), kopia zmienianych plików, kontrola bajt w bajt przed zapisem |
 | Testy działają w tym samym repo co prawdziwe skiny | błąd w teście mógłby zostawić śmieci na `main` na zawsze | testy tylko na gałęziach `test-*`, blokada zapisu na `main` w skrypcie testowym |
 | Zmiany w API GitHuba albo w skinview3d | coś przestaje działać | wersje przypięte w `uv.lock` i `vendor/`; testy integracyjne |
+| Skin HD za duży dla CustomNPC | NPC w grze bez skina | wysyłka odrzuca plik ponad 2 000 000 B z wyjaśnieniem; edytor pozwala zmniejszyć rozdzielczość |
+| Awaria prądu albo zamknięty program w trakcie edycji | utracona praca | autozapis do 0,5 s po zmianie, w dwóch kopiach: plik z `fsync` i podmianą atomową oraz IndexedDB z `durability: "strict"` |
 
 ---
 
@@ -829,6 +873,8 @@ Przy kolejnych uruchomieniach konsola jest gotowa po około sekundzie. Nie ma me
 |---|---|
 | Klucze | osobny klucz dla każdej osoby, wystawiany przez Ciebie |
 | Formaty | wszystkie: 64×32, 64×64, HD; nietypowe wymiary po potwierdzeniu |
+| Rozmiar pliku skina | najwyżej 2 000 000 B, bo więcej CustomNPC na serwerze nie pobierze |
+| Szkice edytora | na dysku (`data/szkice`) i w przeglądarce (IndexedDB); wygrywa nowszy |
 | `skin1.png` | usunięty |
 | Migracja plików NPC | w zakresie |
 | Narzędzie | `uv` zamiast Poetry |
