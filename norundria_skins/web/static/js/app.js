@@ -1,18 +1,24 @@
 // Nawigacja, komunikaty o stanie oraz wklejanie i przeciąganie w dowolnym miejscu.
-import { get } from "./api.js";
+// Bez klucza dostępu albo nicku zamiast galerii jest ekran powitalny (setup.js).
+import { LOCKED_EVENT, get } from "./api.js";
 import { addView } from "./add.js";
 import { detailsView } from "./details.js";
 import { editorView } from "./editor.js";
 import { galleryView } from "./gallery.js";
+import { setupView } from "./setup.js";
 import { toolsView } from "./tools.js";
 import { h, webUrl } from "./ui.js";
 
 const view = document.getElementById("view");
-let status = { can_write: false, problems: [] };
+const nav = document.querySelector(".top nav");
+let status = { can_write: false, problems: [], locked: "" };
 let pending = null; // link albo plik czekający na ekran „Dodaj”
 let cleanup = null;
 let renders = 0;
+let started = false; // pierwszy widok już jest
 let checked = 0; // kiedy ostatnio pytaliśmy serwer o stan
+let checking = null; // trwające pytanie o stan: kolejne prośby czekają na nie zamiast pytać drugi raz
+let rerenderWanted = false;
 
 const routes = [
   [/^#\/skin\/([0-9a-f]{12})$/, "gallery", (root, id) => detailsView(root, id, status)],
@@ -21,12 +27,15 @@ const routes = [
   [/^#\/tools$/, "tools", (root) => toolsView(root, status, refreshStatus)],
   [/^/, "gallery", (root) => galleryView(root)],
 ];
+const setupRoute = [/^/, "", (root) => setupView(root, status, refreshStatus)];
 
 export async function render() {
   const current = ++renders;
+  started = true;
   cleanup?.();
   cleanup = null;
-  const [pattern, section, open] = routes.find(([candidate]) => candidate.test(location.hash));
+  nav.style.visibility = status.locked ? "hidden" : ""; // bez menu, ale nagłówek tej samej wysokości
+  const [pattern, section, open] = status.locked ? setupRoute : routes.find(([candidate]) => candidate.test(location.hash));
   document.querySelectorAll("[data-nav]").forEach((link) => link.classList.toggle("active", link.dataset.nav === section));
   const root = h("div"); // spóźniony widok pisze do odłączonego elementu i nie psuje nowego
   view.replaceChildren(root);
@@ -39,13 +48,34 @@ export async function render() {
   }
 }
 
-export async function refreshStatus() {
+/**
+ * Pyta serwer o stan i odświeża komunikaty. Gdy program się zablokował albo odblokował (klucz wpisany albo
+ * usunięty, także w konsoli), od razu zmienia widok; rerender: true przerysowuje widok zawsze.
+ */
+export function refreshStatus({ rerender = false } = {}) {
+  rerenderWanted ||= rerender;
+  checking ??= loadStatus().then((changed) => {
+    checking = null;
+    const again = rerenderWanted;
+    rerenderWanted = false;
+    return started && (changed || again) ? render() : undefined;
+  });
+  return checking;
+}
+
+async function loadStatus() {
   checked = Date.now();
+  const before = status.locked || "";
   try {
     status = await get("/api/status");
   } catch (error) {
-    status = { can_write: false, problems: [error.message] };
+    status = { can_write: false, problems: [error.message], locked: before };
   }
+  showAlerts();
+  return (status.locked || "") !== before;
+}
+
+function showAlerts() {
   document.getElementById("alerts").replaceChildren(
     ...status.problems.map((problem) => h("div", { class: "alert" }, problem)),
     ...(status.update ? [h("div", { class: "alert info" },
@@ -57,6 +87,7 @@ export async function refreshStatus() {
 }
 
 function openAdd(value) {
+  if (status.locked) return; // ekran powitalny: wklejony link nie zabiera wpisanego klucza
   pending = value;
   if (location.hash === "#/add") render();
   else location.hash = "#/add";
@@ -79,7 +110,9 @@ document.addEventListener("drop", (event) => {
   else if (webUrl(text)) openAdd({ url: text });
 });
 
-window.addEventListener("hashchange", render);
-// Klucz albo nick mogły dojść w czarnym oknie (:klucz, :nick): po powrocie do strony baner się odświeża.
+window.addEventListener("hashchange", () => { if (!status.locked) render(); });
+// Klucz albo nick mogły się zmienić w konsoli (:klucz, :nick): po powrocie do strony stan się odświeża.
 window.addEventListener("focus", () => { if (Date.now() - checked > 5000) refreshStatus(); });
+// Serwer odmówił, bo klucz przestał działać albo zniknął: ekran powitalny zamiast błędów.
+window.addEventListener(LOCKED_EVENT, () => refreshStatus());
 refreshStatus().then(render);

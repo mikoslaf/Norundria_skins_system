@@ -616,7 +616,7 @@ export async function editorView(root, skinId, status) {
           h("p", { class: "muted label" }, "Ostatnie kolory"), recentBox,
           h("p", { class: "muted label" }, "Kolory tego skina"), paletteBox),
         h("form", { class: "panel", onsubmit: save },
-          status.can_write ? "" : h("p", { class: "error" }, "Brak klucza: nie można zapisać. Wpisz :klucz w czarnym oknie programu."),
+          status.can_write ? "" : h("p", { class: "error" }, "Teraz nie można zapisać (powód na górze strony). Szkic jest bezpieczny na tym komputerze."),
           h("label", { class: "field" }, h("span", {}, "Nazwa nowego skina"), nameInput),
           h("label", { class: "field" }, h("span", {}, "Folder"), folderInput),
           h("datalist", { id: "editor-folders" }, folderInfo.folders.map((folder) => h("option", { value: folder }))),

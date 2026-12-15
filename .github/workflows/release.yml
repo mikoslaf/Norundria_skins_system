@@ -36,4 +36,4 @@ jobs:
         run: >-
           gh release create "${{ github.ref_name }}" Norundria_Skins.zip
           --title "Norundria Skins ${{ github.ref_name }}"
-          --notes "Pobierz Norundria_Skins.zip, rozpakuj i uruchom start.bat. Instrukcja: PORADNIK.md."
+          --notes "Pobierz Norundria_Skins.zip, rozpakuj i uruchom galeria.bat (konsola: start.bat). Instrukcja: PORADNIK.md."

@@ -102,6 +102,7 @@ def test_errors_are_readable_and_hide_token(status, message, fragment):
     with pytest.raises(GitHubError, match=fragment) as error:
         store.create_file("skins/npc/a.png", b"x", "m")
     assert "tajny" not in str(error.value)
+    assert store.can_write is (status != 401)  # odrzucony klucz blokuje program, brak uprawnień tylko tę operację
 
 
 def test_commit_files_adds_only_new_paths():

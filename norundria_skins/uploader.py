@@ -14,9 +14,9 @@ from .config import Settings
 from .github_store import FileExists
 from .naming import jsdelivr_link, normalize_folder, raw_link, skin_path, slug_from_source, slugify
 
-NO_KEY = "Brak klucza w pliku .env (GITHUB_TOKEN), więc działa tylko podgląd."
+NO_KEY = "Brak klucza dostępu. Wpisz go na stronie galerii albo w konsoli poleceniem :klucz"
 NO_NICK = ("Bez nicku nie można dodawać skinów: zapisuje się przy każdym skinie, a galeria grupuje po nim skiny. "
-           "Wpisz go w czarnym oknie programu poleceniem :nick")
+           "Podaj go na stronie galerii albo w konsoli poleceniem :nick")
 _REFRESH_AGE = 15  # sekundy: tyle ufamy liście plików; kolizję i tak wykryje GitHub
 
 

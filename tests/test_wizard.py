@@ -75,47 +75,61 @@ def test_ask_token_retries_until_the_key_works():
     assert "√ Klucz działa i pozwala dodawać skiny (ważny do 2027-12-01)" in script.text
 
 
-def test_ask_token_without_internet_saves_anyway_and_enter_skips():
-    offline = GitHubError("Brak połączenia z GitHubem. Sprawdź internet.")
-    assert wizard.ask_token("a/b", "main", *_io(Script(GOOD)), fake_store([offline])) == GOOD
+def test_ask_token_without_internet_asks_again_and_enter_waits():
+    offline = GitHubError("Brak połączenia z GitHubem. Sprawdź internet.")  # status None: brak odpowiedzi
+    script = Script(GOOD, GOOD)
+    assert wizard.ask_token("a/b", "main", *_io(script), fake_store([offline, None])) == GOOD
+    assert script.text.count("Sprawdzam klucz") == 2 and wizard.OFFLINE in script.text
     assert wizard.ask_token("a/b", "main", *_io(Script("")), fake_store([])) is None
+
+
+def test_check_token_explains_offline_and_keeps_github_errors():
+    with pytest.raises(GitHubError) as offline:
+        wizard.check_token("a/b", "main", GOOD, fake_store([GitHubError("ConnectionError")]))
+    assert str(offline.value) == wizard.OFFLINE and offline.value.status is None
+    rejected = GitHubError("Klucz jest nieprawidłowy albo wygasł.", 401)
+    with pytest.raises(GitHubError) as error:
+        wizard.check_token("a/b", "main", GOOD, fake_store([rejected]))
+    assert error.value is rejected
+    assert wizard.check_token("a/b", "main", GOOD, fake_store([None])).token_expiration == "2027-12-01"
 
 
 def _io(script):
     return script.ask, script.say
 
 
-def test_first_run_writes_answers(tmp_path, monkeypatch):
-    (tmp_path / ".env.example").write_text("GITHUB_TOKEN=\nUPLOADER_NAME=\nSKIN_FOLDER=npc\n", encoding="utf-8")
-    monkeypatch.setattr(wizard, "GitHubStore", fake_store([None]))
+def test_ask_nick_until_given():
+    script = Script("", " \"#", "  Kasia  #1 ")
+    assert wizard.ask_nick(*_io(script)) == "Kasia 1"
+    assert script.text.count("Bez nicku nie da się dodawać skinów") == 2
+    assert wizard.ask_nick(*_io(Script("")), current="Ola") == "Ola"
+
+
+def test_create_env_only_the_first_time(tmp_path):
+    (tmp_path / ".env.example").write_text("SKIN_FOLDER=gracze\n", encoding="utf-8")
+    assert wizard.create_env(tmp_path) is True
+    (tmp_path / ".env").write_text("SKIN_FOLDER=moje\n", encoding="utf-8")
+    assert wizard.create_env(tmp_path) is False
+    assert load_settings(tmp_path, environ={}).skin_folder == "moje"  # istniejące ustawienia zostają
+    bare = tmp_path / "bez-wzoru"
+    bare.mkdir()
+    assert wizard.create_env(bare) and load_settings(bare, environ={}).token == ""
+
+
+def test_offer_shortcuts(tmp_path, monkeypatch):
     made = []
     monkeypatch.setattr(wizard, "create_shortcuts", lambda base, folder=None: made.append(base) or [])
     monkeypatch.setattr(wizard.sys, "platform", "win32")
-    script = Script(GOOD, "Kasia #1", "")
-    wizard.first_run(tmp_path, script.ask, script.say)
-    settings = load_settings(tmp_path, environ={})
-    assert settings.token == GOOD and settings.uploader_name == "Kasia 1" and made == [tmp_path]
-    assert "Skróty są na pulpicie" in script.text
-
-
-def test_first_run_with_key_needs_a_nick(tmp_path, monkeypatch):
-    (tmp_path / ".env.example").write_text("GITHUB_TOKEN=\nUPLOADER_NAME=\n", encoding="utf-8")
-    monkeypatch.setattr(wizard, "GitHubStore", fake_store([None]))
+    script = Script("", "n")
+    wizard.offer_shortcuts(tmp_path, *_io(script))
+    wizard.offer_shortcuts(tmp_path, *_io(script))
+    assert made == [tmp_path] and "Skróty są na pulpicie" in script.text and SHORTCUT_NAMES_TEXT in script.text
     monkeypatch.setattr(wizard.sys, "platform", "linux")
-    script = Script(GOOD, "", " \"#", "Kasia")
-    wizard.first_run(tmp_path, script.ask, script.say)
-    assert load_settings(tmp_path, environ={}).uploader_name == "Kasia"
-    assert script.text.count("Bez nicku nie da się dodawać skinów") == 2
+    wizard.offer_shortcuts(tmp_path, *_io(Script()))  # poza Windows nie pyta
+    assert made == [tmp_path]
 
 
-def test_first_run_can_be_skipped(tmp_path, monkeypatch):
-    (tmp_path / ".env.example").write_text("GITHUB_TOKEN=\n", encoding="utf-8")
-    monkeypatch.setattr(wizard.sys, "platform", "linux")
-    script = Script("", "")
-    wizard.first_run(tmp_path, *_io(script))
-    assert load_settings(tmp_path, environ={}).token == ""
-    assert "nick nie jest potrzebny" in script.text and script.answers == [""]  # bez klucza nie pytamy o nick
-    wizard.first_run(tmp_path / "..", *_io(Script()))  # okno zamknięte w trakcie (EOF) też nie szkodzi
+SHORTCUT_NAMES_TEXT = "„Norundria Skins” (galeria) i „Norundria konsola”"
 
 
 def test_colorize():

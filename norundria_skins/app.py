@@ -2,16 +2,19 @@
 
 import re
 import traceback
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from datetime import date, datetime
 from pathlib import Path
 
+from . import account
+from .account import Account, Vault
 from .catalog import Catalog
-from .config import ConfigError, Settings, load_settings
+from .config import Settings, load_settings, read_env_file
 from .github_store import GitHubStore
 from .integrity import Registry
 from .updates import Update
 from .uploader import Uploader
+from .wizard import set_env_value
 
 _EXPIRY_WARNING_DAYS = 14
 
@@ -23,40 +26,115 @@ class App:
     catalog: Catalog
     uploader: Uploader
     update: Update | None = None  # nowsza wersja programu, jeśli jest
+    vault: Vault | None = None  # plik konta (klucz i nick); bez niego, np. w testach, tylko ustawienia
+    pinned: Account = field(default_factory=Account)  # ze zmiennych środowiskowych: wygrywa z plikiem
 
 
 def build_app(base_dir: Path) -> App:
     settings = load_settings(base_dir)
+    vault = Vault(account.default_path(settings.data_dir))
+    try:
+        adopted = adopt_env_account(settings, vault)
+    except OSError as error:  # np. folder tylko do odczytu: program i tak ruszy, klucz wpisze się na stronie
+        log_error(settings, error)
+        adopted = False
+    if adopted:
+        settings = load_settings(base_dir)  # bez ostrzeżeń o wpisach, których już nie ma
+    pinned = account.from_environment()
+    saved = vault.load()
+    settings = replace(settings, token=pinned.token or saved.token, uploader_name=pinned.nick or saved.nick)
     store = GitHubStore(settings.repo, settings.branch, settings.token)
     catalog = Catalog(store, settings.data_dir, Registry(settings.data_dir, settings.repo, settings.branch))
-    return App(settings, store, catalog, Uploader(settings, store, catalog))
+    return App(settings, store, catalog, Uploader(settings, store, catalog), vault=vault, pinned=pinned)
 
 
-def use_nick(app: App, nick: str) -> None:
-    """Nowy nick działa od razu: w konsoli, na stronie i przy skrócie klawiszowym."""
-    app.settings = replace(app.settings, uploader_name=nick)
-    app.uploader.settings = replace(app.uploader.settings, uploader_name=nick)
+def adopt_env_account(settings: Settings, vault: Vault) -> bool:
+    """Klucz i nick wpisane w .env (starsze wersje programu albo ręcznie) przenosi do pliku konta,
+    a w .env je czyści: wysłany komuś folder nie zdradzi już klucza. Wpis w .env jest świeższy niż plik
+    konta (ktoś go właśnie dopisał), więc wygrywa. Zwraca True, gdy coś przeniosła."""
+    values = read_env_file(settings.env_file)
+    token = values.get("GITHUB_TOKEN", "")
+    legacy = values.get("API_KEY", "")
+    if not token and legacy.startswith(("github_pat_", "ghp_", "gho_")):
+        token = legacy
+    nick = " ".join(values.get("UPLOADER_NAME", "").split())[:40]
+    if not token and not nick:
+        return False
+    saved = vault.load()
+    vault.save(Account(token or saved.token, nick or saved.nick))
+    for key in ("GITHUB_TOKEN", "UPLOADER_NAME") + (("API_KEY",) if token == legacy else ()):
+        if values.get(key):
+            set_env_value(settings.env_file, key, "")
+    return True
 
 
-def reload_from_env(app: App) -> None:
-    """Klucz i nick mogły zostać wpisane w innym oknie (:klucz, :nick), gdy ten proces działa dalej,
-    np. w tle albo jako serwer strony. Pusta wartość w pliku niczego nie kasuje."""
-    try:
-        fresh = load_settings(app.settings.base_dir)
-    except (ConfigError, OSError):
-        return
-    if fresh.token and fresh.token != app.store.token:
-        app.store.token = fresh.token
+def use_account(app: App, token: str, nick: str) -> None:
+    """Klucz i nick działają od razu: w konsoli, na stronie i przy skrócie klawiszowym."""
+    if token != app.store.token:
+        app.store.token = token
         app.store.token_expiration = ""
-        app.settings = replace(app.settings, token=fresh.token)
-    if fresh.uploader_name and fresh.uploader_name != app.uploader.settings.uploader_name:
-        use_nick(app, fresh.uploader_name)
+    if (token, nick) != (app.settings.token, app.settings.uploader_name):
+        app.settings = replace(app.settings, token=token, uploader_name=nick)
+    if (token, nick) != (app.uploader.settings.token, app.uploader.settings.uploader_name):
+        app.uploader.settings = replace(app.uploader.settings, token=token, uploader_name=nick)
+
+
+def reload_account(app: App) -> None:
+    """Klucz i nick mogły się zmienić w innym oknie programu (strona, :klucz, :nick) albo zniknąć
+    (usunięte na stronie). Plik konta jest tu jedynym źródłem; odczyt jest tani."""
+    if app.vault is None:
+        return
+    stamp = app.vault.stamp
+    saved = app.vault.load()
+    if app.vault.stamp != stamp:
+        app.store.rejected_token = ""  # nowy zapis: klucz sprawdzono przy wpisywaniu, nawet gdy to ten sam
+    use_account(app, app.pinned.token or saved.token, app.pinned.nick or saved.nick)
+
+
+def save_account(app: App, token: str | None = None, nick: str | None = None) -> None:
+    """Zapisuje klucz i nick w pliku konta (zaszyfrowane) i od razu ich używa. None zostawia to, co było.
+    Klucz trafia tu zawsze po sprawdzeniu na GitHubie, więc wcześniejsze odrzucenie przestaje obowiązywać."""
+    if token is not None:
+        app.store.rejected_token = ""
+    if app.vault is None:  # np. testy: tylko w pamięci
+        use_account(app, app.store.token if token is None else token,
+                    app.uploader.settings.uploader_name if nick is None else nick)
+        return
+    saved = app.vault.load()
+    fresh = Account(saved.token if token is None else token, saved.nick if nick is None else nick)
+    app.vault.save(fresh)
+    use_account(app, app.pinned.token or fresh.token, app.pinned.nick or fresh.nick)
+
+
+def forget_account(app: App) -> None:
+    """Usuwa klucz i nick z tego komputera."""
+    if app.vault is not None:
+        app.vault.clear()
+    use_account(app, app.pinned.token, app.pinned.nick)
+
+
+LOCKS = {
+    "missing": "Żeby korzystać z programu, wpisz klucz dostępu od administratora.",
+    "foreign": ("Zapisany klucz pochodził z innego komputera albo konta Windows (albo plik był uszkodzony), "
+                "więc program go usunął. Wpisz swój klucz."),
+    "rejected": "Klucz przestał działać: wygasł albo administrator go cofnął. Wpisz nowy klucz od administratora.",
+    "nick": "Podaj jeszcze swój nick. Zapisuje się przy każdym dodanym skinie.",
+}
+
+
+def lock_reason(app: App) -> str:
+    """Dlaczego program nie działa (klucz w LOCKS), albo pusty napis, gdy wszystko jest gotowe."""
+    if not app.store.can_write:
+        if app.store.token and app.store.token == getattr(app.store, "rejected_token", ""):
+            return "rejected"
+        return "foreign" if app.vault is not None and app.vault.removed else "missing"
+    return "" if app.uploader.settings.uploader_name else "nick"
 
 
 def key_status(app: App, today: date | None = None) -> str:
     """Opis klucza dla użytkownika; zaczyna się od „UWAGA”, gdy klucz niedługo wygasa."""
     if not app.store.can_write:
-        return "brak (tylko podgląd)"
+        return "brak"
     expiration = app.store.token_expiration
     if not expiration:
         return "OK"

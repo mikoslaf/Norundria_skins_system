@@ -7,6 +7,7 @@ import zipfile
 import pytest
 from PIL import Image
 
+from norundria_skins.account import SealError, Vault
 from norundria_skins.catalog import Catalog, git_blob_sha
 from norundria_skins.config import Settings
 from norundria_skins.github_store import FileExists, GitHubError, TreeEntry
@@ -43,13 +44,22 @@ def make_skin(seed=0, **options) -> bytes:
 class FakeStore:
     def __init__(self, can_write=True):
         self.files: dict[str, bytes] = {}
-        self.can_write = can_write
+        self.token = "t" if can_write else ""  # jak w prawdziwym: pisać pozwala klucz, którego GitHub nie odrzucił
+        self.rejected_token = ""
         self.token_expiration = ""
         self.commits = 0
         self.downloads = 0
         self.zipballs = 0
         self.blobs: dict[str, bytes] = {}  # historia: treści zostają nawet po usunięciu plików
         self._seen = None
+
+    @property
+    def can_write(self):
+        return bool(self.token) and self.token != self.rejected_token
+
+    @can_write.setter
+    def can_write(self, value):
+        self.token = "t" if value else ""
 
     def get_tree(self):
         entries = [TreeEntry(path, git_blob_sha(data), len(data)) for path, data in sorted(self.files.items())]
@@ -97,6 +107,21 @@ class FakeStore:
 
     def rules(self):
         return {"deletion", "non_fast_forward"}
+
+
+def fake_seal(data: bytes) -> bytes:
+    """Zamiast DPAPI: „szyfrowanie”, które da się sprawdzić na każdym systemie."""
+    return b"sealed:" + data[::-1]
+
+
+def fake_unseal(data: bytes) -> bytes:
+    if not data.startswith(b"sealed:"):
+        raise SealError("Nieprawidłowe dane.")  # jak plik z innego komputera
+    return data[len(b"sealed:"):][::-1]
+
+
+def make_vault(base_dir) -> Vault:
+    return Vault(base_dir / "data" / "konto.bin", seal=fake_seal, unseal=fake_unseal)
 
 
 @pytest.fixture

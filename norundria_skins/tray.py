@@ -181,12 +181,6 @@ def claim_instance() -> bool:
     return bool(handle)
 
 
-def show_console() -> None:
-    """Przywraca zminimalizowane czarne okno (np. gdy trzeba o coś zapytać)."""
-    if sys.platform == "win32" and (window := api().GetConsoleWindow()):
-        api().ShowWindow(window, 9)  # SW_RESTORE
-
-
 # ---------------------------------------------------------------- ikonka
 
 @dataclass

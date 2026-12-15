@@ -36,7 +36,7 @@ def test_without_key_only_existing_links_work(settings, store, uploader):
     existing = uploader.add(lambda: make_skin(1))
     store.can_write = False
     assert uploader.add(lambda: make_skin(1)).link == existing.link
-    with pytest.raises(UploadError, match="GITHUB_TOKEN"):
+    with pytest.raises(UploadError, match=":klucz"):
         uploader.add(lambda: make_skin(2))
     assert store.commits == 1
 

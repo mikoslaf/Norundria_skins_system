@@ -98,7 +98,7 @@ export async function addView(root, pending, status) {
 
   root.replaceChildren(
     h("h1", {}, "Dodaj skin"),
-    status.can_write ? "" : h("p", { class: "error" }, "Brak klucza: można tylko oglądać podgląd. Aby dodawać skiny, wpisz :klucz w czarnym oknie programu."),
+    status.can_write ? "" : h("p", { class: "error" }, "Teraz nie można dodawać skinów (powód na górze strony). Podgląd działa."),
     h("div", { class: "columns" },
       h("div", { class: "panel" }, viewer.element, info),
       h("form", { onsubmit: send },

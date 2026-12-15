@@ -1,5 +1,7 @@
 """Serwer strony: API i pliki statyczne.
 
+Bez klucza dostępu i nicku działa tylko ekran powitalny (wpisanie klucza i nicku) i szkice edytora:
+reszta API odpowiada 403 z powodem w polu „locked”. Klucz nigdy nie wraca do przeglądarki.
 Skinów w repozytorium nie da się tu usunąć ani podmienić. Usunąć można tylko lokalny szkic edytora.
 """
 
@@ -7,6 +9,8 @@ import base64
 import binascii
 import dataclasses
 import io
+import subprocess
+import sys
 import time
 from pathlib import Path
 
@@ -17,19 +21,27 @@ from PIL import Image
 from pydantic import BaseModel, Field
 from starlette.concurrency import run_in_threadpool
 
-from .. import __version__, history, imaging, integrity
-from ..app import App, key_status, log_error, reload_from_env
+from .. import __version__, account, history, imaging, integrity, wizard
+from ..app import LOCKS, App, forget_account, key_status, lock_reason, log_error, reload_account, save_account
 from ..catalog import Skin, repo_owner
 from ..config import LINK_STYLES
 from ..drafts import Draft, DraftError, Drafts
 from ..github_store import GitHubError
 from ..naming import github_page
-from ..uploader import NO_KEY, NO_NICK, Result, UnusualSize, UploadError
+from ..uploader import NO_KEY, Result, UnusualSize, UploadError
 from . import security, thumbnails
 
 APP_ID = "norundria-skins"
 STATIC = Path(__file__).parent / "static"
 _PROTECTION_AGE = 300
+OPEN_PATHS = ("/api/ping", "/api/status", "/api/account", "/api/drafts")  # działają też bez klucza
+
+
+def is_gated(path: str) -> bool:
+    """Czy zapytanie wymaga klucza i nicku: całe API poza ekranem powitalnym i szkicami edytora
+    (autozapis szkicu ma działać zawsze, nawet gdy klucz właśnie przestał działać)."""
+    return path.startswith("/api/") and not any(path == open_path or path.startswith(open_path + "/")
+                                                for open_path in OPEN_PATHS)
 
 
 class NotFound(Exception):
@@ -58,6 +70,12 @@ class Preview(BaseModel):
     url: str = Field(max_length=2000)
 
 
+class AccountForm(BaseModel):
+    token: str = Field("", max_length=500)  # pusty: zostaje zapisany klucz (zmiana samego nicku)
+    nick: str = Field("", max_length=200)
+    shortcuts: bool = False
+
+
 def create_app(app: App) -> FastAPI:
     settings, catalog, uploader = app.settings, app.catalog, app.uploader
     owner = repo_owner(settings.repo)  # do niego należą skiny sprzed obowiązkowego nicku
@@ -66,12 +84,20 @@ def create_app(app: App) -> FastAPI:
     protection = {"checked": None, "ok": True}
     thumbs: dict[tuple[str, str], bytes] = {}
 
+    def current_lock() -> str:
+        reload_account(app)  # klucz albo nick mogły się zmienić w innym oknie programu (konsola)
+        return lock_reason(app)
+
     @api.middleware("http")
     async def guard(request: Request, call_next):
         problem = security.check_request(request.method, request.headers, settings.web_port)
         if problem:
             return JSONResponse({"error": problem[1]}, status_code=problem[0])
-        response = await call_next(request)
+        locked = await run_in_threadpool(current_lock) if is_gated(request.url.path) else ""
+        if locked:
+            response = JSONResponse({"error": LOCKS[locked], "locked": locked}, status_code=403)
+        else:
+            response = await call_next(request)
         response.headers.update(security.HEADERS)
         response.headers.setdefault("Cache-Control", "no-cache")
         return response
@@ -91,6 +117,8 @@ def create_app(app: App) -> FastAPI:
 
     @api.exception_handler(GitHubError)
     def github_problem(_, exc):
+        if exc.status == 401:  # klucz odrzucony (wygasł albo cofnięty): strona od razu poprosi o nowy
+            return error(403, LOCKS["rejected"], locked="rejected")
         return error(502, str(exc))
 
     @api.exception_handler(NotFound)
@@ -99,7 +127,7 @@ def create_app(app: App) -> FastAPI:
 
     @api.exception_handler(Exception)
     def unexpected(_, exc):
-        log_error(settings, exc)
+        log_error(app.settings, exc)  # aktualny klucz: mógł dojść już po starcie
         return error(500, "Nieoczekiwany błąd. Szczegóły w pliku data/errors.log.")
 
     # ---------------------------------------------------------------- pomocnicze
@@ -137,6 +165,16 @@ def create_app(app: App) -> FastAPI:
             "duplicate": result.duplicate, "warnings": result.warnings, "seconds": round(result.seconds, 1),
         }
 
+    def make_shortcuts() -> str:
+        """Skróty na pulpicie. Zwraca pusty napis albo opis problemu."""
+        if sys.platform != "win32":
+            return "Skróty na pulpicie są tylko w Windows."
+        try:
+            wizard.create_shortcuts(settings.base_dir)
+        except (OSError, subprocess.SubprocessError) as exc:
+            return f"Nie udało się utworzyć skrótów na pulpicie: {exc}"
+        return ""
+
     # ---------------------------------------------------------------- strona i stan
 
     @api.get("/")
@@ -147,24 +185,27 @@ def create_app(app: App) -> FastAPI:
 
     @api.get("/api/ping")
     def ping():
-        return {"app": APP_ID}
+        return {"app": APP_ID, "locked": current_lock()}
 
     @api.get("/api/status")
     def status():
+        locked = current_lock()
+        nick = uploader.settings.uploader_name
+        problems = list(settings.warnings)
+        update = dataclasses.asdict(app.update) if app.update else None
+        shortcuts = wizard.desktop_shortcuts_missing()
+        storage = account.storage_note()
+        if locked:  # ekran powitalny: bez skinów i bez zapytań do GitHuba
+            return {"version": __version__, "repo": settings.repo, "locked": locked, "message": LOCKS[locked],
+                    "can_write": False, "nick": nick, "problems": problems, "update": update,
+                    "offer_shortcuts": shortcuts, "storage": storage}
         if protection["checked"] is None or time.monotonic() - protection["checked"] > _PROTECTION_AGE:
             try:
                 protection["ok"] = integrity.is_protected(app.store)
                 protection["checked"] = time.monotonic()
             except GitHubError:
                 pass
-        reload_from_env(app)  # klucz albo nick mogły dojść w czarnym oknie (:klucz, :nick)
         key = key_status(app)
-        nick = uploader.settings.uploader_name
-        problems = list(settings.warnings)
-        if not app.store.can_write:
-            problems.append(f"{NO_KEY} Aby dodawać skiny, wpisz :klucz w czarnym oknie programu.")
-        elif not nick:
-            problems.append(NO_NICK)
         if not protection["ok"]:
             problems.append("Ochrona repozytorium jest wyłączona! Powiadom administratora.")
         if key.startswith("UWAGA"):
@@ -175,11 +216,49 @@ def create_app(app: App) -> FastAPI:
             problems.append(str(exc))
         registry = catalog.registry
         return {
-            "version": __version__, "repo": settings.repo, "can_write": app.store.can_write, "key": key, "nick": nick,
-            "folder": settings.skin_folder, "link_style": settings.link_style, "problems": problems,
-            "damaged": integrity.damaged(app.store, registry),
-            "update": dataclasses.asdict(app.update) if app.update else None,
+            "version": __version__, "repo": settings.repo, "locked": "", "can_write": app.store.can_write,
+            "key": key, "nick": nick, "folder": settings.skin_folder, "link_style": settings.link_style,
+            "problems": problems, "damaged": integrity.damaged(app.store, registry), "update": update,
+            "offer_shortcuts": shortcuts, "storage": storage,
         }
+
+    # ---------------------------------------------------------------- konto (klucz i nick)
+
+    @api.post("/api/account")
+    def account_save(body: AccountForm):
+        """Ekran powitalny i zmiana konta. Klucz najpierw sprawdzamy na GitHubie, potem zapisujemy
+        w pliku konta (zaszyfrowanym). Pusty klucz zmienia tylko nick, jeśli zapisany klucz działa."""
+        locked = current_lock()
+        nick = wizard.clean_name(body.nick)
+        token = wizard.clean_token(body.token)
+        if not nick:
+            return error(400, "Podaj swój nick.", field="nick")
+        if token:
+            if not wizard.TOKEN_PATTERN.fullmatch(token):
+                return error(400, wizard.NOT_A_TOKEN, field="token")
+            try:
+                checked = wizard.check_token(settings.repo, settings.branch, token)
+            except GitHubError as exc:  # bez internetu 503: klucz może być dobry, spróbuj później
+                return error(503 if exc.status is None else 400, str(exc), field="token")
+            save_account(app, token, nick)
+            app.store.token_expiration = checked.token_expiration
+        elif locked in ("", "nick"):
+            save_account(app, nick=nick)
+        else:
+            return error(400, "Wklej klucz dostępu od administratora.", field="token")
+        warnings = []
+        if body.shortcuts:
+            problem = make_shortcuts()
+            if problem:
+                warnings.append(problem)
+        return {"nick": uploader.settings.uploader_name, "key": key_status(app), "locked": lock_reason(app),
+                "warnings": warnings}
+
+    @api.post("/api/account/forget")
+    def account_forget():
+        """Usuwa klucz i nick z tego komputera (np. przed oddaniem komputera albo folderu)."""
+        forget_account(app)
+        return {"locked": current_lock()}
 
     # ---------------------------------------------------------------- narzędzia
 
@@ -209,6 +288,13 @@ def create_app(app: App) -> FastAPI:
         catalog.load_details([skin])
         integrity.hide(app.store, catalog, skin, uploader.settings.uploader_name)
         return {"hidden": True}
+
+    @api.post("/api/tools/shortcuts")
+    def shortcuts_create():
+        problem = make_shortcuts()
+        if problem:
+            raise UploadError(problem)
+        return {"created": True}
 
     @api.get("/api/history")
     def upload_history():
@@ -278,14 +364,12 @@ def create_app(app: App) -> FastAPI:
 
     @api.post("/api/import/url")
     def import_url(body: UrlImport):
-        reload_from_env(app)
         return imported(uploader.add_url(body.url, name=body.name, folder=body.folder, model=body.model,
                                          allow_unusual=body.allow_unusual))
 
     @api.post("/api/import/file")
     def import_file(file: UploadFile, name: str = Form(""), folder: str | None = Form(None),
                     model: str | None = Form(None), allow_unusual: bool = Form(False)):
-        reload_from_env(app)
         data = file.file.read(imaging.MAX_DOWNLOAD_BYTES + 1)
         if len(data) > imaging.MAX_DOWNLOAD_BYTES:
             raise UploadError("Plik jest za duży (limit 5 MB).")
@@ -294,7 +378,6 @@ def create_app(app: App) -> FastAPI:
 
     @api.post("/api/import/pixels")
     def import_pixels(body: PixelImport):
-        reload_from_env(app)
         if not body.name.strip():
             raise UploadError("Podaj nazwę nowego skina.")
         try:

@@ -4,9 +4,9 @@ Z tego poradnika dowiesz się, jak uruchomić program **Norundria Skins** i jak 
 
 **Do czego służy program?**
 
-- **Konsola:** wklejasz link do skina z dowolnej strony, a po około 2 sekundach masz w schowku **trwały link z GitHuba**, który wklejasz NPC w CustomNPC. Taki link nie wygasa i zawsze pokazuje ten sam obrazek. Konsola potrafi też hurtowo zamienić stare linki w plikach NPC.
-- **Skrót klawiszowy:** kopiujesz adres obrazka w przeglądarce, naciskasz **Ctrl+Alt+V** i po 2 sekundach link z GitHuba jest w schowku. Bez przełączania okien, także gdy program działa w tle (sama ikonka przy zegarze).
-- **Pomocnik w przeglądarce:** galeria wszystkich skinów z podglądem 3D. Możesz w niej skopiować link jednym kliknięciem, dodać nowy skin albo sklonować istniejący i go zmienić.
+- **Galeria w przeglądarce (główna część programu):** wszystkie skiny z podglądem 3D. Kopiujesz link jednym kliknięciem, dodajesz nowy skin albo klonujesz istniejący i go zmieniasz. Każdy skin dostaje **trwały link z GitHuba**, który wklejasz NPC w CustomNPC. Taki link nie wygasa i zawsze pokazuje ten sam obrazek.
+- **Skrót klawiszowy:** kopiujesz adres obrazka w przeglądarce, naciskasz **Ctrl+Alt+V** i po 2 sekundach link z GitHuba jest w schowku. Bez przełączania okien.
+- **Konsola (czarne okno, dla chętnych):** wklejasz link i dostajesz link z GitHuba. Konsola potrafi też hurtowo zamienić stare linki w plikach NPC.
 
 > **Najważniejsza zasada: skinów nie da się usunąć ani podmienić.**
 > Dzięki temu każdy link, który raz wkleisz do gry, działa na zawsze. Szczegóły znajdziesz w rozdziale [12](#12-nic-nie-znika).
@@ -15,7 +15,7 @@ Z tego poradnika dowiesz się, jak uruchomić program **Norundria Skins** i jak 
 
 1. Czego potrzebujesz
 2. Instalacja (tylko raz)
-3. Ustawienia (plik `.env`)
+3. Klucz, nick i ustawienia
 4. Jak uruchamiać program
 5. Zamiana linku na link z GitHuba
 6. Wklejanie linku w CustomNPC
@@ -37,7 +37,7 @@ Z tego poradnika dowiesz się, jak uruchomić program **Norundria Skins** i jak 
 
 - Komputera z **Windows 10 lub 11** i dostępu do internetu.
 - Około **300 MB** wolnego miejsca. Program sam pobierze potrzebne składniki przy pierwszym uruchomieniu.
-- **Klucza dostępu** od administratora, ale tylko jeśli chcesz dodawać skiny. Każda osoba dostaje własny klucz. Bez klucza możesz przeglądać galerię i kopiować linki.
+- **Klucza dostępu** od administratora. Każda osoba dostaje własny klucz. Bez klucza program się nie otworzy.
 
 Nie musisz instalować Pythona ani zakładać konta na GitHubie.
 
@@ -48,64 +48,87 @@ Nie musisz instalować Pythona ani zakładać konta na GitHubie.
 1. **Pobierz program.** Wejdź na stronę projektu (adres poda Ci administrator). W sekcji **Releases** kliknij plik **`Norundria_Skins.zip`**.
 2. **Rozpakuj go.** Kliknij pobrany plik prawym przyciskiem myszy, wybierz **Wyodrębnij wszystkie…**, jako miejsce wpisz np. `C:\NorundriaSkins` i kliknij **Wyodrębnij**.
    > Nie uruchamiaj programu bezpośrednio z pliku ZIP. Najpierw go rozpakuj.
-3. **Uruchom.** W rozpakowanym folderze kliknij dwukrotnie plik **`start.bat`**.
+3. **Uruchom.** W rozpakowanym folderze kliknij dwukrotnie plik **`galeria.bat`**.
 4. **Jeśli pojawi się niebieskie okno „System Windows ochronił ten komputer”**, kliknij **Więcej informacji**, a potem **Uruchom mimo to**. Windows pokazuje to ostrzeżenie przy każdym skrypcie pobranym z internetu.
-5. **Pierwsze uruchomienie.** Jeśli program napisze, że musi pobrać program `uv`, wpisz `T` i naciśnij **Enter**. Potem poczekaj od 1 do 3 minut i nie zamykaj czarnego okna: program pobiera potrzebne składniki. Dzieje się tak tylko za pierwszym razem.
-6. **Trzy pytania.** Program zapyta w czarnym oknie:
-   1. o **klucz** od administratora. Wklej go (**Ctrl+V** albo prawy przycisk myszy) i naciśnij **Enter**. Program od razu sprawdzi, czy klucz działa. Jeśli nie masz klucza, naciśnij sam **Enter**: będziesz mógł oglądać skiny i kopiować linki;
-   2. o **nick**, który będzie widoczny publicznie przy Twoich skinach. W galerii skiny są pogrupowane po nickach, więc Twoje skiny będą miały własną grupę. Jeśli wpisano klucz, nick jest obowiązkowy: bez niego nie da się dodawać skinów. Bez klucza program o nick nie pyta;
-   3. czy utworzyć **skróty na pulpicie**. Naciśnij **Enter** (tak). Na pulpicie pojawią się „Norundria Skins”, „Norundria Galeria” i „Norundria w tle”.
+5. **Pierwsze uruchomienie.** Jeśli program napisze, że musi pobrać program `uv`, wpisz `T` i naciśnij **Enter**. Potem poczekaj od 1 do 3 minut i nie zamykaj czarnego okna: program pobiera potrzebne składniki. Dzieje się tak tylko za pierwszym razem. Potem czarne okno zamknie się samo, a program będzie działał w tle (ikonka przy zegarze).
+6. **Ekran powitalny.** W przeglądarce otworzy się strona „Witaj w Norundria Skins”:
+   1. w polu **Klucz dostępu od administratora** wklej klucz (**Ctrl+V**). Klucz jest zakryty kropkami; przycisk **Pokaż** go odsłania;
+   2. w polu **Twój nick** wpisz nick, który będzie widoczny publicznie przy Twoich skinach. W galerii skiny są pogrupowane po nickach, więc Twoje skiny będą miały własną grupę;
+   3. zostaw zaznaczone **Utwórz na pulpicie skróty**. Na pulpicie pojawią się „Norundria Skins” (galeria) i „Norundria konsola”;
+   4. kliknij **Zapisz i otwórz galerię**. Program sprawdzi klucz na GitHubie (potrzebny jest internet) i od razu pokaże galerię.
 
-Gotowe. Od teraz uruchamiasz program skrótem z pulpitu.
+Gotowe. Od teraz uruchamiasz program skrótem **Norundria Skins** z pulpitu. Klucz i nick są zapamiętane (rozdział 3).
+
+> Wolisz czarne okno? Uruchom za pierwszym razem `start.bat` zamiast `galeria.bat`: konsola zapyta o klucz, nick i skróty.
 
 ---
 
-## 3. Ustawienia (plik `.env`)
+## 3. Klucz, nick i ustawienia
 
-**Klucz** wpiszesz albo zmienisz w każdej chwili: wpisz w czarnym oknie `:klucz`, naciśnij Enter i wklej klucz. Program sprawdzi go i od razu zacznie go używać.
+### Gdzie są zapisane klucz i nick
 
-**Nick** zmienisz poleceniem `:nick` (albo od razu `:nick Kasia`). Nowy nick działa od razu, także na stronie i przy skrócie klawiszowym. Skiny dodane wcześniej zostają pod starym nickiem, bo plików w repozytorium nie da się zmienić (rozdział 12). Jeśli masz klucz, a nicku jeszcze nie, program zapyta o niego przy uruchomieniu.
+Po pierwszym wpisaniu klucz i nick leżą w pliku `data\konto.bin` w folderze programu. Plik jest **zaszyfrowany Twoim kontem Windows**: odczyta go tylko ten program, na tym komputerze i na Twoim koncie.
 
-Pozostałe ustawienia są w pliku `.env` w folderze programu. Otworzysz go poleceniem `:ustawienia`. Każda linia wygląda tak: `NAZWA=wartość`. Linie zaczynające się od `#` to opisy, program je pomija.
+Jeśli ktoś dostanie od Ciebie cały folder programu (np. spakowany na Discordzie), u tej osoby plik się nie odczyta. Program sam go wtedy usunie i poprosi o jej własny klucz i nick (komunikat „Zapisany klucz pochodził z innego komputera…”). Twój klucz nie zadziała więc na cudzym komputerze.
+
+### Zmiana klucza i nicku
+
+W galerii kliknij **Narzędzia**. Na górze jest ramka **Konto na tym komputerze**:
+
+| Przycisk | Co robi |
+|---|---|
+| **Zmień nick** | nowy nick działa od razu, także przy skrócie klawiszowym i w konsoli |
+| **Zmień klucz** | wklejasz nowy klucz od administratora; program sprawdzi go na GitHubie, zanim go zapisze |
+| **Utwórz skróty na pulpicie** | widać go, gdy któregoś skrótu brakuje (rozdział 4) |
+| **Usuń klucz z tego komputera** | usuwa klucz i nick, np. zanim oddasz komputer komuś innemu. Galeria zamknie się do czasu, aż ktoś wpisze klucz ponownie |
+
+W konsoli to samo robią polecenia `:klucz` i `:nick` (albo od razu `:nick Kasia`). Zmiana w konsoli działa od razu także w galerii, i odwrotnie.
+
+Skiny dodane wcześniej zostają pod starym nickiem, bo plików w repozytorium nie da się zmienić (rozdział 12).
+
+### Pozostałe ustawienia (plik `.env`)
+
+Pozostałe ustawienia są w pliku `.env` w folderze programu. Otworzysz go w Notatniku albo poleceniem `:ustawienia` w konsoli. Każda linia wygląda tak: `NAZWA=wartość`. Linie zaczynające się od `#` to opisy, program je pomija.
 
 | Ustawienie | Co wpisać |
 |---|---|
 | `SKIN_FOLDER=` | folder na Twoje skiny, np. `npc`, `npc/miasto` albo `gracze`. Tylko małe litery, cyfry, `-` i `_`. |
-| `UPLOADER_NAME=` | Twój nick (do 40 znaków). Zapisuje się przy każdym dodanym skinie i jest widoczny publicznie. Bez niego nie da się dodawać skinów. Wygodniej wpisać go poleceniem `:nick`. |
 | `NPC_FOLDER=` | (opcjonalnie) folder z plikami NPC do zamiany starych linków (rozdział 7). |
 | `HOTKEY=` | skrót klawiszowy, domyślnie `ctrl+alt+v`. Np. `ctrl+shift+f9`. Wpisz `brak`, żeby go wyłączyć (rozdział 5). |
-| `GITHUB_TOKEN=` | klucz. Wygodniej wpisać go poleceniem `:klucz`. |
 
 Po zmianach zapisz plik (**Ctrl+S**), zamknij Notatnik i uruchom program ponownie.
 
-Jeśli masz stary plik `.env` z linią `API_KEY=…` (klucz imgbb), możesz ją usunąć, bo program już z niej nie korzysta.
+Klucza i nicku **nie ma** w `.env`. Jeśli są tam ze starszej wersji programu (linie `GITHUB_TOKEN=…` i `UPLOADER_NAME=…`), program sam przeniesie je do `data\konto.bin` i wyczyści z `.env`. Linię `API_KEY=…` (stary klucz imgbb) możesz usunąć, bo program już z niej nie korzysta.
 
-> ⚠️ **Klucz traktuj jak hasło.** Nie wysyłaj go nikomu, nie wklejaj na Discordzie i nie pokazuj na zrzutach ekranu. Nie przekazuj też innym folderu programu, bo zawiera Twój klucz. Niech każdy pobierze własną paczkę i dostanie własny klucz.
+> ⚠️ **Klucz traktuj jak hasło.** Nie wysyłaj go nikomu, nie wklejaj na Discordzie i nie pokazuj na zrzutach ekranu. Szyfrowanie chroni klucz przed innymi komputerami, ale nie przed kimś, kto korzysta z Twojego konta Windows. Niech każdy pobierze własną paczkę i dostanie własny klucz.
 > Jeśli Twój klucz wyciekł, powiedz o tym administratorowi. Unieważni go i da Ci nowy. Nawet z Twoim kluczem nikt nie usunie skinów przez program.
 
 ---
 
 ## 4. Jak uruchamiać program
 
-Na pulpicie są trzy skróty (te same pliki znajdziesz w folderze programu):
+Na pulpicie są dwa skróty (te same pliki znajdziesz w folderze programu):
 
 | Skrót | Plik w folderze | Kiedy go użyć |
 |---|---|---|
-| **Norundria Skins** | `start.bat` | chcesz zamieniać linki: otwiera się konsola (czarne okno) |
-| **Norundria Galeria** | `galeria.bat` | chcesz przeglądać skiny: otwiera się konsola, a do tego strona w przeglądarce |
-| **Norundria w tle** | `w_tle.bat` | chcesz tylko wysyłać skiny skrótem klawiszowym: bez czarnego okna, zostaje ikonka przy zegarze |
+| **Norundria Skins** | `galeria.bat` | zwykle: otwiera galerię w przeglądarce, a program działa w tle (ikonka przy zegarze), bez czarnego okna |
+| **Norundria konsola** | `start.bat` | gdy chcesz pracować w czarnym oknie, np. zamieniać stare linki w plikach NPC (rozdział 7) |
 
-Jeśli skróty zniknęły z pulpitu, wpisz w czarnym oknie `:skroty`.
+Jest jeszcze plik `w_tle.bat`: uruchamia sam program w tle, bez otwierania galerii (np. gdy chcesz tylko skrótu klawiszowego). Jeśli brakuje klucza albo nicku, i tak otworzy galerię, żeby je wpisać.
 
-Działają razem. Jeśli konsola jest już otwarta, możesz w niej wpisać `:g` i nacisnąć Enter, żeby otworzyć stronę. Kliknięcie `galeria.bat`, gdy program już działa, też po prostu otworzy stronę.
+Gdy program już działa, skrót **Norundria Skins** po prostu otworzy galerię. W konsoli galerię otworzysz poleceniem `:g`.
 
-> Strona działa tylko wtedy, gdy program działa: czarne okno jest otwarte albo przy zegarze jest ikonka programu w tle. Zamknięcie okna wyłącza też stronę.
+Jeśli skróty zniknęły z pulpitu, kliknij w galerii **Narzędzia → Utwórz skróty na pulpicie** (w konsoli: `:skroty`).
+
+> Masz skróty ze starszej wersji („Norundria Galeria”, „Norundria w tle”)? Działają dalej i możesz je usunąć. Nowe skróty utworzysz tak jak wyżej; stary skrót „Norundria Skins”, który otwierał konsolę, zostanie wtedy zamieniony na galerię.
+
+> Strona działa tylko wtedy, gdy program działa: przy zegarze jest ikonka programu albo otwarte jest czarne okno konsoli. Program w tle wyłączysz z menu ikonki (**Zakończ**), a konsolę, zamykając okno.
 
 ---
 
 ## 5. Zamiana linku na link z GitHuba
 
-1. Uruchom **`start.bat`**. Zobaczysz napis `Link do zamiany:`.
+1. Uruchom **Norundria konsola** (plik `start.bat`). Zobaczysz napis `Link do zamiany:`.
 2. Skopiuj link do obrazka ze skinem. Najlepiej kliknąć obrazek prawym przyciskiem myszy i wybrać **Kopiuj adres obrazu**.
 3. Kliknij w czarne okno i wklej link: **Ctrl+V** albo prawy przycisk myszy. Naciśnij **Enter**.
    - Po spacji możesz od razu dopisać nazwę skina, np.: `https://i.imgur.com/abc123.png Kowal Józek`
@@ -136,10 +159,11 @@ Zamiast adresu obrazu możesz skopiować: link do strony z obrazkiem, sam obraz 
 - Program wysyła tylko to, co jest w schowku **w chwili naciśnięcia skrótu**, i tylko obrazek o wymiarach skina. Zwykły tekst, kilka plików naraz i zrzut ekranu zostaną odrzucone z wyjaśnieniem. Obrazek o nietypowych wymiarach wyślesz przez czarne okno albo stronę.
 - Program celowo nie pilnuje schowka sam z siebie: wysłanego skina nie da się usunąć, więc nic nie wysyła się bez Twojego polecenia.
 - Powiadomienie może być podpisane „Python”: to ten program. Kliknięcie powiadomienia otwiera skin w galerii.
+- Bez klucza albo nicku skrót niczego nie wyśle. Powiadomienie poprosi o nie, a kliknięcie go otworzy galerię, w której je wpiszesz.
 
 ### Praca w tle (bez czarnego okna)
 
-Skrót **Norundria w tle** (plik `w_tle.bat`) uruchamia program bez czarnego okna. Zostaje tylko ikonka przy zegarze, a skrót klawiszowy i strona w przeglądarce działają. Kliknij ikonkę, żeby otworzyć menu:
+Skrót **Norundria Skins** (i plik `w_tle.bat`) uruchamia program bez czarnego okna. Zostaje tylko ikonka przy zegarze, a skrót klawiszowy i strona w przeglądarce działają. Kliknij ikonkę, żeby otworzyć menu:
 
 | Pozycja | Co robi |
 |---|---|
@@ -151,7 +175,7 @@ Skrót **Norundria w tle** (plik `w_tle.bat`) uruchamia program bez czarnego okn
 
 Ikonka pojawia się także przy zwykłym czarnym oknie. Wtedy program kończysz jak zwykle, zamykając okno (w menu nie ma pozycji **Zakończ**).
 
-Klucz i nick wpisujesz w czarnym oknie poleceniami `:klucz` i `:nick` (rozdział 3), także gdy program działa w tle: program w tle sam ich użyje przy następnym naciśnięciu skrótu.
+Klucz i nick wpisujesz w galerii albo w konsoli (rozdział 3). Program w tle sam ich użyje przy następnym naciśnięciu skrótu.
 
 Ikonka i skrót należą zawsze do jednego uruchomienia programu. Jeśli program działa w tle, a otworzysz czarne okno, skrót dalej obsługuje program w tle (skiny trafiają wtedy do folderu z ustawień, nie z `:folder`), a okno o tym napisze.
 
@@ -166,7 +190,7 @@ Wolisz inny skrót? Wpisz go w ustawieniach, np. `HOTKEY=ctrl+shift+f9` (rozdzia
 | `:historia` | pokazuje ostatnio wysłane skiny i ich linki |
 | `:klucz` | wpisuje albo zmienia klucz dostępu (rozdział 3) |
 | `:nick` | wpisuje albo zmienia Twój nick, który zapisuje się przy skinach (rozdział 3) |
-| `:skroty` | tworzy na pulpicie skróty do programu (także „Norundria w tle”) |
+| `:skroty` | tworzy na pulpicie skróty „Norundria Skins” (galeria) i „Norundria konsola” |
 | `:migruj` | zamienia stare linki w plikach NPC albo w całym świecie (rozdział 7) |
 | `:sprawdz` | sprawdza, czy wszystkie skiny są na miejscu (rozdział 13) |
 | `:kopia` | robi kopię zapasową wszystkich skinów (rozdział 13) |
@@ -186,8 +210,8 @@ Wolisz inny skrót? Wpisz go w ustawieniach, np. `HOTKEY=ctrl+shift+f9` (rozdzia
 | „Ten link nie prowadzi do obrazka” | Skopiowany został adres strony, na której program nie znalazł obrazka. Kliknij sam obrazek prawym przyciskiem i wybierz **Kopiuj adres obrazu**. |
 | „Link prowadził do strony, użyto obrazka z niej” | Wszystko w porządku: program sam wziął obrazek ze strony. |
 | „…to nie jest plik skina (pewnie podgląd postaci)” | Strona pokazuje tylko obrazek postaci, a nie plik skina. Poszukaj na niej przycisku pobierania skina i skopiuj jego adres. |
-| „Brak klucza… działa tylko podgląd” | Nie wpisano klucza. Wpisz `:klucz` (rozdział 3). |
-| „Bez nicku nie można dodawać skinów” | Nie wpisano nicku. Wpisz `:nick` (rozdział 3). Skiny, które już są w repo, i ich linki działają także bez nicku. |
+| „Żeby korzystać z programu, wpisz klucz dostępu…” | Nie ma zapisanego klucza. Wpisz `:klucz` albo zrób to w galerii (rozdział 3). Do tego czasu działają tylko polecenia `:klucz`, `:nick`, `:g`, `:pomoc`, `:ustawienia`, `:skroty` i `:koniec`. |
+| „Podaj jeszcze swój nick” | Nie wpisano nicku. Wpisz `:nick` albo zrób to w galerii (rozdział 3). |
 | „Jest nowa wersja programu” | Możesz zaktualizować program (rozdział 14). |
 | „Z repo zniknęły lub zmieniły się skiny” | Wpisz `:sprawdz` (rozdział 13) i powiadom administratora. |
 
@@ -217,7 +241,7 @@ Ta funkcja zamienia wszystkie stare linki do skinów (imgur, imgbb i inne) na li
 
 > Najlepiej robić to przy **wyłączonym serwerze**, żeby gra nie nadpisała zmienionych plików.
 
-1. Uruchom **`start.bat`**.
+1. Uruchom **Norundria konsola** (plik `start.bat`).
 2. Wpisz `:migruj` i naciśnij Enter.
    - Jeśli w `.env` nie ustawiono `NPC_FOLDER`, program zapyta o folder. Przeciągnij do okna folder `clones` (np. `…\world\customnpcs\clones`) i naciśnij Enter.
 3. Program najpierw **tylko sprawdza** pliki i pokazuje podsumowanie, np.:
@@ -271,7 +295,9 @@ Program znajduje NPC w całym świecie: postawione, w spawnerach, w przedmiotach
 
 ## 8. Pomocnik w przeglądarce: galeria
 
-Uruchom **`galeria.bat`** albo wpisz `:g` w konsoli. Przeglądarka otworzy stronę pod adresem `http://localhost:8765`. Możesz dodać ją do zakładek.
+Uruchom skrót **Norundria Skins** (plik `galeria.bat`) albo wpisz `:g` w konsoli. Przeglądarka otworzy stronę pod adresem `http://localhost:8765`. Możesz dodać ją do zakładek.
+
+Zamiast galerii zobaczysz ekran z prośbą o klucz albo nick, gdy ich brakuje: za pierwszym razem (rozdział 2), po usunięciu klucza, gdy klucz przestanie działać i gdy folder programu pochodzi z innego komputera (rozdział 3). Po wpisaniu ich galeria pokaże się od razu.
 
 W galerii możesz:
 
@@ -371,7 +397,7 @@ Skin HD ma więcej pikseli niż zwykły, np. 128×128 zamiast 64×64. W grze pos
 
 Każda zmiana zapisuje się sama w ciągu pół sekundy, także w trakcie długiego malowania, i to w dwóch miejscach: w pliku na dysku (folder `data\szkice` w folderze programu) i w przeglądarce. Pod przyciskami widać, kiedy był ostatni zapis, np. „✓ Szkic zapisany na tym komputerze o 14:05:12”.
 
-Dzięki temu praca przetrwa zamknięcie karty albo przeglądarki, zamknięcie programu, a nawet nagłe wyłączenie komputera. Przepadnie najwyżej ostatnia sekunda pracy. Gdy znów otworzysz edytor tego skina, zobaczysz napis „Przywrócono niezapisany szkic z …”. Niedokończone szkice widać też w galerii (rozdział 8), a czarne okno przypomina o nich przy starcie.
+Dzięki temu praca przetrwa zamknięcie karty albo przeglądarki, zamknięcie programu, a nawet nagłe wyłączenie komputera. Przepadnie najwyżej ostatnia sekunda pracy. Gdy znów otworzysz edytor tego skina, zobaczysz napis „Przywrócono niezapisany szkic z …”. Niedokończone szkice widać też w galerii (rozdział 8), a konsola przypomina o nich przy starcie.
 
 - Jeśli zamkniesz kartę zaraz po zmianie, przeglądarka może zapytać, czy na pewno chcesz wyjść. Zmiana i tak się zapisze.
 - Napis „Program nie odpowiada, więc szkic jest tylko w przeglądarce” oznacza, że program został zamknięty. Uruchom go ponownie, a po kilku sekundach szkic sam trafi też na dysk. Do zapisania skina program i tak jest potrzebny.
@@ -411,12 +437,12 @@ Skinów **nie da się usunąć ani podmienić** przez program, nawet jeśli masz
 
 Gdy wyjdzie nowa wersja, program sam o tym napisze przy starcie (i na stronie, z przyciskiem **Pobierz**).
 
-1. Zamknij czarne okno programu. Jeśli program działa w tle, kliknij ikonkę przy zegarze i wybierz **Zakończ**.
+1. Zamknij program: kliknij ikonkę przy zegarze i wybierz **Zakończ**. Jeśli otwarta jest konsola, zamknij też czarne okno.
 2. Pobierz nowy plik `Norundria_Skins.zip` (rozdział 2).
 3. Rozpakuj go **do tego samego folderu** co poprzednio (np. `C:\NorundriaSkins`). Gdy Windows zapyta o pliki o tych samych nazwach, wybierz **Zamień pliki w miejscu docelowym**.
 4. Uruchom program jak zwykle.
 
-Twój klucz (plik `.env`), historia, kopie i szkice edytora (folder `data`) nie są w paczce, więc zostaną nietknięte.
+Twój klucz i nick (plik `data\konto.bin`), ustawienia (plik `.env`), historia, kopie i szkice edytora (folder `data`) nie są w paczce, więc zostaną nietknięte.
 
 ---
 
@@ -425,15 +451,18 @@ Twój klucz (plik `.env`), historia, kopie i szkice edytora (folder `data`) nie 
 | Problem | Co zrobić |
 |---|---|
 | Czarne okno od razu się zamyka | Sprawdź połączenie z internetem i uruchom `start.bat` jeszcze raz. Jeśli to nie pomoże: otwórz folder programu, kliknij pasek adresu u góry okna, wpisz `cmd` i naciśnij Enter, a w nowym oknie wpisz `start.bat` i naciśnij Enter. Okno już się nie zamknie, a komunikat błędu możesz pokazać administratorowi (zasłoń klucz!). |
-| „Klucz jest nieprawidłowy albo wygasł” | Poproś administratora o nowy klucz i wpisz go poleceniem `:klucz`. |
+| „Klucz jest nieprawidłowy albo wygasł” albo ekran „Potrzebny nowy klucz” | Klucz wygasł albo administrator go cofnął. Poproś o nowy i wpisz go na ekranie galerii (albo poleceniem `:klucz`). |
+| „Zapisany klucz pochodził z innego komputera albo konta Windows…” | Folder programu skopiowano z innego komputera albo konta (albo plik konta się uszkodził). Program usunął obcy klucz. Wpisz swój klucz od administratora i swój nick. |
+| „Nie udało się sprawdzić klucza: brak połączenia z GitHubem” | Klucz sprawdza się na GitHubie, więc potrzebny jest internet. Sprawdź połączenie i spróbuj jeszcze raz. |
+| Po kliknięciu „Norundria Skins” nic się nie otwiera | Program startuje w tle i po kilku sekundach otwiera galerię. Jeśli przy zegarze jest ikonka, wybierz z jej menu **Otwórz galerię**. Jeśli nie ma ikonki, uruchom „Norundria konsola”: zobaczysz, co poszło nie tak. |
 | „Klucz nie pozwala na zapis” | Klucz nie ma dostępu do repozytorium skinów. Poproś administratora o poprawny klucz (rozdział 17). |
 | Okno „zamarło”, a w jego tytule jest słowo **Zaznacz** | Kliknięcie w okno zaczęło zaznaczanie tekstu, co wstrzymuje program. Naciśnij **Esc**. |
 | „Klucz wygasa za … dni” | Poproś administratora o nowy klucz, zanim stary przestanie działać. |
 | Wysyłanie trwa długo albo kończy się błędem połączenia | Sprawdź internet i spróbuj ponownie. Jeśli GitHub ma akurat problemy, poczekaj kilka minut. |
 | Skin nie pojawia się w grze | Wklej link do przeglądarki. Jeśli widać obrazek, link jest dobry: sprawdź w grze tryb skina (**Url** albo **Url 64x64**, rozdział 6) i to, czy na końcu linku nie ma spacji. |
-| Strona się nie otwiera | Upewnij się, że program działa (czarne okno albo ikonka przy zegarze), i wpisz w oknie `:g` albo wybierz **Otwórz galerię** w menu ikonki. Możesz też wpisać w przeglądarce adres `http://localhost:8765`. |
+| Strona się nie otwiera | Uruchom skrót „Norundria Skins” albo wybierz **Otwórz galerię** w menu ikonki przy zegarze (w konsoli: `:g`). Możesz też wpisać w przeglądarce adres `http://localhost:8765`. |
 | „Skrót Ctrl+Alt+V jest już zajęty przez inny program” | Inny program używa tego skrótu. Wpisz inny w ustawieniach, np. `HOTKEY=ctrl+shift+f9` (rozdział 3), i uruchom program ponownie. |
-| Ctrl+Alt+V nic nie robi | Sprawdź, czy przy zegarze jest ikonka programu (także pod strzałką **^**). Jeśli jej nie ma, uruchom „Norundria w tle” albo „Norundria Skins”. |
+| Ctrl+Alt+V nic nie robi | Sprawdź, czy przy zegarze jest ikonka programu (także pod strzałką **^**). Jeśli jej nie ma, uruchom „Norundria Skins”. |
 | Nie widać powiadomień | Windows wycisza je np. podczas gry na pełnym ekranie (**Asystent koncentracji** / **Nie przeszkadzać**). Dźwięk i link w schowku i tak będą. Ostatni link skopiujesz też z menu ikonki. |
 | „W schowku jest obrazek bez przezroczystości” | Skopiowano zrzut ekranu albo obraz bez przezroczystości (np. w aplikacji Discord). Wybierz **Kopiuj adres obrazu** albo zapisz plik i skopiuj go w Eksploratorze. |
 | „Norundria Skins już działa” | Program działa w tle. Kliknij ikonkę przy zegarze, żeby otworzyć menu. |
@@ -447,9 +476,10 @@ Twój klucz (plik `.env`), historia, kopie i szkice edytora (folder `data`) nie 
 | „Świat jest otwarty w grze albo na serwerze” | Wyjdź ze świata do menu gry albo zatrzymaj serwer i spróbuj ponownie. Jeśli gra jest zamknięta, a komunikat wraca, sprawdź w Menedżerze zadań, czy nie działa jeszcze proces Java. |
 | Migracja świata: „Nie udało się odczytać fragmentów świata” | Część pliku świata jest uszkodzona albo zapisana sposobem, którego program nie zna (np. kompresja LZ4 z nowszych wersji gry). Jeśli były tam NPC, zostały bez zmian. Lista jest w raporcie (wynik „nie udało się odczytać”). |
 | Migracja: „Nie udało się zmienić plików” | Programowi nie udało się zapisać części plików, np. przez brak uprawnień. Te pliki zostały bez zmian, a powód jest w raporcie. Usuń przyczynę i uruchom `:migruj` jeszcze raz. |
-| Program prosi o klucz, a chcę tylko oglądać | Naciśnij sam Enter. Galeria, podgląd 3D i kopiowanie linków będą działać. |
-| „Bez nicku nie można dodawać skinów” (także jako żółty pasek na stronie) | Wpisz w czarnym oknie `:nick` i podaj swój nick. Pasek na stronie zniknie, gdy do niej wrócisz. |
-| Mam skiny pod złym nickiem | Skinów nie da się zmienić (rozdział 12), więc zostaną w tej grupie. Popraw nick poleceniem `:nick`: nowe skiny trafią już do dobrej grupy. |
+| Program prosi o klucz, a chcę tylko oglądać | Bez klucza program się nie otworzy. Poproś administratora o klucz (rozdział 17). |
+| Galeria prosi tylko o nick („Jeszcze tylko nick”) | Nick zapisuje się przy każdym skinie, więc jest obowiązkowy. Wpisz go i kliknij **Zapisz i otwórz galerię**. |
+| Chcę usunąć klucz z komputera (np. oddaję komputer) | W galerii kliknij **Narzędzia → Usuń klucz z tego komputera** (rozdział 3). |
+| Mam skiny pod złym nickiem | Skinów nie da się zmienić (rozdział 12), więc zostaną w tej grupie. Popraw nick (**Narzędzia → Zmień nick** albo `:nick`): nowe skiny trafią już do dobrej grupy. |
 
 ---
 
@@ -461,6 +491,8 @@ Twój klucz (plik `.env`), historia, kopie i szkice edytora (folder `data`) nie 
 | **Repozytorium (repo)** | „folder” na GitHubie, w którym leżą wszystkie skiny |
 | **Klucz dostępu (token)** | coś jak hasło dla programu. Pozwala dodawać skiny. Każda osoba ma własny |
 | **Nick** | Twoja nazwa w programie. Zapisuje się przy każdym dodanym skinie i jest widoczna publicznie. Galeria grupuje po niej skiny |
+| **Plik konta** | `data\konto.bin`: Twój klucz i nick, zaszyfrowane kontem Windows. Działa tylko na tym komputerze i na Twoim koncie |
+| **Ekran powitalny** | strona z prośbą o klucz i nick, którą galeria pokazuje, dopóki ich nie wpiszesz |
 | **Link raw** | bezpośredni link do pliku z obrazkiem. Taki link wkleja się w grze |
 | **Link stały** | dłuższy link przypięty do konkretnej wersji repozytorium. Działa zawsze, nawet gdyby ktoś usunął plik |
 | **Strażnik** | automat na GitHubie, który przywraca usunięte skiny |
@@ -489,7 +521,7 @@ Ten rozdział jest dla właściciela repozytorium. Każda osoba, która ma dodaw
      - **Metadata:** Read-only (ustawi się samo);
      - **nic więcej**. Zwłaszcza bez *Workflows*, *Actions* i *Administration*: dzięki temu osoba z kluczem nie wyłączy strażnika ani ochrony repozytorium.
 5. Kliknij **Generate token** i skopiuj klucz (zaczyna się od `github_pat_`). GitHub pokaże go tylko raz.
-6. Przekaż klucz tej osobie prywatnie, nie na publicznym kanale.
+6. Przekaż klucz tej osobie prywatnie, nie na publicznym kanale. Wpisze go na ekranie powitalnym galerii (rozdział 2).
 
 **Odebranie dostępu:** wróć do **Fine-grained tokens**, wybierz klucz i kliknij **Delete**.
 

@@ -63,6 +63,7 @@ class GitHubStore:
         self.branch = branch
         self.token = token
         self.token_expiration = ""
+        self.rejected_token = ""  # klucz, który GitHub odrzucił (wygasł albo cofnięty): już nie pozwala pisać
         self._session = session or requests.Session()
         self._sleep = sleep
         self._etag = ""
@@ -70,7 +71,7 @@ class GitHubStore:
 
     @property
     def can_write(self) -> bool:
-        return bool(self.token)
+        return bool(self.token) and self.token != self.rejected_token
 
     # ---------------------------------------------------------------- transport
 
@@ -118,6 +119,7 @@ class GitHubStore:
             message = ""
         if status == 401:
             text = "Klucz jest nieprawidłowy albo wygasł. Poproś administratora o nowy."
+            self.rejected_token = self.token
         elif status in (403, 429) and ("rate limit" in message.lower() or "retry-after" in response.headers):
             text = "GitHub chwilowo ogranicza liczbę zapytań. Spróbuj za kilka minut."
         elif status in (403, 404) and method != "GET":

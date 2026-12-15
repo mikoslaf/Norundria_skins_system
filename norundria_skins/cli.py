@@ -6,13 +6,12 @@ import subprocess
 import sys
 import webbrowser
 from collections.abc import Callable
-from dataclasses import replace
 from pathlib import Path
 
 import pyperclip
 
-from . import history, integrity, migrate, wizard, world
-from .app import App, key_status, log_error, use_nick
+from . import account, history, integrity, migrate, wizard, world
+from .app import LOCKS, App, key_status, lock_reason, log_error, reload_account, save_account
 from .drafts import Drafts
 from .github_store import GitHubError
 from .imaging import MAX_DOWNLOAD_BYTES, ImageError
@@ -22,6 +21,9 @@ from .uploader import NO_KEY, NO_NICK, Result, UnusualSize, UploadError
 MODEL_NAMES = {"classic": "klasyczny", "slim": "smukły", "unknown": "nieznany"}
 YES = ("t", "tak", "y", "yes")
 PROMPT = "\nLink do zamiany: "
+# Bez klucza i nicku działa tylko to, co pozwala je wpisać (albo wyjść).
+UNLOCKED_COMMANDS = {"klucz", "nick", "g", "galeria", "pomoc", "help", "?", "koniec", "k", "q", "ustawienia",
+                     "skroty", "skróty"}
 
 HELP = """
   Wklej link do skina (Ctrl+V) i naciśnij Enter. Po spacji można dopisać nazwę:
@@ -36,7 +38,7 @@ HELP = """
     :kopia           pobierz kopię zapasową wszystkich skinów
     :g               otwórz stronę z galerią w przeglądarce
     :historia        ostatnie wysłane skiny i ich linki
-    :klucz           wpisz albo zmień klucz dostępu
+    :klucz           wpisz albo zmień klucz dostępu (zapisuje się zaszyfrowany)
     :nick            wpisz albo zmień swój nick (zapisuje się przy skinach)
     :skroty          utwórz skróty do programu na pulpicie
     :ustawienia      otwórz plik ustawień (.env)
@@ -87,6 +89,31 @@ class Console:
         self.say("\nNorundria Skins")
         for warning in settings.warnings:
             self.say(f"  ! {warning}")
+        locked = lock_reason(self.app)
+        problems = [] if locked else self.repository_problems()
+        nick = self.app.uploader.settings.uploader_name
+        self.say(f"  Repo: {settings.repo} · folder: {self.folder} · klucz: {key_status(self.app)}"
+                 + f" · nick: {nick or 'brak'}")
+        for problem in problems:
+            self.say(f"  ! {problem}")
+        if locked:
+            self.say(f"  ! {LOCKS[locked]} {self.unlock_hint(locked)}")
+        if self.app.update:
+            self.say(f"  ! Jest nowa wersja programu ({self.app.update.version}). Pobierz ją stąd:\n"
+                     f"    {self.app.update.url}")
+        if self.gallery_url:
+            self.say(f"  Galeria w przeglądarce: {self.gallery_url} (wpisz :g, żeby otworzyć)")
+        drafts = [] if locked else Drafts(settings.data_dir).list()
+        if drafts:
+            name = drafts[0].name or drafts[0].id
+            waiting = (f"czeka niezapisany szkic „{name}”" if len(drafts) == 1 else
+                       f"czekają niezapisane szkice ({len(drafts)}, ostatni: „{name}”)")
+            self.say(f"  ! W edytorze {waiting}. Dokończysz w galerii (:g).")
+        if self.hotkey_note:
+            self.say(f"  {self.hotkey_note}")
+        self.say("  Wklej link albo przeciągnij plik PNG do okna. Pomoc: :pomoc")
+
+    def repository_problems(self) -> list[str]:
         problems = []
         try:
             report = integrity.check(self.app.store, self.app.catalog)
@@ -97,30 +124,11 @@ class Console:
                                 "Wpisz :sprawdz")
         except GitHubError as error:
             problems.append(str(error))
-        nick = self.app.uploader.settings.uploader_name
-        writable = self.app.store.can_write
-        self.say(f"  Repo: {settings.repo} · folder: {self.folder} · klucz: {key_status(self.app)}"
-                 + (f" · nick: {nick or 'brak'}" if writable or nick else ""))
-        for problem in problems:
-            self.say(f"  ! {problem}")
-        if not self.app.store.can_write:
-            self.say(f"  ! {NO_KEY} Klucz wpisz poleceniem :klucz")
-        elif not nick:
-            self.say(f"  ! {NO_NICK}")
-        if self.app.update:
-            self.say(f"  ! Jest nowa wersja programu ({self.app.update.version}). Pobierz ją stąd:\n"
-                     f"    {self.app.update.url}")
-        if self.gallery_url:
-            self.say(f"  Galeria w przeglądarce: {self.gallery_url} (wpisz :g, żeby otworzyć)")
-        drafts = Drafts(settings.data_dir).list()
-        if drafts:
-            name = drafts[0].name or drafts[0].id
-            waiting = (f"czeka niezapisany szkic „{name}”" if len(drafts) == 1 else
-                       f"czekają niezapisane szkice ({len(drafts)}, ostatni: „{name}”)")
-            self.say(f"  ! W edytorze {waiting}. Dokończysz w galerii (:g).")
-        if self.hotkey_note:
-            self.say(f"  {self.hotkey_note}")
-        self.say("  Wklej link albo przeciągnij plik PNG do okna. Pomoc: :pomoc")
+        return problems
+
+    def unlock_hint(self, locked: str) -> str:
+        where = " albo zrób to w galerii (:g)" if self.gallery_url else ""
+        return f"Użyj polecenia {':nick' if locked == 'nick' else ':klucz'}{where}."
 
     def run(self) -> None:
         while True:
@@ -137,6 +145,11 @@ class Console:
     def handle(self, line: str) -> bool:
         """False kończy program."""
         kind, value, name = parse_line(line)
+        reload_account(self.app)  # klucz albo nick mogły się zmienić w galerii albo w innym oknie
+        locked = lock_reason(self.app)
+        if locked and kind != "empty" and not (kind == "command" and value in UNLOCKED_COMMANDS):
+            self.say(f"  × {LOCKS[locked]} {self.unlock_hint(locked)}")
+            return True
         try:
             if kind == "command":
                 return self.command(value, name)
@@ -350,31 +363,45 @@ class Console:
         target, count = integrity.backup(self.app.store, self.app.settings.data_dir)
         self.say(f"  √ Kopia zapasowa (skinów: {count}): {target}")
 
-    def change_key(self) -> None:
+    def ensure_key(self) -> None:
+        """Konsola uruchomiona przed galerią: bez działającego klucza pyta o niego od razu."""
+        locked = lock_reason(self.app)
+        if locked not in ("missing", "foreign", "rejected"):
+            return
+        self.say(f"\n  {LOCKS[locked]}")
+        try:
+            if not self.change_key(later=True):
+                self.say(f"  Bez klucza program nie działa. {self.unlock_hint(locked)}")
+        except (EOFError, KeyboardInterrupt):
+            self.say(f"\n  Bez klucza program nie działa. {self.unlock_hint(locked)}")
+        except OSError as error:
+            self.say(f"  × Nie udało się zapisać klucza: {error.strerror or error}")
+
+    def change_key(self, later: bool = False) -> bool:
+        """Pyta o klucz, sprawdza go na GitHubie i zapisuje. False, gdy klucz został bez zmian."""
         settings = self.app.settings
         self.say("  Klucz dostępu dostajesz od administratora (zaczyna się zwykle od github_pat_).")
         token = wizard.ask_token(settings.repo, settings.branch, self.ask, self.say)
         if not token:
-            self.say("  Klucz bez zmian.")
-            return
-        wizard.set_env_value(settings.env_file, "GITHUB_TOKEN", token)
-        self.app.store.token = token  # działa od razu, także na stronie
-        self.app.settings = replace(settings, token=token)
-        ready = " Możesz od razu dodawać skiny." if self.app.uploader.settings.uploader_name else ""
-        self.say(f"  √ Zapisano w pliku {settings.env_file.name}.{ready}")
+            if not later:
+                self.say("  Klucz bez zmian.")
+            return False
+        save_account(self.app, token=token)  # działa od razu, także na stronie i przy skrócie
+        self.say(f"  √ Klucz zapisany na tym komputerze ({account.saved_note()}).")
         self.ensure_nick()
+        return True
 
     def ensure_nick(self) -> None:
         """Kto ma klucz, a nie ma nicku (np. ustawienia sprzed obowiązkowego nicku), podaje go od razu."""
-        if not self.app.store.can_write or self.app.uploader.settings.uploader_name:
+        if lock_reason(self.app) != "nick":
             return
         self.say(f"\n  Podaj swój nick. {wizard.NICK_INFO}")
         try:
             self.save_nick(wizard.ask_nick(self.ask, self.say))
         except (EOFError, KeyboardInterrupt):
-            self.say("\n  Bez nicku nie dodasz skinów. Podasz go poleceniem :nick")
+            self.say(f"\n  Bez nicku nie dodasz skinów. {self.unlock_hint('nick')}")
         except OSError as error:
-            self.say(f"  × Nie udało się zapisać nicku w pliku .env: {error.strerror or error}")
+            self.say(f"  × Nie udało się zapisać nicku: {error.strerror or error}")
 
     def change_nick(self, argument: str) -> None:
         current = self.app.uploader.settings.uploader_name
@@ -394,8 +421,7 @@ class Console:
         self.save_nick(nick)
 
     def save_nick(self, nick: str) -> None:
-        wizard.set_env_value(self.app.settings.env_file, "UPLOADER_NAME", nick)
-        use_nick(self.app, nick)  # działa od razu, także na stronie i przy skrócie
+        save_account(self.app, nick=nick)  # działa od razu, także na stronie i przy skrócie
         self.say(f"  √ Twój nick: {nick}. Nowe skiny trafią w galerii do grupy „{nick}”.")
 
     def show_history(self) -> None:
@@ -436,9 +462,7 @@ class Console:
 
     def open_settings(self) -> None:
         env_file = self.app.settings.env_file
-        if not env_file.is_file():
-            example = self.app.settings.base_dir / ".env.example"
-            env_file.write_bytes(example.read_bytes() if example.is_file() else b"GITHUB_TOKEN=\n")
+        wizard.create_env(self.app.settings.base_dir)
         if hasattr(os, "startfile"):
             os.startfile(env_file)
         self.say(f"  Ustawienia: {env_file}\n  Po zmianach zapisz plik i uruchom program ponownie.")

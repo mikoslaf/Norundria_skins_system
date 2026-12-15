@@ -109,3 +109,22 @@ th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line
 .swatches { display: flex; flex-wrap: wrap; gap: 4px; }
 .swatches button.swatch { width: 22px; height: 22px; padding: 0; border-radius: 4px; }
 .alert.draft { margin: 0 0 16px; }
+
+/* Ekran powitalny i konto */
+.setup { max-width: 580px; margin: 32px auto; padding: 24px 28px; }
+.setup h1 { margin-bottom: 8px; }
+.setup .lead { font-size: 16px; margin: 0 0 8px; }
+.small { font-size: 13px; }
+.account { margin-top: 16px; max-width: 540px; }
+.account .field small { font-size: 12px; }
+.account .error:empty { display: none; }
+.account .actions { margin-bottom: 8px; }
+input.secret { -webkit-text-security: disc; }
+.check { display: flex; gap: 8px; align-items: center; margin-bottom: 12px; cursor: pointer; }
+.check input { padding: 0; width: 16px; height: 16px; accent-color: var(--accent); }
+button.danger { border-color: var(--danger); color: var(--danger); background: transparent; }
+button.danger:hover { background: rgba(239, 107, 99, .12); }
+button.link { background: none; border: 0; color: var(--muted); padding: 0; }
+button.link:hover { color: var(--text); }
+.account-panel { margin-bottom: 8px; }
+.account-panel h2 { margin-top: 0; }

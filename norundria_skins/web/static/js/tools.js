@@ -1,6 +1,7 @@
-// Stan programu, kontrola repozytorium, kopia zapasowa i historia wysyłek.
+// Konto (klucz i nick), stan programu, kontrola repozytorium, kopia zapasowa i historia wysyłek.
 import { get, postJson } from "./api.js";
-import { h, webUrl } from "./ui.js";
+import { accountForm } from "./setup.js";
+import { h, toast, webUrl } from "./ui.js";
 
 const list = (paths) => h("ul", {}, paths.map((path) => h("li", {}, path)));
 
@@ -56,10 +57,11 @@ export async function toolsView(root, status, refreshStatus) {
 
   root.replaceChildren(
     h("h1", {}, "Narzędzia"),
+    accountPanel(status, refreshStatus),
+    h("h2", {}, "Program"),
     h("div", { class: "panel" },
       h("dl", {},
         h("dt", {}, "Repozytorium"), h("dd", {}, status.repo),
-        h("dt", {}, "Klucz"), h("dd", {}, status.key),
         h("dt", {}, "Domyślny folder"), h("dd", {}, status.folder),
         h("dt", {}, "Rodzaj linków"), h("dd", {}, status.link_style),
         h("dt", {}, "Wersja"), h("dd", {}, status.version)),
@@ -75,4 +77,62 @@ export async function toolsView(root, status, refreshStatus) {
             h("td", {}, row.data), h("td", {}, row.nazwa), h("td", {}, row.folder),
             h("td", {}, link(row.link)), h("td", {}, link(row.zrodlo)), h("td", {}, row.uwagi)))))
       : h("p", { class: "muted" }, "Na tym komputerze nie wysłano jeszcze żadnego skina."));
+}
+
+/** Nick, klucz i skróty na pulpicie. Zmiana otwiera formularz pod przyciskami. */
+function accountPanel(status, refreshStatus) {
+  const place = h("div");
+  const reload = () => refreshStatus({ rerender: true });
+
+  function open(options) {
+    const changesKey = options.token !== false; // formularz konta domyślnie pyta o klucz
+    const form = accountForm({
+      currentNick: status.nick, ...options,
+      onSaved: async (result) => {
+        toast(changesKey ? "Nowy klucz zapisany" : `Twój nick: ${result.nick}`);
+        await reload();
+      },
+    });
+    place.replaceChildren(form,
+      h("button", { type: "button", class: "link", onclick: () => place.replaceChildren() }, "Anuluj"));
+    form.focusFirst();
+  }
+
+  async function forget() {
+    if (!window.confirm("Usunąć klucz i nick z tego komputera? Galeria zamknie się do czasu, aż ktoś wpisze klucz ponownie.")) return;
+    try {
+      await postJson("/api/account/forget");
+    } catch (error) {
+      toast(error.message, true);
+      return;
+    }
+    toast("Klucz i nick usunięte z tego komputera");
+    await refreshStatus(); // program jest teraz zablokowany: pojawi się ekran powitalny
+  }
+
+  async function shortcuts(event) {
+    const button = event.currentTarget;
+    button.disabled = true;
+    try {
+      await postJson("/api/tools/shortcuts");
+      toast("Skróty są na pulpicie");
+      await reload();
+    } catch (error) {
+      toast(error.message, true);
+      button.disabled = false;
+    }
+  }
+
+  return h("section", { class: "panel account-panel" },
+    h("h2", {}, "Konto na tym komputerze"),
+    h("dl", {},
+      h("dt", {}, "Nick"), h("dd", {}, status.nick),
+      h("dt", {}, "Klucz"), h("dd", {}, status.key)),
+    h("div", { class: "actions" },
+      h("button", { type: "button", onclick: () => open({ token: false, submit: "Zapisz nick" }) }, "Zmień nick"),
+      h("button", { type: "button", onclick: () => open({ nick: false, submit: "Sprawdź i zapisz klucz" }) }, "Zmień klucz"),
+      status.offer_shortcuts && h("button", { type: "button", onclick: shortcuts }, "Utwórz skróty na pulpicie"),
+      h("button", { type: "button", class: "danger", onclick: forget }, "Usuń klucz z tego komputera")),
+    place,
+    h("p", { class: "muted small" }, status.storage || ""));
 }

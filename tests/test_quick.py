@@ -2,9 +2,10 @@
 
 import pyperclip
 import pytest
-from conftest import FakeStore, make_image, make_skin
+from conftest import FakeStore, make_image, make_skin, make_vault
 
 from norundria_skins import background, imaging, quick, wizard
+from norundria_skins.account import Account
 from norundria_skins.app import App
 from norundria_skins.catalog import Catalog
 from norundria_skins.cli import Console
@@ -206,7 +207,7 @@ def test_own_link_is_left_alone(app, store):
 def test_problems_become_messages(app, store, settings, tmp_path, monkeypatch):
     store.can_write = False
     sender, _ = sender_for(app, Clip(png=make_skin()))
-    assert ":klucz" in sender.send().text
+    assert "klucz dostępu" in sender.send().text and "otworzyć galerię" in sender.send().text
     store.can_write = True
 
     from conftest import encode
@@ -226,12 +227,10 @@ def test_problems_become_messages(app, store, settings, tmp_path, monkeypatch):
 
 
 class KeyedStore(FakeStore):
-    """Jak prawdziwy: może pisać tylko z kluczem."""
-    can_write = property(lambda self: bool(self.token), lambda self, value: None)
+    """Jak prawdziwy: może pisać tylko z kluczem. Na start klucza nie ma."""
 
     def __init__(self):
-        self.token = ""
-        super().__init__()
+        super().__init__(can_write=False)
 
 
 def test_key_typed_in_another_window_is_picked_up(settings, monkeypatch):
@@ -240,11 +239,11 @@ def test_key_typed_in_another_window_is_picked_up(settings, monkeypatch):
     settings = settings.__class__(**{**settings.__dict__, "token": ""})
     store = KeyedStore()
     catalog = Catalog(store, settings.data_dir, Registry(settings.data_dir, settings.repo, settings.branch))
-    app = App(settings, store, catalog, Uploader(settings, store, catalog))
+    app = App(settings, store, catalog, Uploader(settings, store, catalog), vault=make_vault(settings.base_dir))
     sender, _ = sender_for(app, Clip(png=make_skin(seed=11)))
-    assert ":klucz" in sender.send().text
+    assert "klucz dostępu" in sender.send().text
 
-    wizard.set_env_value(settings.env_file, "GITHUB_TOKEN", "github_pat_nowy_klucz_123")  # :klucz w czarnym oknie
+    make_vault(settings.base_dir).save(Account("github_pat_nowy_klucz_123", "Tester"))  # galeria albo :klucz
     outcome = sender.send()
     assert outcome.ok and store.token == app.settings.token == "github_pat_nowy_klucz_123"
 
@@ -253,12 +252,14 @@ def test_nick_typed_in_another_window_is_picked_up(settings, store, monkeypatch)
     monkeypatch.delenv("NORUNDRIA_UPLOADER_NAME", raising=False)
     settings = settings.__class__(**{**settings.__dict__, "uploader_name": ""})
     catalog = Catalog(store, settings.data_dir, Registry(settings.data_dir, settings.repo, settings.branch))
-    app = App(settings, store, catalog, Uploader(settings, store, catalog))
+    vault = make_vault(settings.base_dir)
+    vault.save(Account(store.token, ""))
+    app = App(settings, store, catalog, Uploader(settings, store, catalog), vault=vault)
     sender, _ = sender_for(app, Clip(png=make_skin(seed=12)))
     refused = sender.send()
-    assert not refused.ok and ":nick" in refused.text and not store.files
+    assert not refused.ok and "nick" in refused.text and not store.files
 
-    wizard.set_env_value(settings.env_file, "UPLOADER_NAME", "Kasia")  # :nick w czarnym oknie
+    make_vault(settings.base_dir).save(Account(store.token, "Kasia"))  # nick wpisany w galerii albo :nick
     assert sender.send().ok and app.uploader.settings.uploader_name == "Kasia"
 
 
@@ -331,4 +332,67 @@ def test_shortcut_items_reach_powershell(tmp_path, monkeypatch):
     assert calls[0]["NS_ITEMS"] == "Norundria Skins w tle>w_tle.bat>--cicho>7"
     assert calls[0]["NS_FOLDER"] == str(tmp_path / "Autostart")
     wizard.create_shortcuts(tmp_path)
-    assert calls[1]["NS_ITEMS"].split("|")[2] == "Norundria w tle>w_tle.bat>>7"
+    assert calls[1]["NS_ITEMS"] == "Norundria Skins>galeria.bat>>7|Norundria konsola>start.bat>>1"
+
+
+# ---------------------------------------------------------------- uruchamianie w tle (bez prawdziwych procesów)
+
+class Launcher:
+    """Udawany Windows dla background.launch: ikonka, proces w tle, stan strony i przeglądarka."""
+
+    def __init__(self, monkeypatch, tmp_path, running=False, locked=""):
+        from norundria_skins.web import runner
+
+        (tmp_path / ".env.example").write_text("SKIN_FOLDER=npc\n", encoding="utf-8")
+        self.running, self.started, self.opened, self.boxes, self.said = running, [], [], [], []
+        monkeypatch.setattr(background.sys, "platform", "win32")
+        monkeypatch.setattr(background.tray, "is_running", lambda: self.running)
+        monkeypatch.setattr(background.tray, "message_box", lambda text, error=False: self.boxes.append(text))
+        monkeypatch.setattr(background.subprocess, "Popen", self.popen)
+        monkeypatch.setattr(background.webbrowser, "open", self.opened.append)
+        monkeypatch.setattr(runner, "page_state", lambda port: {"app": "norundria-skins", "locked": locked})
+
+    def popen(self, command, **options):
+        self.started.append(command)
+        self.running = True  # ikonka pojawia się od razu
+
+        class Process:
+            def poll(self):
+                return None
+        return Process()
+
+
+@pytest.mark.parametrize("quiet,gallery,locked,opened", [
+    (False, True, "", True),  # skrót „Norundria Skins”: zawsze galeria
+    (False, False, "", False),  # w_tle.bat z kluczem: tylko ikonka
+    (False, False, "missing", True),  # w_tle.bat bez klucza: galeria, żeby go wpisać
+    (True, False, "missing", False),  # autostart: bez okien (powiadomienie pokaże proces w tle)
+])
+def test_launch_opens_the_gallery_when_needed(tmp_path, monkeypatch, quiet, gallery, locked, opened):
+    launcher = Launcher(monkeypatch, tmp_path, locked=locked)
+    assert background.launch(tmp_path, quiet, launcher.said.append, open_gallery=gallery) == 0
+    assert (tmp_path / ".env").is_file() and launcher.started[0][-2:] == (["--tlo", "--cicho"] if quiet else
+                                                                          ["norundria_skins", "--tlo"])
+    assert launcher.opened == (["http://localhost:8765"] if opened else []) and launcher.boxes == []
+
+
+def test_launch_when_already_running_or_failing(tmp_path, monkeypatch):
+    launcher = Launcher(monkeypatch, tmp_path, running=True)
+    background.launch(tmp_path, False, launcher.said.append, open_gallery=True)
+    assert launcher.opened == ["http://localhost:8765"] and launcher.started == [] and launcher.boxes == []
+    background.launch(tmp_path, False, launcher.said.append)
+    assert "już działa" in launcher.boxes[0] and launcher.started == []
+
+    launcher = Launcher(monkeypatch, tmp_path)
+    monkeypatch.setattr(background, "wait_for", lambda ready, process, seconds=10: False)  # ikonka się nie pojawiła
+    background.launch(tmp_path, False, launcher.said.append, open_gallery=True)
+    assert "Nie udało się uruchomić programu w tle" in launcher.boxes[0] and launcher.opened == []
+
+
+def test_wait_for_returns_as_soon_as_ready():
+    answers = iter([False, False, True])
+
+    class Process:
+        def poll(self):
+            return None
+    assert background.wait_for(lambda: next(answers), Process(), seconds=5)

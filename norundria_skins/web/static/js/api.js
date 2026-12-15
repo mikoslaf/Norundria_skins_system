@@ -1,5 +1,8 @@
 // Rozmowa z serwerem programu (ten sam komputer).
 
+/** Serwer odmówił, bo brakuje klucza albo nicku (403 z polem „locked”): app.js pokazuje ekran powitalny. */
+export const LOCKED_EVENT = "norundria-locked";
+
 export class ApiError extends Error {
   constructor(message, status, data) {
     super(message);
@@ -13,9 +16,10 @@ async function request(path, options) {
   try {
     response = await fetch(path, options);
   } catch {
-    throw new ApiError("Program nie odpowiada. Czy czarne okno jest nadal otwarte?", 0, {});
+    throw new ApiError("Program nie odpowiada. Czy jest uruchomiony (ikonka przy zegarze albo czarne okno)?", 0, {});
   }
   const data = await response.json().catch(() => ({}));
+  if (response.status === 403 && data.locked) window.dispatchEvent(new CustomEvent(LOCKED_EVENT, { detail: data.locked }));
   if (!response.ok) throw new ApiError(data.error || `Błąd ${response.status}`, response.status, data);
   return data;
 }

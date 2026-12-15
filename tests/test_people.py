@@ -3,18 +3,19 @@
 from dataclasses import replace
 
 import pytest
-from conftest import make_skin
+from conftest import make_skin, make_vault
 from fastapi.testclient import TestClient
 from test_cli import Script
 from test_quick import KeyedStore
 
 from norundria_skins import wizard
-from norundria_skins.app import App
+from norundria_skins.account import Account
+from norundria_skins.app import LOCKS, App
 from norundria_skins.catalog import Catalog, Skin
 from norundria_skins.cli import Console
 from norundria_skins.config import load_settings
 from norundria_skins.integrity import Registry
-from norundria_skins.uploader import NO_NICK, UploadError, Uploader
+from norundria_skins.uploader import UploadError, Uploader
 from norundria_skins.web.server import create_app
 
 CLIENT = {"X-Requested-With": "norundria"}
@@ -27,16 +28,18 @@ def clean_environment(monkeypatch):
         monkeypatch.delenv(name, raising=False)
 
 
-def build(settings, store, nick=""):
+def build(settings, store, nick="", vault=None):
     settings = replace(settings, uploader_name=nick)
     catalog = Catalog(store, settings.data_dir, Registry(settings.data_dir, settings.repo, settings.branch))
-    return App(settings, store, catalog, Uploader(settings, store, catalog))
+    return App(settings, store, catalog, Uploader(settings, store, catalog), vault=vault)
 
 
 @pytest.fixture
 def anonymous(settings, store):
     """Klucz jest, nicku brak (np. ustawienia sprzed obowiązkowego nicku)."""
-    return build(settings, store)
+    vault = make_vault(settings.base_dir)
+    vault.save(Account(store.token, ""))
+    return build(settings, store, vault=vault)
 
 
 def client_for(app):
@@ -93,17 +96,17 @@ def test_gallery_gets_person_and_group(settings, store, uploader):
     assert details["group"] == "Tester (ze świata)" and details["source"]["type"] == "world"
 
 
-def test_page_without_nick_explains_and_picks_up_nick_from_console(anonymous, store):
+def test_page_without_nick_asks_for_it_and_picks_up_nick_from_console(anonymous, store):
     client = client_for(anonymous)
     status = client.get("/api/status").json()
-    assert status["can_write"] and status["nick"] == "" and status["problems"] == [NO_NICK]
+    assert status["locked"] == "nick" and status["nick"] == "" and status["message"] == LOCKS["nick"]
     files = {"file": ("straz.png", make_skin(2))}
     refused = client.post("/api/import/file", headers=CLIENT, files=files)
-    assert refused.status_code == 400 and refused.json()["error"] == NO_NICK and not store.files
+    assert refused.status_code == 403 and refused.json()["locked"] == "nick" and not store.files
 
-    wizard.set_env_value(anonymous.settings.env_file, "UPLOADER_NAME", "Kasia")  # :nick w czarnym oknie
+    make_vault(anonymous.settings.base_dir).save(Account(store.token, "Kasia"))  # :nick w konsoli
     status = client.get("/api/status").json()
-    assert status["nick"] == "Kasia" and status["problems"] == []
+    assert status["locked"] == "" and status["nick"] == "Kasia" and status["problems"] == []
     assert client.post("/api/import/file", headers=CLIENT, files=files).status_code == 200
     [skin] = client.get("/api/skins").json()["skins"]
     assert skin["group"] == "Kasia"
@@ -120,7 +123,7 @@ def test_console_asks_for_missing_nick_and_nick_command_changes_it(anonymous):
     assert "Bez nicku nie da się dodawać skinów" in script.text and "nick: Kasia" in script.text
     assert "Nick bez zmian: Kasia" in script.text and "√ Twój nick: Ola" in script.text
     assert anonymous.uploader.settings.uploader_name == anonymous.settings.uploader_name == "Ola"
-    assert load_settings(anonymous.settings.base_dir, environ={}).uploader_name == "Ola"
+    assert anonymous.vault.load() == Account(anonymous.store.token, "Ola")
 
 
 def test_console_without_nick_does_not_send(anonymous, store, tmp_path):
@@ -130,7 +133,8 @@ def test_console_without_nick_does_not_send(anonymous, store, tmp_path):
     console = Console(anonymous, ask=script.ask, say=script.say)
     console.greet()
     console.run()
-    assert "nick: brak" in script.text and f"× {NO_NICK}" in script.text and not store.files
+    assert "nick: brak" in script.text and f"× {LOCKS['nick']} Użyj polecenia :nick." in script.text
+    assert not store.files
     assert "Nick bez zmian." in script.text  # okno zamknięte przy pytaniu o nick nie psuje programu
 
 
@@ -141,15 +145,15 @@ def test_nick_is_not_asked_without_key(settings, store):
     console = Console(app, ask=script.ask, say=script.say)
     console.ensure_nick()
     console.greet()
-    assert "nick" not in script.text and ":klucz" in script.text
+    assert "Podaj swój nick" not in script.text and ":klucz" in script.text
 
 
 def test_key_command_asks_for_nick(settings, monkeypatch):
     monkeypatch.setattr(wizard, "ask_token", lambda *args, **kwargs: "github_pat_" + "C" * 30)
-    app = build(replace(settings, token=""), KeyedStore())
+    app = build(replace(settings, token=""), KeyedStore(), vault=make_vault(settings.base_dir))
     script = Script(":klucz", "Kasia", ":koniec")
     Console(app, ask=script.ask, say=script.say).run()
     assert app.store.can_write and app.uploader.settings.uploader_name == "Kasia"
-    assert "Możesz od razu dodawać skiny" not in script.text and "√ Twój nick: Kasia" in script.text
-    saved = load_settings(app.settings.base_dir, environ={})
-    assert saved.token == app.store.token and saved.uploader_name == "Kasia"
+    assert "√ Twój nick: Kasia" in script.text
+    assert app.vault.load() == Account(app.store.token, "Kasia")
+    assert not app.settings.env_file.exists()  # ani klucz, ani nick nie trafiają do .env

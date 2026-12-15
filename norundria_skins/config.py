@@ -73,6 +73,11 @@ def _read(path: Path) -> str:
         return data.decode("cp1250", errors="replace")
 
 
+def read_env_file(path: Path) -> dict[str, str]:
+    """Same wartości z pliku, bez zmiennych środowiskowych."""
+    return parse_env(_read(path)) if path.is_file() else {}
+
+
 def _flag(values: dict, key: str, default: bool) -> bool:
     raw = values.get(key, "").lower()
     if not raw:

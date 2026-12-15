@@ -100,7 +100,7 @@ def test_bad_inputs(client, store):
     assert response.status_code == 400 and "lokalnej" in response.json()["error"]
     store.can_write = False
     response = client.post("/api/import/file", headers=CLIENT, files={"file": ("a.png", make_skin(5))})
-    assert response.status_code == 400 and "GITHUB_TOKEN" in response.json()["error"]
+    assert response.status_code == 403 and response.json()["locked"] == "missing" and not store.files
 
 
 def pixel_body(image, **extra):

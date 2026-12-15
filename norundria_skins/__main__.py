@@ -1,4 +1,8 @@
-"""Uruchomienie: python -m norundria_skins [--galeria | --w-tle [--cicho]]"""
+"""Uruchomienie: python -m norundria_skins [--galeria | --w-tle [--cicho]]
+
+Bez argumentów: konsola (start.bat). --galeria w Windows: program w tle i od razu strona w przeglądarce,
+bez czarnego okna (galeria.bat, skrót „Norundria Skins”). Klucz i nick wpisuje się wtedy na stronie.
+"""
 
 import argparse
 import sys
@@ -62,13 +66,11 @@ def main(argv: list[str] | None = None) -> int:
         return input(terminal.prompt(question) if colors else question)
 
     if args.w_tle:
-        return background.launch(BASE_DIR, args.cicho, ask, say)
+        return background.launch(BASE_DIR, args.cicho, say)
+    if args.galeria and sys.platform == "win32":
+        return background.launch(BASE_DIR, False, say, open_gallery=True)
 
-    if not (BASE_DIR / ".env").is_file():
-        if sys.stdin.isatty():
-            wizard.first_run(BASE_DIR, ask, say)
-        else:
-            (BASE_DIR / ".env").write_bytes((BASE_DIR / ".env.example").read_bytes())
+    first = wizard.create_env(BASE_DIR)
     try:
         app = build_app(BASE_DIR)
     except ConfigError as error:
@@ -98,7 +100,17 @@ def main(argv: list[str] | None = None) -> int:
     controller = start_tray(app, console)
     if checking:
         checking.join(timeout=3)
+    interactive = sys.stdin.isatty()
+    if first and interactive:
+        say(wizard.WELCOME)
+    console.ensure_key()  # konsola uruchomiona przed galerią: klucz i nick wpisuje się tutaj
     console.ensure_nick()
+    if first and interactive:
+        say("")
+        try:
+            wizard.offer_shortcuts(BASE_DIR, ask, say)
+        except (EOFError, KeyboardInterrupt):
+            say("")
     console.greet()
     if problem:
         say(f"  ! {problem}")

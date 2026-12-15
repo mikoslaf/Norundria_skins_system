@@ -8,27 +8,31 @@ zasada **tylko dodawanie**: niczego nie da się podmienić, a usunięte pliki s�
 
 ## Co potrafi
 
+- **Galeria w przeglądarce** (główna część, tylko na tym komputerze): skiny pogrupowane po osobach, podgląd 3D, dodawanie, edytor skinów (także HD), narzędzia. Otwiera się dwuklikiem, bez czarnego okna.
 - **Konsola:** link albo plik → link z GitHuba w schowku; hurtowa zamiana starych linków w plikach klonów CustomNPC i u NPC postawionych w świecie.
 - **Skrót klawiszowy (Windows):** skopiuj adres obrazka, naciśnij Ctrl+Alt+V → link w schowku. Także w tle, z ikonką przy zegarze.
-- **Pomocnik w przeglądarce** (tylko na tym komputerze): galeria, podgląd 3D, dodawanie, edytor skinów, narzędzia.
 - **Pilnowanie zasady „nic nie znika”:** strażnik w repozytorium, rejestr skinów, przywracanie, kopie zapasowe.
+- **Konto na komputerze:** program działa tylko z kluczem dostępu od administratora. Klucz i nick wpisuje się raz; zapisują się zaszyfrowane (Windows DPAPI), więc w folderze wysłanym komuś innemu klucz się nie odczyta.
 
 ## Dla użytkowników
 
-Pobierz `Norundria_Skins.zip` z zakładki Releases, rozpakuj i uruchom `start.bat`.
+Pobierz `Norundria_Skins.zip` z zakładki Releases, rozpakuj i uruchom `galeria.bat`. W przeglądarce otworzy się ekran powitalny: wpisz klucz od administratora i swój nick. Konsola: `start.bat`.
 Pełna instrukcja: [PORADNIK.md](PORADNIK.md).
 
 ## Dla programisty
 
 ```
 uv run python -m norundria_skins             # konsola (i strona na localhost, ikonka, skrót)
-uv run python -m norundria_skins --w-tle     # to samo bez czarnego okna (Windows)
+uv run python -m norundria_skins --galeria   # w tle, bez czarnego okna, i od razu galeria (Windows)
+uv run python -m norundria_skins --w-tle     # w tle; galeria tylko, gdy brakuje klucza albo nicku (Windows)
 uv run pytest                                # testy; logika edytora wymaga Node.js, bez niego jest pomijana
 uv run python tools/setup_skins_repo.py      # konfiguracja repo skinów (tylko właściciel)
 uv run python tools/test_guard_live.py       # testy na prawdziwym GitHubie, na gałęziach test-*
 uv run python tools/test_upload_live.py
 uv run python tools/test_integrity_live.py
 ```
+
+Klucz i nick: `data\konto.bin` (DPAPI; poza Windows `~/.config/norundria-skins/konto.json`). Zmienne `NORUNDRIA_GITHUB_TOKEN` i `NORUNDRIA_UPLOADER_NAME` mają pierwszeństwo i nigdy nie trafiają do pliku.
 
 Wydanie paczki dla użytkowników: wypchnięcie tagu `v*` (np. `v1.0.0`). Próbne zbudowanie paczki bez publikacji: `gh workflow run release.yml`.
 Ikona: `uv run python tools/make_icon.py`.

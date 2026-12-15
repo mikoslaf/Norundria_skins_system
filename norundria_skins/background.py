@@ -1,8 +1,12 @@
 """Ikonka przy zegarze z menu i skrótem oraz tryb „w tle” (bez czarnego okna).
 
-  --w-tle   uruchamiane z czarnego okna (w_tle.bat): sprawdza ustawienia i startuje proces w tle
+  --galeria uruchamiane ze skrótu „Norundria Skins” (galeria.bat): proces w tle i od razu galeria
+  --w-tle   uruchamiane z w_tle.bat: sprawdza ustawienia i startuje proces w tle
   --tlo     sam proces w tle (bez okna); kończy się z menu ikonki „Zakończ”
   --cicho   bez powiadomienia na start (autostart z Windows)
+
+Nic tu nie pyta w czarnym oknie: klucz i nick wpisuje się na stronie galerii, która sama się otworzy,
+jeśli ich brakuje.
 """
 
 import os
@@ -17,7 +21,7 @@ from pathlib import Path
 import pyperclip
 
 from . import tray, updates, wizard
-from .app import App, build_app, log_error
+from .app import LOCKS, App, build_app, lock_reason, log_error
 from .config import ConfigError, Settings, load_settings
 from .quick import Outcome, QuickSender
 
@@ -125,34 +129,28 @@ class TrayApp:
 
 # ---------------------------------------------------------------- uruchamianie w tle
 
-def launch(base_dir: Path, quiet: bool, ask, say) -> int:
-    """Z czarnego okna: przygotowuje ustawienia i startuje proces w tle. Okno od razu się zamyka."""
+def launch(base_dir: Path, quiet: bool, say, open_gallery: bool = False) -> int:
+    """Z (zminimalizowanego) czarnego okna: startuje proces w tle i otwiera galerię, gdy o nią chodzi
+    albo gdy trzeba w niej wpisać klucz lub nick. Okno od razu się zamyka."""
+    from .web import runner
+
     if sys.platform != "win32":
         say("  × Tryb w tle działa tylko w Windows. Uruchom start.sh.")
         return 1
-    if not (base_dir / ".env").is_file():
-        if quiet or not sys.stdin.isatty():
-            (base_dir / ".env").write_bytes((base_dir / ".env.example").read_bytes())
-        else:
-            tray.show_console()  # skrót uruchamia okno zminimalizowane, a tu trzeba odpowiedzieć na pytania
-            wizard.first_run(base_dir, ask, say)
+    wizard.create_env(base_dir)
     try:
         settings = load_settings(base_dir)
     except ConfigError as error:
         tray.message_box(f"Błąd w pliku .env: {error}\n\nPopraw go (np. w Notatniku) i uruchom program ponownie.",
                          error=True)
         return 0
+    url = runner.url_for(settings.web_port)
     if tray.is_running():
-        if not quiet:
+        if open_gallery:
+            webbrowser.open(url)
+        elif not quiet:
             tray.message_box("Norundria Skins już działa. Ikonka jest przy zegarze (czasem pod strzałką ^).")
         return 0
-    if settings.token and not settings.uploader_name and not quiet and sys.stdin.isatty():
-        tray.show_console()  # nick jest obowiązkowy przy wysyłaniu; bez niego skrót od razu by odmówił
-        say(f"\n  Podaj swój nick. {wizard.NICK_INFO}")
-        try:
-            wizard.set_env_value(settings.env_file, "UPLOADER_NAME", wizard.ask_nick(ask, say))
-        except (EOFError, KeyboardInterrupt, OSError):
-            say("\n  Bez nicku skrót nie doda skinu. Nick wpiszesz w czarnym oknie poleceniem :nick")
     # Nie pythonw ani DETACHED_PROCESS: pośrednik z .venv uruchamia zwykły python.exe, który wtedy dostaje
     # nowe, widoczne czarne okno. CREATE_NO_WINDOW daje konsolę bez okna, także procesom potomnym.
     command = [sys.executable, "-m", "norundria_skins", "--tlo"]
@@ -166,17 +164,31 @@ def launch(base_dir: Path, quiet: bool, ask, say) -> int:
     except OSError:  # zadanie (job) nie pozwala się odłączyć: zwykły start też zwykle przeżyje okno
         process = subprocess.Popen(command, creationflags=flags, **options)
     say("  Uruchamiam Norundria Skins w tle...")
-    deadline = time.monotonic() + 10  # czekamy na ikonkę, żeby błąd nie przeszedł bez słowa
+    if not wait_for(tray.is_running, process):  # czekamy na ikonkę, żeby błąd nie przeszedł bez słowa
+        log = settings.data_dir / "errors.log"
+        tray.message_box(f"Nie udało się uruchomić programu w tle.\nSzczegóły: {log}\n\n"
+                         "Spróbuj uruchomić konsolę (start.bat).", error=True)
+        return 0
+    if open_gallery or not quiet:
+        state: dict = {}
+        # Ikonka powstaje dopiero po starcie strony, więc strona już odpowiada (albo nie ruszyła).
+        wait_for(lambda: state.update(runner.page_state(settings.web_port) or {}) or bool(state), process, 3)
+        if state and (open_gallery or state.get("locked")):  # bez klucza albo nicku: wpisuje się je na stronie
+            webbrowser.open(url)
+    return 0
+
+
+def wait_for(ready: Callable[[], bool], process: subprocess.Popen, seconds: float = 10) -> bool:
+    """Czeka, aż proces w tle będzie gotowy. Gdy sam się zakończy (np. inny proces w tle właśnie startuje),
+    czeka już tylko chwilę."""
+    deadline = time.monotonic() + seconds
     while time.monotonic() < deadline:
-        if tray.is_running():
-            return 0
-        if process.poll() is not None:  # zakończył się: może inny proces w tle właśnie startuje
+        if ready():
+            return True
+        if process.poll() is not None:
             deadline = min(deadline, time.monotonic() + 2)
         time.sleep(0.1)
-    log = settings.data_dir / "errors.log"
-    tray.message_box(f"Nie udało się uruchomić programu w tle.\nSzczegóły: {log}\n\n"
-                     "Spróbuj uruchomić zwykłe okno (start.bat).", error=True)
-    return 0
+    return False
 
 
 def crashed(base_dir: Path, error: BaseException) -> None:
@@ -225,6 +237,10 @@ def run(base_dir: Path, quiet: bool) -> int:
         controller.notify("Skrót nie działa", hotkey_problem, error=True)
     elif problem:
         controller.notify("Strona w przeglądarce nie działa", problem, error=True)
+    elif locked := lock_reason(app):  # także przy autostarcie: bez klucza albo nicku program nic nie zrobi
+        what = "nick" if locked == "nick" else "klucz"
+        controller.notify(f"Norundria Skins czeka na {what}",
+                          f"{LOCKS[locked]} Kliknij to powiadomienie, żeby otworzyć galerię.")
     elif not quiet:
         how = f"Skopiuj adres obrazka i naciśnij {controller.label}." if controller.label else ""
         controller.notify("Norundria Skins działa w tle", f"{how} Menu: ikonka przy zegarze.".strip())

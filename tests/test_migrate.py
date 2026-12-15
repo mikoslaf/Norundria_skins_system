@@ -132,7 +132,7 @@ def test_console_requires_key(settings, store, uploader, clones):
     store.can_write = False
     script = Script(f":migruj {clones}", ":koniec")
     Console(App(settings, store, uploader.catalog, uploader), ask=script.ask, say=script.say).run()
-    assert "GITHUB_TOKEN" in script.text
+    assert "Użyj polecenia :klucz" in script.text
 
 
 def test_console_requires_nick(settings, store, uploader, clones):
