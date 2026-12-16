@@ -122,11 +122,37 @@ th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line
 #toast.show { opacity: 1; }
 #toast.error { border-color: var(--danger); }
 
-.editor { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 20px; align-items: start; }
-@media (max-width: 900px) { .editor { grid-template-columns: minmax(0, 1fr); } }
+main:has(> div > .editor) { max-width: 1720px; } /* edytor: szerzej, żeby obok płótna zmieściły się dwie kolumny */
+.editor { display: grid; grid-template-columns: minmax(0, 1fr) 302px; grid-template-areas: "main side"; gap: 20px; align-items: start; }
+.editor > .main { grid-area: main; min-width: 0; }
+.editor > .side { grid-area: side; }
+.editor > .recolor { grid-area: recolor; position: sticky; top: 72px; max-height: calc(100vh - 88px); overflow-y: auto; }
+/* Zastosuj i Anuluj zawsze widać na dole kolumny, nawet gdy lista grup jest długa. */
+.editor > .recolor > .actions { position: sticky; bottom: -16px; margin: 0 0 -16px; padding: 10px 0 16px; background: var(--panel); border-top: 1px solid var(--line); }
+.editor.recolouring { grid-template-columns: 300px minmax(0, 1fr) 302px; grid-template-areas: "recolor main side"; }
+/* Węższe okno: przebarwianie zajmuje prawą kolumnę, a podgląd i kolory schodzą pod płótno, obok siebie. */
+@media (max-width: 1280px) {
+  .editor.recolouring { grid-template-columns: minmax(0, 1fr) 302px; grid-template-areas: "main recolor" "side recolor"; }
+  .editor.recolouring > .side { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 16px; align-items: start; }
+  .editor.recolouring > .side > * + * { margin-top: 0; }
+}
+@media (max-width: 900px) {
+  .editor, .editor.recolouring { grid-template-columns: minmax(0, 1fr); grid-template-areas: "main" "recolor" "side"; }
+  .editor.recolouring > .side { display: block; }
+  .editor.recolouring > .side > * + * { margin-top: 12px; }
+  .editor > .recolor, .editor > .recolor > .actions { position: static; max-height: none; }
+  .editor > .recolor > .actions { margin: 0; padding: 0; border: 0; }
+}
+.editor .toolbar .save-open { margin-left: auto; }
+.save-dialog { width: min(460px, calc(100vw - 32px)); color: var(--text); padding: 20px 24px; }
+.save-dialog::backdrop { background: rgba(5, 6, 8, .6); }
+.save-dialog h2 { margin: 0 0 12px; font-size: 18px; }
+.save-dialog .between { justify-content: space-between; align-items: flex-start; }
+.save-dialog .close { font-size: 22px; line-height: 1; margin-top: -10px; }
+.save-dialog .result { margin-top: 12px; }
 .editor .toolbar { margin-bottom: 8px; }
 .editor select:disabled { opacity: .5; }
-.editor canvas.board { display: block; width: 100%; height: clamp(360px, calc(100vh - 290px), 900px); background: #0d0e11; border: 1px solid var(--line); border-radius: 10px; touch-action: none; cursor: crosshair; }
+.editor canvas.board { display: block; width: 100%; height: clamp(360px, calc(100vh - 340px), 900px); background: #0d0e11; border: 1px solid var(--line); border-radius: 10px; touch-action: none; cursor: crosshair; }
 .editor canvas.board.panning { cursor: grabbing; }
 .pipette-cursor { position: fixed; left: 0; top: 0; z-index: 30; pointer-events: none; filter: drop-shadow(0 1px 2px rgba(0, 0, 0, .8)); }
 .pipette-cursor svg { display: block; }
@@ -136,8 +162,8 @@ th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line
 .editor .row.center { align-items: center; }
 .editor input[type="color"] { height: 34px; padding: 2px; cursor: pointer; }
 .editor .label { margin: 10px 0 4px; font-size: 13px; }
-.editor .draft-state { margin: 12px 0 0; font-size: 13px; }
-.editor .side > [hidden]:first-child + * { margin-top: 0; }
+.editor .draft-state { margin: 8px 0 0; font-size: 13px; }
+.editor .draft-state + .hint { margin-top: 4px; }
 
 /* Przebarwianie i kolory frakcji (edytor) */
 .recolor { display: grid; gap: 8px; }

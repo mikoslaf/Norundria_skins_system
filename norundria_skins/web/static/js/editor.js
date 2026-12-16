@@ -78,7 +78,7 @@ export async function editorView(root, skinId, status) {
   const pipetteDrop = pipette.querySelector(".drop");
   const context = board.getContext("2d");
   const texture = h("canvas"); // tekstura 1:1, źródło dla płótna i podglądu 3D
-  const viewer = viewerPanel({ width: 320, height: 400, onModel: setModel });
+  const viewer = viewerPanel({ width: 270, height: 340, onModel: setModel });
 
   const toolButtons = TOOLS.map(([id, label, key]) => h("button", {
     type: "button", title: `Skrót: ${key.toUpperCase()}`, "data-tool": id, onclick: () => setTool(id),
@@ -116,6 +116,10 @@ export async function editorView(root, skinId, status) {
     h("option", { value: "classic" }, "Klasyczny (Steve)"), h("option", { value: "slim" }, "Smukły (Alex)"));
   const sizeSelect = h("select", { title: "Większa rozdzielczość to drobniejsze szczegóły", onchange: () => resize(Number(sizeSelect.value)) });
   const saveButton = h("button", { type: "submit", class: "primary", disabled: !status.can_write }, "Zapisz jako nowy skin");
+  const openSaveButton = h("button", {
+    type: "button", class: "primary save-open", title: "Nazwa, folder, model i rozdzielczość, potem zapis (Ctrl+S)",
+    onclick: () => openSave(),
+  }, "Zapisz…");
   const convertButton = h("button", { type: "button", onclick: convert, title: "Doda osobne lewe kończyny i drugą warstwę" }, "Konwertuj do 64×64");
   const resetButton = h("button", { type: "button", onclick: reset }, "Zacznij od oryginału");
   const draftState = h("p", { class: "draft-state muted" }, "Zmiany zapisują się same na tym komputerze.");
@@ -299,6 +303,7 @@ export async function editorView(root, skinId, status) {
     tool = next;
     toolButtons.forEach((button) => button.classList.toggle("active", button.dataset.tool === tool));
     recolor.setActive(tool === "recolor");
+    editorBox.classList.toggle("recolouring", tool === "recolor"); // panel przebarwiania jako kolumna obok płótna
     requestDraw();
   }
 
@@ -526,7 +531,7 @@ export async function editorView(root, skinId, status) {
 
   board.addEventListener("pointerdown", (event) => {
     event.preventDefault();
-    board.focus();
+    board.focus({ preventScroll: true }); // przewinięcie strony przesunęłoby punkt kliknięcia
     board.setPointerCapture(event.pointerId);
     const point = texelAt(event);
     if (spaceHeld || event.button !== 0 || !point) { // przesuwanie widoku
@@ -601,6 +606,11 @@ export async function editorView(root, skinId, status) {
 
   function onKeyDown(event) {
     trackModifiers(event); // Ctrl albo Alt w dół: pipeta, póki są wciśnięte
+    if (saveDialog.open) return; // okienko zapisu: Esc zamyka je samo, skróty edytora czekają
+    if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "s") {
+      event.preventDefault(); // nie „Zapisz stronę” przeglądarki
+      return openSave();
+    }
     if (event.target.closest?.("textarea, select, input:not([type=color]):not([type=checkbox])")) return;
     const key = event.key.toLowerCase();
     if (event.ctrlKey || event.metaKey) {
@@ -688,40 +698,47 @@ export async function editorView(root, skinId, status) {
   // ---------------------------------------------------------------- widok
 
   const separator = () => h("span", { class: "sep" });
-  root.replaceChildren(
-    h("h1", {}, `Edycja: ${skin.name}`),
-    pipette,
-    draftNotice || "",
-    h("div", { class: "editor" },
-      h("div", {},
-        h("div", { class: "toolbar" },
-          toolButtons, separator(), mirrorButton, separator(), undoButton, redoButton, separator(),
-          h("label", {}, gridBox, " Siatka"),
-          h("button", { type: "button", onclick: () => { view.fitted = false; requestDraw(); } }, "Dopasuj widok")),
-        h("div", { class: "toolbar" }, h("span", { class: "muted" }, "Maluj tylko:"), partSelect, faceSelect, layerSelect,
-          brushLabel),
-        board,
-        h("p", { class: "muted hint" },
-          "Kółko myszy: przybliżanie · spacja i przeciąganie: przesuwanie · przytrzymany Ctrl (albo Alt) i klik: pipeta · "
-          + "[ i ]: grubość pędzla w HD · K: przebarwianie. Oryginał się nie zmieni. ", sizeInfo)),
-      h("div", { class: "side" },
-        recolor.element,
-        h("div", { class: "panel" }, viewer.element),
-        h("div", { class: "panel" },
-          h("div", { class: "row center" }, colourInput, colourLabel),
-          h("p", { class: "muted label" }, "Ostatnie kolory"), recentBox,
-          h("p", { class: "muted label" }, "Kolory frakcji"), mainFactions.element,
-          h("p", { class: "muted label" }, "Kolory tego skina"), paletteBox),
-        h("form", { class: "panel", onsubmit: save },
-          status.can_write ? "" : h("p", { class: "error" }, "Teraz nie można zapisać (powód na górze strony). Szkic jest bezpieczny na tym komputerze."),
-          h("label", { class: "field" }, h("span", {}, "Nazwa nowego skina"), nameInput),
-          h("label", { class: "field" }, h("span", {}, "Folder"), folderInput),
-          h("datalist", { id: "editor-folders" }, folderInfo.folders.map((folder) => h("option", { value: folder }))),
-          h("label", { class: "field" }, h("span", {}, "Model"), modelSelect),
-          h("label", { class: "field" }, h("span", {}, "Rozdzielczość (HD: drobniejsze szczegóły)"), sizeSelect),
-          h("div", { class: "actions" }, saveButton, convertButton, resetButton),
-          draftState,
-          result))));
+  // Zapis i ustawienia skina w okienku pod przyciskiem „Zapisz…”, żeby obok płótna był tylko podgląd i kolory.
+  const saveDialog = h("dialog", { class: "panel save-dialog", "aria-label": "Zapis jako nowy skin" },
+    h("form", { onsubmit: save },
+      h("div", { class: "row between" }, h("h2", {}, "Zapis jako nowy skin"),
+        h("button", { type: "button", class: "link close", title: "Zamknij (Esc)", "aria-label": "Zamknij", onclick: () => saveDialog.close() }, "×")),
+      status.can_write ? "" : h("p", { class: "error" }, "Teraz nie można zapisać (powód na górze strony). Szkic jest bezpieczny na tym komputerze."),
+      h("label", { class: "field" }, h("span", {}, "Nazwa nowego skina"), nameInput),
+      h("label", { class: "field" }, h("span", {}, "Folder"), folderInput),
+      h("datalist", { id: "editor-folders" }, folderInfo.folders.map((folder) => h("option", { value: folder }))),
+      h("label", { class: "field" }, h("span", {}, "Model"), modelSelect),
+      h("label", { class: "field" }, h("span", {}, "Rozdzielczość (HD: drobniejsze szczegóły)"), sizeSelect),
+      h("div", { class: "actions" }, saveButton, convertButton, resetButton),
+      result));
+  const editorBox = h("div", { class: "editor" },
+    recolor.element,
+    h("div", { class: "main" },
+      h("div", { class: "toolbar" },
+        toolButtons, separator(), mirrorButton, separator(), undoButton, redoButton, separator(),
+        h("label", {}, gridBox, " Siatka"),
+        h("button", { type: "button", onclick: () => { view.fitted = false; requestDraw(); } }, "Dopasuj widok"),
+        openSaveButton),
+      h("div", { class: "toolbar" }, h("span", { class: "muted" }, "Maluj tylko:"), partSelect, faceSelect, layerSelect,
+        brushLabel),
+      board,
+      draftState,
+      h("p", { class: "muted hint" },
+        "Kółko myszy: przybliżanie · spacja i przeciąganie: przesuwanie · przytrzymany Ctrl (albo Alt) i klik: pipeta · "
+        + "[ i ]: grubość pędzla w HD · K: przebarwianie · Ctrl+S: zapis. Oryginał się nie zmieni. ", sizeInfo)),
+    h("div", { class: "side" },
+      h("div", { class: "panel" }, viewer.element),
+      h("div", { class: "panel" },
+        h("div", { class: "row center" }, colourInput, colourLabel),
+        h("p", { class: "muted label" }, "Ostatnie kolory"), recentBox,
+        h("p", { class: "muted label" }, "Kolory frakcji"), mainFactions.element,
+        h("p", { class: "muted label" }, "Kolory tego skina"), paletteBox)));
+  root.replaceChildren(h("h1", {}, `Edycja: ${skin.name}`), pipette, draftNotice || "", editorBox, saveDialog);
+
+  function openSave() {
+    if (!saveDialog.open) saveDialog.showModal();
+    if (!result.childElementCount) nameInput.focus();
+  }
 
   setTool(tool);
   syncLayout();

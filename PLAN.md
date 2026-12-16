@@ -11,11 +11,12 @@ Ten dokument opisuje, **co** budujemy, **jak** to działa i **w jakiej kolejnoś
 | Temat | Jak jest zbudowane |
 |---|---|
 | Cel | zmiana koloru całej części stroju (np. czerwony płaszcz na niebieski) z zachowanym cieniowaniem i wzorem, bez ręcznego malowania każdego odcienia |
-| Narzędzie | „Przebarwianie” (K) z panelem nad podglądem 3D: klik w kolor zaznacza go z odcieniami (grupa), klik w już zaznaczony wybiera odcień, który dostanie dokładnie nowy kolor (kotwica), Shift+klik odznacza jeden kolor (przy pędzlu: zmazuje), a przytrzymany Ctrl to pipeta nowego koloru. Do „Zastosuj” wszystko jest podglądem na płótnie i w 3D, z przyciemnieniem reszty; „Zastosuj” to jeden krok cofania. Zapis skina czeka, aż przebarwienie zostanie zastosowane albo anulowane (rozdział 11) |
+| Narzędzie | „Przebarwianie” (K) z panelem w osobnej kolumnie (patrz „Układ edytora”): klik w kolor zaznacza go z odcieniami (grupa), klik w już zaznaczony wybiera odcień, który dostanie dokładnie nowy kolor (kotwica), Shift+klik odznacza jeden kolor (przy pędzlu: zmazuje), a przytrzymany Ctrl to pipeta nowego koloru. Do „Zastosuj” wszystko jest podglądem na płótnie i w 3D, z przyciemnieniem reszty; „Zastosuj” to jeden krok cofania. Zapis skina czeka, aż przebarwienie zostanie zastosowane albo anulowane (rozdział 11) |
 | Kolory | OKLCH: kotwica przechodzi dokładnie na nowy kolor, a pozostałe odcienie przesuwają się o tyle samo (odcień obrócony, nasycenie w tej samej proporcji, jasność po krzywej przez czerń, kotwicę i biel). Szare koloryzujemy. Kolor spoza zakresu ekranu traci nasycenie, a nie jasność. Przezroczystość zostaje. Gdy cienie albo światła zleją się w czerń lub biel (nowy kolor prawie czarny albo biały), panel ostrzega i podpowiada |
 | Grupy | kolory łączone, gdy stykają się na tej samej ścianie albo są prawie takie same, a mają podobny odcień i nasycenie (osobno szare). Drobny szum wchłania grupa, która go otacza. Suwak „Zakres” rozluźnia warunki. W HD te same grupy co w 64×64, a ponad 4000 kolorów liczy się na kolorach uśrednionych |
 | Gdzie | „Maluj tylko” (także zestawy: ręce, nogi, tułów i ręce, wszystko bez głowy) i pędzel przebarwiania (maska) ograniczają miejsce zmiany. Lustro i grubość pędzla działają |
 | Pipeta pod Ctrl | przytrzymany Ctrl (albo Alt) w każdym narzędziu: klik pobiera kolor, a po puszczeniu klawisza wraca poprzednie narzędzie. Obok kursora ikonka pipety (Unicode nie ma takiej emotki) z kolorem spod kursora; obrys pod myszą ma wtedy jeden piksel. Puszczenie klawisza poza oknem (np. Alt+Tab) też ją wyłącza |
+| Układ edytora | zapis (nazwa, folder, model, rozdzielczość, „Konwertuj”, „Zacznij od oryginału”) w okienku `<dialog>` pod przyciskiem „Zapisz…” albo Ctrl+S, więc obok płótna zostaje tylko wąska kolumna z podglądem 3D i kolorami. Panel przebarwiania to kolumna po lewej płótna z własnym przewijaniem, a „Zastosuj” i „Anuluj” są przyklejone do jej dołu. Okno do 1280 px: panel po prawej, podgląd i kolory pod płótnem; do 900 px jedna kolumna. Klik w płótno nie przewija już strony (`focus({ preventScroll })`), bo przewinięcie przesuwało trafiony piksel |
 | Kolory frakcji | nazwane kolory (np. „Granat straży”) w panelu kolorów i w przebarwianiu, zapisane na komputerze w `data/kolory_frakcji.json` (`factions.py`, `/api/colours`), więc przetrwają aktualizację programu. Do 60 kolorów, nazwa do 40 znaków; ta sama nazwa (bez względu na wielkość liter) zmienia kolor |
 
 ## Co się zmieniło w wersji 1.11 (naprawa klonów z Mob Clonera)
@@ -809,7 +810,7 @@ Oryginał nigdy się nie zmienia.
 
 **MVP (Faza 6), na komputer:**
 
-- **Układ:** po lewej płótno 2D z teksturą, po prawej podgląd 3D na żywo (odświeżany najwyżej 10 razy na sekundę).
+- **Układ:** płótno 2D z teksturą, obok po prawej wąska kolumna z podglądem 3D na żywo (odświeżany najwyżej 10 razy na sekundę) i kolorami. Od wersji 1.12 formularz zapisu (nazwa, folder, model, rozdzielczość, „Konwertuj”, „Zacznij od oryginału”) jest w okienku pod przyciskiem „Zapisz…” (Ctrl+S), a stan autozapisu pod płótnem. Przy przebarwianiu jego panel to kolumna po lewej płótna z własnym przewijaniem; przy oknie do 1280 px panel zajmuje prawą kolumnę, a podgląd i kolory schodzą pod płótno; do 900 px wszystko jest w jednej kolumnie.
 - **Wybór obszaru:** część ciała, ściana i warstwa (wewnętrzna / zewnętrzna). Wybór podświetla obszar na teksturze i blokuje malowanie poza nim. Domyślnie edytujesz całą teksturę. Od wersji 1.12 także zestawy części (ręce, nogi, tułów i ręce, wszystko bez głowy).
 - **Narzędzia i skróty klawiszowe:**
   - ołówek (B);
@@ -826,7 +827,7 @@ Oryginał nigdy się nie zmienia.
 
 **HD:**
 
-- **Rozdzielczość** w formularzu: 64 ↔ HD 128, 256, 512, 1024 z zachowaniem proporcji (W×W albo W×W/2). Zmiana jest jednym krokiem historii, więc Ctrl+Z ją cofa.
+- **Rozdzielczość** w okienku „Zapisz…”: 64 ↔ HD 128, 256, 512, 1024 z zachowaniem proporcji (W×W albo W×W/2). Zmiana jest jednym krokiem historii, więc Ctrl+Z ją cofa.
   - **Powiększenie** najbliższym sąsiadem: wygląd się nie zmienia, każdy piksel staje się kwadratem k×k.
   - **Zmniejszenie:** z każdego kwadratu zostaje najczęstszy kolor, a wszystkie w pełni przezroczyste piksele liczą się jako jeden kolor. Średnia rozmyłaby krawędzie i zostawiła półprzezroczyste piksele na warstwie bazowej.
 - **Pędzel** (tylko w HD): 1, 2, 4… px aż do skali W/64, wyrównany do siatki swojej wielkości; klawisze `[` i `]`. Największy maluje jak jeden piksel skina 64×64. Każdy piksel pędzla przechodzi przez te same reguły co ołówek (wybór obszaru, lustro, gumka tylko na zewnątrz).

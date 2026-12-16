@@ -207,7 +207,7 @@ Wolisz inny skrót? Wpisz go w ustawieniach, np. `HOTKEY=ctrl+shift+f9` (rozdzia
 | „Źródło to WEBP, zamieniono na PNG” | Strona podała obrazek w innym formacie. Program go poprawił, więc wszystko jest w porządku. |
 | „Źródło to JPEG (kompresja stratna)…” | Obrazek został wysłany, ale JPEG psuje ostrość pikseli. Jeśli masz oryginał PNG, użyj go. |
 | „To nie wygląda na skin Minecrafta… Wysłać mimo to? [t/N]” | Obrazek ma nietypowe wymiary. Wpisz `t`, jeśli to celowe (np. tekstura innego modelu). W innym przypadku naciśnij Enter. |
-| „…CustomNPC na serwerze nie pobierze skina większego niż 2 MB” | Plik jest za duży, więc NPC zostałby w grze bez skina. Program niczego nie wysłał. Zdarza się to tylko przy największych skinach HD (1024 px szerokości) pełnych drobnych szczegółów albo szumu. W edytorze wybierz mniejszą **Rozdzielczość** (rozdział 11) albo uprość obrazek. |
+| „…CustomNPC na serwerze nie pobierze skina większego niż 2 MB” | Plik jest za duży, więc NPC zostałby w grze bez skina. Program niczego nie wysłał. Zdarza się to tylko przy największych skinach HD (1024 px szerokości) pełnych drobnych szczegółów albo szumu. W edytorze w okienku **Zapisz…** wybierz mniejszą **Rozdzielczość** (rozdział 11) albo uprość obrazek. |
 | „Ten link nie prowadzi do obrazka” | Skopiowany został adres strony, na której program nie znalazł obrazka. Kliknij sam obrazek prawym przyciskiem i wybierz **Kopiuj adres obrazu**. |
 | „Link prowadził do strony, użyto obrazka z niej” | Wszystko w porządku: program sam wziął obrazek ze strony. |
 | „…to nie jest plik skina (pewnie podgląd postaci)” | Strona pokazuje tylko obrazek postaci, a nie plik skina. Poszukaj na niej przycisku pobierania skina i skopiuj jego adres. |
@@ -396,7 +396,7 @@ Obok są dane skina. **Dodane przez** to nick osoby, która go dodała. Kliknij 
 Edytor nie zmienia oryginału. Tworzy **kopię**, którą zapisujesz jako **nowy** skin z nowym linkiem.
 
 1. Otwórz skin w galerii i kliknij **Klonuj i edytuj**.
-2. Po lewej stronie jest tekstura do malowania, po prawej podgląd 3D, który zmienia się na bieżąco.
+2. Na środku jest tekstura do malowania, po prawej podgląd 3D, który zmienia się na bieżąco, i kolory.
 3. Jeśli chcesz malować tylko w jednym miejscu, wybierz obok napisu **Maluj tylko** część ciała, ścianę (przód, tył, boki, góra, dół) i warstwę (wewnętrzną albo zewnętrzną). Program nie pozwoli wtedy zamalować niczego obok. Na końcu listy części są też zestawy: **Ręce**, **Nogi**, **Tułów i ręce** oraz **Wszystko bez głowy**.
 4. Wybierz kolor: kliknij duży kolorowy pasek albo któryś z małych kwadratów (ostatnio używane, kolory frakcji i kolory tego skina). Kolor ze skina pobierzesz, gdy przytrzymasz **Ctrl** i klikniesz: obok kursora pojawi się wtedy ikonka pipety z kolorem, który pobierzesz. Po puszczeniu Ctrl dalej malujesz tym samym narzędziem.
 5. Narzędzia (w nawiasie skrót klawiszowy):
@@ -412,9 +412,9 @@ Edytor nie zmienia oryginału. Tworzy **kopię**, którą zapisujesz jako **nowy
    | Cofnij (Ctrl+Z) / Ponów (Ctrl+Y) | cofa albo powtarza ostatnie zmiany |
 
    Kółko myszy przybliża teksturę. Spacja z przeciąganiem myszy ją przesuwa. **Dopasuj widok** przywraca całość.
-6. Gdy skończysz, wpisz po prawej **nazwę nowego skina**, sprawdź folder i model, a potem kliknij **Zapisz jako nowy skin**. Po około 2 sekundach dostaniesz nowy link.
+6. Gdy skończysz, kliknij **Zapisz…** nad teksturą (albo naciśnij **Ctrl+S**). W okienku wpisz **nazwę nowego skina**, sprawdź folder i model, a potem kliknij **Zapisz jako nowy skin**. Po około 2 sekundach dostaniesz nowy link. Okienko zamkniesz krzyżykiem albo klawiszem **Esc**, a praca zostaje w edytorze.
 
-Dodatkowe przyciski:
+Dodatkowe przyciski w okienku **Zapisz…**:
 
 - **Konwertuj do 64×64** pojawia się przy skinach w starym formacie 64×32 (w HD np. **Konwertuj do HD 128×128** przy skinie 128×64). Dodaje osobną lewą rękę i nogę oraz drugą warstwę.
 - **Zacznij od oryginału** porzuca Twoje zmiany.
@@ -423,7 +423,7 @@ Dodatkowe przyciski:
 
 Przebarwianie zmienia kolor całej części stroju naraz, np. czerwony płaszcz na niebieski. Jasne miejsca zostają jasne, a ciemne ciemne, więc cieniowanie i wzory się nie psują.
 
-1. Kliknij **Przebarwianie** albo naciśnij **K**. Nad podglądem 3D pojawi się panel.
+1. Kliknij **Przebarwianie** albo naciśnij **K**. Po lewej stronie tekstury pojawi się panel. W węższym oknie panel jest po prawej, a podgląd 3D i kolory schodzą pod teksturę. Przyciski **Zastosuj** i **Anuluj** są zawsze na dole panelu.
 2. Kliknij kolor na skinie, np. na płaszczu. Program zaznaczy go razem z jego jaśniejszymi i ciemniejszymi odcieniami, a resztę skina przyciemni, żeby było widać, co się zmieni. Zamiast klikać, możesz wybrać grupę z listy **Grupy kolorów skina**. Najechanie na grupę pokazuje ją na skinie. Każdy kolejny klik dodaje następne kolory.
 3. Wybierz **Nowy kolor**: kliknij pasek w panelu, kolor frakcji albo kolor na skinie z przytrzymanym Ctrl (pipeta). Kliknięty odcień dostanie dokładnie ten kolor, a pozostałe zmienią się o tyle samo. Na płótnie i w 3D od razu widać, jak to będzie wyglądać.
 4. Kliknij **Zastosuj** albo naciśnij **Enter**. Całe przebarwienie to jeden krok, więc **Ctrl+Z** cofa je w całości. **Anuluj** (Esc) porzuca podgląd.
@@ -457,14 +457,14 @@ Kliknięcie koloru frakcji ustawia go jako kolor do malowania, a w przebarwianiu
 
 Skin HD ma więcej pikseli niż zwykły, np. 128×128 zamiast 64×64. W grze postać jest tak samo duża, ale można na niej namalować drobniejsze szczegóły.
 
-- **Zwykły skin na HD:** po prawej w polu **Rozdzielczość** wybierz np. **HD 128×128**. Wygląd się nie zmieni: każdy piksel stanie się kwadratem 2×2 (w 256×256 kwadratem 4×4 i tak dalej), który możesz potem malować dokładniej.
+- **Zwykły skin na HD:** w okienku **Zapisz…** w polu **Rozdzielczość** wybierz np. **HD 128×128**. Wygląd się nie zmieni: każdy piksel stanie się kwadratem 2×2 (w 256×256 kwadratem 4×4 i tak dalej), który możesz potem malować dokładniej.
 - **HD na mniejszy:** wybierz mniejszą rozdzielczość. Z każdego kwadratu zostanie najczęstszy kolor, więc drobne szczegóły mogą zniknąć. Zmianę cofniesz klawiszami **Ctrl+Z**.
 - **Pędzel:** w HD obok wyboru obszaru jest pole **Pędzel**, czyli grubość ołówka i gumki. Zmienisz ją też klawiszami **[** i **]**. Największy pędzel maluje tak, jak jeden piksel zwykłego skina. Grubsze linie siatki pokazują piksele zwykłego skina, gdy przybliżysz widok.
 - **Rozmiar pliku:** CustomNPC na serwerze nie pobierze skina, którego plik ma ponad 2 MB, więc program takiego skina nie wyśle. Skin do 512×512 zawsze się w tym mieści, a 1024×1024 zwykle też. Za duże bywają obrazki pełne drobnego szumu, np. przerobione zdjęcia.
 
 ### Autozapis: praca nie przepadnie
 
-Każda zmiana zapisuje się sama w ciągu pół sekundy, także w trakcie długiego malowania, i to w dwóch miejscach: w pliku na dysku (folder `data\szkice` w folderze programu) i w przeglądarce. Pod przyciskami widać, kiedy był ostatni zapis, np. „✓ Szkic zapisany na tym komputerze o 14:05:12”.
+Każda zmiana zapisuje się sama w ciągu pół sekundy, także w trakcie długiego malowania, i to w dwóch miejscach: w pliku na dysku (folder `data\szkice` w folderze programu) i w przeglądarce. Pod teksturą widać, kiedy był ostatni zapis, np. „✓ Szkic zapisany na tym komputerze o 14:05:12”.
 
 Dzięki temu praca przetrwa zamknięcie karty albo przeglądarki, zamknięcie programu, a nawet nagłe wyłączenie komputera. Przepadnie najwyżej ostatnia sekunda pracy. Gdy znów otworzysz edytor tego skina, zobaczysz napis „Przywrócono niezapisany szkic z …”. Niedokończone szkice widać też w galerii (rozdział 8), a konsola przypomina o nich przy starcie.
 
