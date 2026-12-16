@@ -398,7 +398,7 @@ Edytor nie zmienia oryginału. Tworzy **kopię**, którą zapisujesz jako **nowy
 1. Otwórz skin w galerii i kliknij **Klonuj i edytuj**.
 2. Po lewej stronie jest tekstura do malowania, po prawej podgląd 3D, który zmienia się na bieżąco.
 3. Jeśli chcesz malować tylko w jednym miejscu, wybierz obok napisu **Maluj tylko** część ciała, ścianę (przód, tył, boki, góra, dół) i warstwę (wewnętrzną albo zewnętrzną). Program nie pozwoli wtedy zamalować niczego obok. Na końcu listy części są też zestawy: **Ręce**, **Nogi**, **Tułów i ręce** oraz **Wszystko bez głowy**.
-4. Wybierz kolor: kliknij duży kolorowy pasek albo któryś z małych kwadratów (ostatnio używane, kolory frakcji i kolory tego skina).
+4. Wybierz kolor: kliknij duży kolorowy pasek albo któryś z małych kwadratów (ostatnio używane, kolory frakcji i kolory tego skina). Kolor ze skina pobierzesz, gdy przytrzymasz **Ctrl** i klikniesz: obok kursora pojawi się wtedy ikonka pipety z kolorem, który pobierzesz. Po puszczeniu Ctrl dalej malujesz tym samym narzędziem.
 5. Narzędzia (w nawiasie skrót klawiszowy):
 
    | Narzędzie | Do czego służy |
@@ -406,7 +406,7 @@ Edytor nie zmienia oryginału. Tworzy **kopię**, którą zapisujesz jako **nowy
    | Ołówek (B) | maluje pojedyncze piksele (w HD także grubiej, patrz niżej) |
    | Gumka (E) | usuwa piksele, tylko na warstwie zewnętrznej |
    | Wiadro (G) | wypełnia obszar w jednym kolorze, nie wychodząc poza jedną ścianę |
-   | Pipeta (I, albo Alt+klik) | pobiera kolor ze skina |
+   | Pipeta (I, albo przytrzymany Ctrl lub Alt) | pobiera kolor ze skina; przytrzymany Ctrl włącza ją tylko na czas trzymania, w każdym narzędziu |
    | Przebarwianie (K) | zmienia kolor całej części stroju i zostawia cieniowanie (opis niżej) |
    | Lustro (M) | to, co malujesz po jednej stronie postaci, pojawia się też po drugiej |
    | Cofnij (Ctrl+Z) / Ponów (Ctrl+Y) | cofa albo powtarza ostatnie zmiany |
@@ -425,7 +425,7 @@ Przebarwianie zmienia kolor całej części stroju naraz, np. czerwony płaszcz 
 
 1. Kliknij **Przebarwianie** albo naciśnij **K**. Nad podglądem 3D pojawi się panel.
 2. Kliknij kolor na skinie, np. na płaszczu. Program zaznaczy go razem z jego jaśniejszymi i ciemniejszymi odcieniami, a resztę skina przyciemni, żeby było widać, co się zmieni. Zamiast klikać, możesz wybrać grupę z listy **Grupy kolorów skina**. Najechanie na grupę pokazuje ją na skinie. Każdy kolejny klik dodaje następne kolory.
-3. Wybierz **Nowy kolor**: kliknij pasek w panelu, kolor frakcji albo kolor na skinie z wciśniętym Alt. Kliknięty odcień dostanie dokładnie ten kolor, a pozostałe zmienią się o tyle samo. Na płótnie i w 3D od razu widać, jak to będzie wyglądać.
+3. Wybierz **Nowy kolor**: kliknij pasek w panelu, kolor frakcji albo kolor na skinie z przytrzymanym Ctrl (pipeta). Kliknięty odcień dostanie dokładnie ten kolor, a pozostałe zmienią się o tyle samo. Na płótnie i w 3D od razu widać, jak to będzie wyglądać.
 4. Kliknij **Zastosuj** albo naciśnij **Enter**. Całe przebarwienie to jeden krok, więc **Ctrl+Z** cofa je w całości. **Anuluj** (Esc) porzuca podgląd.
 
 Jak zaznaczyć dokładnie to, co trzeba:
@@ -433,14 +433,14 @@ Jak zaznaczyć dokładnie to, co trzeba:
 | Chcesz | Zrób tak |
 |---|---|
 | mniej albo więcej podobnych odcieni w grupie | przesuń suwak **Zakres**: w lewo grupy są mniejsze, w prawo większe |
-| zostawić jeden kolor bez zmiany | kliknij go na skinie z wciśniętym Ctrl albo kliknij go na pasku **Zaznaczone** |
-| żeby inny odcień dostał dokładnie nowy kolor | kliknij go z wciśniętym Shift, na skinie albo na pasku (ma wtedy obwódkę) |
+| zostawić jeden kolor bez zmiany | kliknij go z wciśniętym Shift, na skinie albo na pasku **Zaznaczone**. Drugi taki klik znowu go zmienia |
+| żeby inny odcień dostał dokładnie nowy kolor | kliknij go, gdy jest już zaznaczony, na skinie albo na pasku (ma wtedy obwódkę) |
 | zmienić tylko jedną część ciała | wybierz ją w **Maluj tylko**, np. **Tułów i ręce**. Kolory poza wyborem się nie zmienią |
-| zmienić tylko wybrane miejsce, np. jeden rękaw | kliknij **Pędzel** w panelu i pomaluj to miejsce, potem wróć do **Wybieraj kolory** i zaznacz kolory. Zmieni się tylko pomalowane miejsce. Z wciśniętym Ctrl pędzel zmazuje. Lustro i grubość pędzla działają jak przy ołówku |
+| zmienić tylko wybrane miejsce, np. jeden rękaw | kliknij **Pędzel** w panelu i pomaluj to miejsce, potem wróć do **Wybieraj kolory** i zaznacz kolory. Zmieni się tylko pomalowane miejsce. Z wciśniętym Shift pędzel zmazuje. Lustro i grubość pędzla działają jak przy ołówku |
 
 - **Dopracuj** zmienia odcień, nasycenie, jasność i kontrast wszystkich zaznaczonych kolorów. **Koloryzuj** daje im jeden wspólny odcień, co przydaje się przy częściach wielobarwnych. **Wyzeruj** ustawia suwaki z powrotem.
 - Szare, białe i czarne części też da się przebarwić. Dostaną nowy kolor, a cieniowanie zostanie.
-- Gdy nowy kolor jest prawie czarny albo prawie biały, część odcieni może zlać się w jeden kolor i panel to pokaże. Wybierz wtedy trochę jaśniejszy (albo ciemniejszy) kolor albo kliknij z Shift najciemniejszy (albo najjaśniejszy) kolor na pasku **Zaznaczone**, żeby to on dostał nowy kolor.
+- Gdy nowy kolor jest prawie czarny albo prawie biały, część odcieni może zlać się w jeden kolor i panel to pokaże. Wybierz wtedy trochę jaśniejszy (albo ciemniejszy) kolor albo kliknij najciemniejszy (albo najjaśniejszy) kolor na pasku **Zaznaczone**, żeby to on dostał nowy kolor.
 - **Przyciemnij resztę** możesz wyłączyć, gdy chcesz widzieć cały skin.
 - Dopóki przebarwienie czeka na **Zastosuj**, skina nie da się zapisać. Program o tym przypomni, także gdy przełączysz się na inne narzędzie.
 

@@ -22,10 +22,10 @@ const SLIDERS = [
   ["contrast", "Kontrast", 50, 200, (value) => `${value}%`],
 ];
 const HINTS = {
-  pick: "Klik: zaznacz kolor razem z jego odcieniami · Ctrl+klik: odznacz jeden kolor · "
-    + "Shift+klik: ten odcień dostanie dokładnie nowy kolor · Alt+klik: pobierz nowy kolor ze skina.",
+  pick: "Klik: zaznacz kolor razem z jego odcieniami · klik w zaznaczony: ten odcień dostanie dokładnie nowy kolor · "
+    + "Shift+klik: odznacz jeden kolor · przytrzymany Ctrl: pipeta (nowy kolor ze skina).",
   brush: "Maluj tam, gdzie kolor ma się zmienić; poza pomalowanym miejscem nic się nie zmieni · "
-    + "Ctrl: zmazywanie · Lustro i grubość pędzla ([ i ]) działają.",
+    + "Shift: zmazywanie · przytrzymany Ctrl: pipeta · Lustro i grubość pędzla ([ i ]) działają.",
 };
 
 function paintFlags(canvas, flags, width, height, colour, inverted) {
@@ -257,9 +257,9 @@ export function recolorTool(editor) {
     warning.hidden = !changes || (!dark && collapsed.light < COLLAPSE_WARNING);
     warning.textContent = dark
       ? "Ciemniejsze odcienie zleją się w czerń i zniknie cieniowanie. Wybierz trochę jaśniejszy kolor albo kliknij "
-        + "z Shift najciemniejszy kolor na pasku, żeby to on dostał nowy kolor."
+        + "najciemniejszy kolor na pasku, żeby to on dostał nowy kolor."
       : "Jaśniejsze odcienie zleją się w biel i zniknie cieniowanie. Wybierz trochę ciemniejszy kolor albo kliknij "
-        + "z Shift najjaśniejszy kolor na pasku, żeby to on dostał nowy kolor.";
+        + "najjaśniejszy kolor na pasku, żeby to on dostał nowy kolor.";
   }
 
   function renderChosen() {
@@ -273,10 +273,12 @@ export function recolorTool(editor) {
     chosenBox.replaceChildren(...shown.map((value) => {
       const hex = toHex(value);
       const off = excluded.has(value);
+      const hint = off ? "Odznaczony, nie zmieni się. Kliknij, żeby znowu go zmieniać."
+        : value === anchor ? "Ten odcień dostanie dokładnie nowy kolor. Shift+klik: nie zmieniaj go."
+          : "Kliknij: ten odcień dostanie dokładnie nowy kolor. Shift+klik: nie zmieniaj go.";
       return h("button", {
         type: "button", class: `swatch${off ? " off" : ""}${value === anchor ? " anchor" : ""}`, style: `background:${hex}`,
-        title: `${hex}${value === anchor ? " — ten odcień dostanie dokładnie nowy kolor" : ""}. `
-          + (off ? "Kliknij, żeby znowu go zmieniać." : "Kliknij, żeby go nie zmieniać. Shift+klik: ten odcień dostanie nowy kolor."),
+        title: `${hex}. ${hint}`,
         "aria-label": `Kolor ${hex}${off ? " (odznaczony)" : ""}`,
         onclick: (event) => toggleColour(value, event.shiftKey),
       });
@@ -334,13 +336,28 @@ export function recolorTool(editor) {
     seeds.push(value);
   }
 
-  function toggleColour(value, makeAnchor) {
-    flush();
-    if (makeAnchor) {
-      excluded.delete(value);
+  /** Klik w kolor: niezaznaczony zaznacza z grupą, odznaczony znowu zaznacza, zaznaczony robi kotwicą. */
+  function pickShade(value) {
+    if (excluded.delete(value)) return;
+    const group = info.groupOf.get(value);
+    if (group !== undefined && seeds.some((seed) => info.groupOf.get(seed) === group)) {
       seeds = [value, ...seeds.filter((seed) => seed !== value)];
-    } else if (excluded.has(value)) excluded.delete(value);
-    else excluded.add(value);
+    } else addSeed(value);
+  }
+
+  /** Shift+klik: jeden kolor bez zmiany albo z powrotem do zmiany. false, gdy nie był zaznaczony. */
+  function toggleExcluded(value) {
+    if (excluded.delete(value)) return true;
+    if (!chosen.has(value)) return false;
+    excluded.add(value);
+    return true;
+  }
+
+  /** Klik na pasku zaznaczonych (tak samo jak na skinie). */
+  function toggleColour(value, shift) {
+    flush();
+    if (shift) toggleExcluded(value);
+    else pickShade(value);
     invalidate("chosen");
   }
 
@@ -395,20 +412,18 @@ export function recolorTool(editor) {
 
   // ---------------------------------------------------------------- mysz na płótnie
 
+  /** Klik na płótnie (Ctrl i Alt są pipetą i tu nie docierają). */
   function pointerDown(point, event) {
-    if (mode === "brush") return startBrush(point, event.ctrlKey || event.metaKey);
+    if (mode === "brush") return startBrush(point, event.shiftKey);
     flush(); // grupy muszą być aktualne
     const buffer = editor.buffer();
     const index = point[1] * buffer.width + point[0];
     const value = buffer.pixels[index];
     if (alphaOf(value) === 0) return toast("Ten piksel jest przezroczysty.");
     if (!scope[index]) return toast("To miejsce jest poza wybranym obszarem („Maluj tylko”).");
-    if (event.ctrlKey || event.metaKey) {
-      if (!chosen.has(value)) return toast("Ten kolor nie jest zaznaczony.");
-      excluded.add(value);
-    } else if (event.shiftKey && chosen.has(value)) {
-      seeds = [value, ...seeds.filter((seed) => seed !== value)];
-    } else addSeed(value);
+    if (event.shiftKey) {
+      if (!toggleExcluded(value)) return toast("Ten kolor nie jest zaznaczony.");
+    } else pickShade(value);
     invalidate("chosen");
   }
 

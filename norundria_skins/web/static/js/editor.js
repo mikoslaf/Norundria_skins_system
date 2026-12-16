@@ -20,6 +20,13 @@ const TOOLS = [["pencil", "Ołówek", "b"], ["eraser", "Gumka", "e"], ["fill", "
   ["recolor", "Przebarwianie", "k"]];
 const COLOURS_KEY = "norundria:kolory";
 const MAX_ZOOM = 64;
+// Pipeta przy kursorze (Unicode nie ma takiej emotki): czubek w stronę kursora, w rurce kolor spod kursora.
+const PIPETTE_ICON = '<svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true">'
+  + '<g transform="rotate(45 12 12)" stroke="#13151a" stroke-width="1.2" stroke-linejoin="round">'
+  + '<rect x="9" y="0.5" width="6" height="6.5" rx="3" fill="#e9ebef"/>'
+  + '<rect x="7.5" y="6.5" width="9" height="2.2" rx="1.1" fill="#9aa4b2"/>'
+  + '<path d="M9.6 8.7H14.4V17L12 23L9.6 17Z" fill="#e9ebef"/>'
+  + '<path class="drop" d="M10.6 11.4H13.4V16.8L12 20.4L10.6 16.8Z" fill="none" stroke="none"/></g></svg>';
 
 function stored(key) {
   try {
@@ -56,6 +63,8 @@ export async function editorView(root, skinId, status) {
   let previous = null; // ostatni punkt pociągnięcia
   let panning = null;
   let spaceHeld = false;
+  let picking = false; // przytrzymany Ctrl albo Alt: klik pobiera kolor (pipeta tylko na czas trzymania)
+  let pointer = null; // ostatnie położenie myszy nad płótnem, dla ikonki pipety
   let frame = null;
   let previewTimer = null;
   let paletteTimer = null;
@@ -64,6 +73,9 @@ export async function editorView(root, skinId, status) {
   // ---------------------------------------------------------------- elementy
 
   const board = h("canvas", { class: "board", tabindex: "0", "aria-label": "Tekstura skina" });
+  const pipette = h("div", { class: "pipette-cursor", hidden: true, title: "" });
+  pipette.innerHTML = PIPETTE_ICON;
+  const pipetteDrop = pipette.querySelector(".drop");
   const context = board.getContext("2d");
   const texture = h("canvas"); // tekstura 1:1, źródło dla płótna i podglądu 3D
   const viewer = viewerPanel({ width: 320, height: 400, onModel: setModel });
@@ -247,11 +259,12 @@ export async function editorView(root, skinId, status) {
         context.lineWidth = 2;
         context.strokeRect(x * zoom, y * zoom, across * zoom, down * zoom);
       };
-      const size = tool === "pencil" || tool === "eraser" || recolor.brushing() ? brushSize : 1;
+      const sampling = picksColour();
+      const size = !sampling && (tool === "pencil" || tool === "eraser" || recolor.brushing()) ? brushSize : 1;
       const [left, top] = brushCorner(hover, size);
       outline(left, top, size, size, "#ffffff");
-      const first = mirrored && mirrorPoint(layout, left, top);
-      const last = mirrored && mirrorPoint(layout, left + size - 1, top + size - 1);
+      const first = mirrored && !sampling && mirrorPoint(layout, left, top);
+      const last = mirrored && !sampling && mirrorPoint(layout, left + size - 1, top + size - 1);
       if (first && last) {
         outline(Math.min(first[0], last[0]), Math.min(first[1], last[1]),
           Math.abs(first[0] - last[0]) + 1, Math.abs(first[1] - last[1]) + 1, "#e3b341");
@@ -426,6 +439,28 @@ export async function editorView(root, skinId, status) {
     if (tool === "picker") setTool("pencil");
   }
 
+  /** Czy klik pobierze kolor: narzędzie Pipeta albo przytrzymany Ctrl lub Alt (w każdym narzędziu). */
+  const picksColour = () => picking || tool === "picker";
+
+  function setPicking(on) {
+    if (on === picking) return;
+    picking = on;
+    updatePipette();
+    requestDraw(); // obrys pod myszą: jeden piksel zamiast pędzla
+  }
+
+  const trackModifiers = (event) => setPicking(Boolean(event.ctrlKey || event.metaKey || event.altKey));
+
+  /** Ikonka pipety obok kursora, gdy klik pobierze kolor; w rurce kolor, który zostanie pobrany. */
+  function updatePipette() {
+    const show = Boolean(pointer && hover) && picksColour() && !panning && !spaceHeld;
+    pipette.hidden = !show;
+    if (!show) return;
+    pipette.style.transform = `translate(${Math.round(pointer.x + 6)}px, ${Math.round(pointer.y - 30)}px)`;
+    const value = buffer.pixels[hover[1] * buffer.width + hover[0]];
+    pipetteDrop.setAttribute("fill", alphaOf(value) ? toHex(value) : "none");
+  }
+
   /** Zmiana całego obrazu (konwersja, rozdzielczość, powrót do oryginału), którą też da się cofnąć. */
   function replaceImage(next) {
     history.push({ replaced: true, before: buffer, after: next });
@@ -497,9 +532,11 @@ export async function editorView(root, skinId, status) {
     if (spaceHeld || event.button !== 0 || !point) { // przesuwanie widoku
       panning = { x: event.clientX - view.x, y: event.clientY - view.y };
       board.classList.add("panning");
+      updatePipette();
       return;
     }
-    if (event.altKey || tool === "picker") return pick(point);
+    trackModifiers(event);
+    if (picksColour()) return pick(point);
     if (tool === "recolor") return recolor.pointerDown(point, event);
     stroke = new Stroke(buffer);
     if (tool === "fill") {
@@ -527,6 +564,9 @@ export async function editorView(root, skinId, status) {
       hover = point;
       requestDraw();
     }
+    pointer = { x: event.clientX, y: event.clientY };
+    trackModifiers(event);
+    updatePipette();
     recolor.pointerMove(point);
     if (!stroke) return;
     if (point) paintTo(point);
@@ -535,13 +575,19 @@ export async function editorView(root, skinId, status) {
 
   const release = () => {
     panning = null;
+    updatePipette();
     if (!spaceHeld) board.classList.remove("panning");
     recolor.pointerUp();
     if (stroke) finishStroke();
   };
   board.addEventListener("pointerup", release);
   board.addEventListener("pointercancel", release);
-  board.addEventListener("pointerleave", () => { hover = null; requestDraw(); });
+  board.addEventListener("pointerleave", () => {
+    hover = null;
+    pointer = null;
+    updatePipette();
+    requestDraw();
+  });
   board.addEventListener("contextmenu", (event) => event.preventDefault());
 
   board.addEventListener("wheel", (event) => {
@@ -554,6 +600,7 @@ export async function editorView(root, skinId, status) {
   }, { passive: false });
 
   function onKeyDown(event) {
+    trackModifiers(event); // Ctrl albo Alt w dół: pipeta, póki są wciśnięte
     if (event.target.closest?.("textarea, select, input:not([type=color]):not([type=checkbox])")) return;
     const key = event.key.toLowerCase();
     if (event.ctrlKey || event.metaKey) {
@@ -564,6 +611,7 @@ export async function editorView(root, skinId, status) {
       if (!hover && document.activeElement !== board) return;
       spaceHeld = true;
       board.classList.add("panning");
+      updatePipette();
     } else if (event.altKey) {
       if (!hover) return;
     } else if (recolor.active && key === "escape") {
@@ -586,10 +634,12 @@ export async function editorView(root, skinId, status) {
   }
 
   function onKeyUp(event) {
+    trackModifiers(event);
     if (event.key === "Alt" && hover) event.preventDefault(); // nie otwieraj menu przeglądarki
     if (event.code !== "Space") return;
     spaceHeld = false;
     if (!panning) board.classList.remove("panning");
+    updatePipette();
   }
 
   // ---------------------------------------------------------------- zapis
@@ -640,6 +690,7 @@ export async function editorView(root, skinId, status) {
   const separator = () => h("span", { class: "sep" });
   root.replaceChildren(
     h("h1", {}, `Edycja: ${skin.name}`),
+    pipette,
     draftNotice || "",
     h("div", { class: "editor" },
       h("div", {},
@@ -651,7 +702,7 @@ export async function editorView(root, skinId, status) {
           brushLabel),
         board,
         h("p", { class: "muted hint" },
-          "Kółko myszy: przybliżanie · spacja i przeciąganie: przesuwanie · Alt+klik: pobranie koloru · "
+          "Kółko myszy: przybliżanie · spacja i przeciąganie: przesuwanie · przytrzymany Ctrl (albo Alt) i klik: pipeta · "
           + "[ i ]: grubość pędzla w HD · K: przebarwianie. Oryginał się nie zmieni. ", sizeInfo)),
       h("div", { class: "side" },
         recolor.element,
@@ -694,6 +745,8 @@ export async function editorView(root, skinId, status) {
   observer.observe(board);
   document.addEventListener("keydown", onKeyDown);
   document.addEventListener("keyup", onKeyUp);
+  const onBlur = () => setPicking(false); // np. Alt+Tab: puszczonego Ctrl okno już nie zobaczy
+  window.addEventListener("blur", onBlur);
   document.addEventListener("visibilitychange", onVisibility);
   window.addEventListener("beforeunload", onBeforeUnload);
   window.addEventListener("pagehide", onPageHide);
@@ -704,6 +757,7 @@ export async function editorView(root, skinId, status) {
     observer.disconnect();
     document.removeEventListener("keydown", onKeyDown);
     document.removeEventListener("keyup", onKeyUp);
+    window.removeEventListener("blur", onBlur);
     document.removeEventListener("visibilitychange", onVisibility);
     window.removeEventListener("beforeunload", onBeforeUnload);
     window.removeEventListener("pagehide", onPageHide);
