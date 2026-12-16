@@ -143,7 +143,7 @@ def test_console_requires_nick(settings, store, uploader, clones):
     before = snapshot(clones)
     script = Script(f":migruj {clones}", ":koniec")
     Console(App(settings, store, uploader.catalog, uploader), ask=script.ask, say=script.say).run()
-    assert ":nick" in script.text and snapshot(clones) == before and not store.files
+    assert "Podaj jeszcze swój nick" in script.text and snapshot(clones) == before and not store.files
 
 
 def test_silent_server_is_not_called_dead(settings, store, uploader, clones):

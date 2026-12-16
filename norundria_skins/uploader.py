@@ -16,7 +16,7 @@ from .naming import jsdelivr_link, normalize_folder, raw_link, skin_path, slug_f
 
 NO_KEY = "Brak klucza dostępu. Wpisz go na stronie galerii albo w konsoli poleceniem :klucz"
 NO_NICK = ("Bez nicku nie można dodawać skinów: zapisuje się przy każdym skinie, a galeria grupuje po nim skiny. "
-           "Podaj go na stronie galerii albo w konsoli poleceniem :nick")
+           "Podaj go na stronie galerii albo w konsoli (program sam o niego zapyta).")
 _REFRESH_AGE = 15  # sekundy: tyle ufamy liście plików; kolizję i tak wykryje GitHub
 
 

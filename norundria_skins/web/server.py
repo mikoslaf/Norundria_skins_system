@@ -114,7 +114,7 @@ class FactionList(BaseModel):
 
 
 class AccountForm(BaseModel):
-    token: str = Field("", max_length=500)  # pusty: zostaje zapisany klucz (zmiana samego nicku)
+    token: str = Field("", max_length=500)  # pusty: zostaje zapisany klucz (dopisanie brakującego nicku)
     nick: str = Field("", max_length=200)
     shortcuts: bool = False
 
@@ -313,10 +313,12 @@ def create_app(app: App) -> FastAPI:
 
     @api.post("/api/account")
     def account_save(body: AccountForm):
-        """Ekran powitalny i zmiana konta. Klucz najpierw sprawdzamy na GitHubie, potem zapisujemy
-        w pliku konta (zaszyfrowanym). Pusty klucz zmienia tylko nick, jeśli zapisany klucz działa."""
+        """Ekran powitalny i zmiana klucza. Klucz najpierw sprawdzamy na GitHubie, potem zapisujemy
+        w pliku konta (zaszyfrowanym). Nick przyjmujemy tylko wtedy, gdy jeszcze go nie ma: zapisany
+        zostaje bez zmian, cokolwiek przyjdzie w formularzu."""
         locked = current_lock()
-        nick = wizard.clean_name(body.nick)
+        current = uploader.settings.uploader_name
+        nick = current or wizard.clean_name(body.nick)
         token = wizard.clean_token(body.token)
         if not nick:
             return error(400, "Podaj swój nick.", field="nick")
@@ -327,10 +329,12 @@ def create_app(app: App) -> FastAPI:
                 checked = wizard.check_token(settings.repo, settings.branch, token)
             except GitHubError as exc:  # bez internetu 503: klucz może być dobry, spróbuj później
                 return error(503 if exc.status is None else 400, str(exc), field="token")
-            save_account(app, token, nick)
+            save_account(app, token, None if current else nick)
             app.store.token_expiration = checked.token_expiration
-        elif locked in ("", "nick"):
+        elif locked == "nick":
             save_account(app, nick=nick)
+        elif locked == "":
+            pass  # nick już jest, a klucza nikt nie zmienia: nie ma czego zapisać
         else:
             return error(400, "Wklej klucz dostępu od administratora.", field="token")
         warnings = []

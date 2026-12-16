@@ -177,7 +177,7 @@ document.addEventListener("drop", (event) => {
 });
 
 window.addEventListener("hashchange", () => { if (!status.locked) render(); });
-// Klucz albo nick mogły się zmienić w konsoli (:klucz, :nick): po powrocie do strony stan się odświeża.
+// Klucz albo nick mogły się zmienić w konsoli: po powrocie do strony stan się odświeża.
 window.addEventListener("focus", () => { if (Date.now() - checked > 5000) refreshStatus(); });
 // Serwer odmówił, bo klucz przestał działać albo zniknął: ekran powitalny zamiast błędów.
 window.addEventListener(LOCKED_EVENT, () => refreshStatus());

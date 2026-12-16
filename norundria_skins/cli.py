@@ -13,7 +13,7 @@ from pathlib import Path
 import pyperclip
 
 from . import __version__, account, history, integrity, migrate, updates, wizard, world
-from .app import LOCKS, App, key_status, lock_reason, log_error, reload_account, save_account
+from .app import LOCKS, App, key_status, lock_reason, log_error, nick_renamed, reload_account, save_account
 from .drafts import Drafts
 from .github_store import GitHubError
 from .imaging import MAX_DOWNLOAD_BYTES, ImageError
@@ -24,7 +24,7 @@ MODEL_NAMES = {"classic": "klasyczny", "slim": "smukły", "unknown": "nieznany"}
 YES = ("t", "tak", "y", "yes")
 PROMPT = "\nLink do zamiany: "
 # Bez klucza i nicku działa tylko to, co pozwala je wpisać (albo wyjść).
-UNLOCKED_COMMANDS = {"klucz", "nick", "g", "galeria", "pomoc", "help", "?", "koniec", "k", "q", "ustawienia",
+UNLOCKED_COMMANDS = {"klucz", "g", "galeria", "pomoc", "help", "?", "koniec", "k", "q", "ustawienia",
                      "skroty", "skróty"}
 
 HELP = """
@@ -41,7 +41,6 @@ HELP = """
     :g               otwórz stronę z galerią w przeglądarce
     :historia        ostatnie wysłane skiny i ich linki
     :klucz           wpisz albo zmień klucz dostępu (zapisuje się zaszyfrowany)
-    :nick            wpisz albo zmień swój nick (zapisuje się przy skinach)
     :skroty          utwórz skróty do programu na pulpicie
     :ustawienia      otwórz plik ustawień (.env)
     :pomoc           ta lista
@@ -136,8 +135,11 @@ class Console:
         return problems
 
     def unlock_hint(self, locked: str) -> str:
+        if locked == "nick":
+            where = ", albo podaj go w galerii (:g)" if self.gallery_url else ""
+            return f"Naciśnij Enter, a program o niego zapyta{where}."
         where = " albo zrób to w galerii (:g)" if self.gallery_url else ""
-        return f"Użyj polecenia {':nick' if locked == 'nick' else ':klucz'}{where}."
+        return f"Użyj polecenia :klucz{where}."
 
     def run(self) -> None:
         while True:
@@ -205,7 +207,13 @@ class Console:
         kind, value, name = parse_line(line)
         reload_account(self.app)  # klucz albo nick mogły się zmienić w galerii albo w innym oknie
         locked = lock_reason(self.app)
-        if locked and kind != "empty" and not (kind == "command" and value in UNLOCKED_COMMANDS):
+        allowed = kind == "command" and (value in UNLOCKED_COMMANDS or (value == "nick" and locked == "nick"))
+        if locked == "nick" and kind != "command":  # klucz jest, nicku brak: pytamy od razu, potem robimy swoje
+            self.ensure_nick()
+            locked = lock_reason(self.app)
+            if kind == "empty" or locked == "nick":
+                return True
+        if locked and kind != "empty" and not allowed:
             self.say(f"  × {LOCKS[locked]} {self.unlock_hint(locked)}")
             return True
         try:
@@ -464,19 +472,35 @@ class Console:
     def change_nick(self, argument: str) -> None:
         current = self.app.uploader.settings.uploader_name
         nick = wizard.clean_name(argument.strip().strip("\"'"))
-        if not nick:
-            self.say(f"  {wizard.NICK_INFO}")
-            if current:
-                self.say(f"  Teraz: {current}. Skiny dodane wcześniej zostaną pod tym nickiem.")
-            try:
-                nick = wizard.ask_nick(self.ask, self.say, current)
-            except (EOFError, KeyboardInterrupt):  # Ctrl+C tylko porzuca zmianę, nie zamyka programu
-                self.say("\n  Nick bez zmian.")
-                return
-        if nick == current:
-            self.say(f"  Nick bez zmian: {nick}")
+        nick = "" if nick.startswith(":") else nick
+        if not current:
+            if nick:
+                self.save_nick(nick)
+            else:
+                self.ensure_nick()
             return
-        self.save_nick(nick)
+        if self.app.pinned.nick:
+            self.say(f"  × Nick „{current}” pochodzi ze zmiennej NORUNDRIA_UPLOADER_NAME.")
+            return
+        if nick_renamed(self.app):
+            self.say(f"  × Nick można zmienić tylko raz. Twój nick: {current}")
+            return
+        try:  # Ctrl+C tylko porzuca zmianę, nie zamyka programu
+            if not nick:
+                self.say(f"  Teraz: {current}. Skiny dodane wcześniej zostaną pod tym nickiem.")
+                answer = wizard.clean_name(self.ask("  Nowy nick (Enter = bez zmian): ").strip().strip("\"'"))
+                nick = "" if answer.startswith(":") else answer
+            if not nick or nick == current:
+                self.say(f"  Nick bez zmian: {current}")
+                return
+            if not self.confirm(f"Zmienić nick „{current}” na „{nick}”? Drugi raz się nie da."):
+                self.say(f"  Nick bez zmian: {current}")
+                return
+        except (EOFError, KeyboardInterrupt):
+            self.say("\n  Nick bez zmian.")
+            return
+        save_account(self.app, nick=nick, renamed=True)  # działa od razu, także na stronie i przy skrócie
+        self.say(f"  √ Twój nick: {nick}. Nowe skiny trafią w galerii do grupy „{nick}”.")
 
     def save_nick(self, nick: str) -> None:
         save_account(self.app, nick=nick)  # działa od razu, także na stronie i przy skrócie

@@ -36,7 +36,7 @@ uv run python tools/test_upload_live.py
 uv run python tools/test_integrity_live.py
 ```
 
-Klucz i nick: `data\konto.bin` (DPAPI; poza Windows `~/.config/norundria-skins/konto.json`). Zmienne `NORUNDRIA_GITHUB_TOKEN` i `NORUNDRIA_UPLOADER_NAME` mają pierwszeństwo i nigdy nie trafiają do pliku.
+Klucz i nick: `data\konto.bin` (DPAPI; poza Windows `~/.config/norundria-skins/konto.json`). Zmienna `NORUNDRIA_GITHUB_TOKEN` ma pierwszeństwo i nigdy nie trafia do pliku.
 
 Wydanie paczki dla użytkowników: podnieś wersję (`__version__` w `norundria_skins/__init__.py` i `version` w `pyproject.toml`, potem `uv lock`), wypchnij zmiany i tag `v<wersja>` (np. `v1.0.1`). Workflow odrzuci tag niezgodny z `__version__`. Z tego wydania programy użytkowników zaktualizują się przyciskiem w galerii. Próbne zbudowanie paczki bez publikacji: `gh workflow run release.yml`.
 Ikona: `uv run python tools/make_icon.py` (tworzy `ikona.ico` z logo w `web/static/logo.png`).

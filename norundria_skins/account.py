@@ -31,6 +31,7 @@ class SealError(Exception):
 class Account:
     token: str = ""
     nick: str = ""
+    renamed: bool = False
 
 
 if sys.platform == "win32":
@@ -149,7 +150,7 @@ class Vault:
             return self._account  # np. właśnie podmieniany przez inne okno programu
         try:
             data = json.loads(self._unseal(raw).decode("utf-8"))
-            account = Account(str(data.get("token", "")), str(data.get("nick", "")))
+            account = Account(str(data.get("token", "")), str(data.get("nick", "")), data.get("renamed") is True)
         except (SealError, ValueError, AttributeError):
             self._remove_foreign()
             return self._account
@@ -165,7 +166,8 @@ class Vault:
         self.removed = True
 
     def save(self, account: Account) -> None:
-        payload = json.dumps({"token": account.token, "nick": account.nick, "saved": int(time.time())})
+        payload = json.dumps({"token": account.token, "nick": account.nick, "renamed": account.renamed,
+                              "saved": int(time.time())})
         sealed = self._seal(payload.encode("utf-8"))
         self.path.parent.mkdir(parents=True, exist_ok=True)
         temporary = self.path.with_name(f"{self.path.name}.{os.getpid()}.tmp")

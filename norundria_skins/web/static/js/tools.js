@@ -157,12 +157,11 @@ function accountPanel(status, refreshStatus) {
   const place = h("div");
   const reload = () => refreshStatus({ rerender: true });
 
-  function open(options) {
-    const changesKey = options.token !== false; // formularz konta domyślnie pyta o klucz
+  function changeKey() {
     const form = accountForm({
-      currentNick: status.nick, ...options,
-      onSaved: async (result) => {
-        toast(changesKey ? "Nowy klucz zapisany" : `Twój nick: ${result.nick}`);
+      nick: false, currentNick: status.nick, submit: "Sprawdź i zapisz klucz",
+      onSaved: async () => {
+        toast("Nowy klucz zapisany");
         await reload();
       },
     });
@@ -202,8 +201,7 @@ function accountPanel(status, refreshStatus) {
       h("dt", {}, "Nick"), h("dd", {}, status.nick),
       h("dt", {}, "Klucz"), h("dd", {}, status.key)),
     h("div", { class: "actions" },
-      h("button", { type: "button", onclick: () => open({ token: false, submit: "Zapisz nick" }) }, "Zmień nick"),
-      h("button", { type: "button", onclick: () => open({ nick: false, submit: "Sprawdź i zapisz klucz" }) }, "Zmień klucz"),
+      h("button", { type: "button", onclick: changeKey }, "Zmień klucz"),
       status.offer_shortcuts && h("button", { type: "button", onclick: shortcuts }, "Utwórz skróty na pulpicie"),
       h("button", { type: "button", class: "danger", onclick: forget }, "Usuń klucz z tego komputera")),
     place,

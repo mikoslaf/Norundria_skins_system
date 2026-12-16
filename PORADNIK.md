@@ -53,7 +53,7 @@ Nie musisz instalować Pythona ani zakładać konta na GitHubie.
 5. **Pierwsze uruchomienie.** Jeśli program napisze, że musi pobrać program `uv`, wpisz `T` i naciśnij **Enter**. Potem poczekaj od 1 do 3 minut i nie zamykaj czarnego okna: program pobiera potrzebne składniki. Dzieje się tak tylko za pierwszym razem. Potem czarne okno zamknie się samo, a program będzie działał w tle (ikonka przy zegarze).
 6. **Ekran powitalny.** W przeglądarce otworzy się strona „Witaj w Norundria Skins”:
    1. w polu **Klucz dostępu od administratora** wklej klucz (**Ctrl+V**). Klucz jest zakryty kropkami; przycisk **Pokaż** go odsłania;
-   2. w polu **Twój nick** wpisz nick, który będzie widoczny publicznie przy Twoich skinach. W galerii skiny są pogrupowane po nickach, więc Twoje skiny będą miały własną grupę;
+   2. w polu **Twój nick** wpisz nick, który będzie widoczny publicznie przy Twoich skinach. W galerii skiny są pogrupowane po nickach, więc Twoje skiny będą miały własną grupę. Nick wpisujesz raz, więc sprawdź, czy jest dobrze napisany;
    3. zostaw zaznaczone **Utwórz na pulpicie skróty**. Na pulpicie pojawią się „Norundria Skins” (galeria) i „Norundria konsola”;
    4. kliknij **Zapisz i otwórz galerię**. Program sprawdzi klucz na GitHubie (potrzebny jest internet) i od razu pokaże galerię.
 
@@ -71,20 +71,17 @@ Po pierwszym wpisaniu klucz i nick leżą w pliku `data\konto.bin` w folderze pr
 
 Jeśli ktoś dostanie od Ciebie cały folder programu (np. spakowany na Discordzie), u tej osoby plik się nie odczyta. Program sam go wtedy usunie i poprosi o jej własny klucz i nick (komunikat „Zapisany klucz pochodził z innego komputera…”). Twój klucz nie zadziała więc na cudzym komputerze.
 
-### Zmiana klucza i nicku
+### Zmiana klucza
 
-W galerii kliknij **Narzędzia**. Na górze jest ramka **Konto na tym komputerze**:
+W galerii kliknij **Narzędzia**. Na górze jest ramka **Konto na tym komputerze** z Twoim nickiem i stanem klucza:
 
 | Przycisk | Co robi |
 |---|---|
-| **Zmień nick** | nowy nick działa od razu, także przy skrócie klawiszowym i w konsoli |
 | **Zmień klucz** | wklejasz nowy klucz od administratora; program sprawdzi go na GitHubie, zanim go zapisze |
 | **Utwórz skróty na pulpicie** | widać go, gdy któregoś skrótu brakuje (rozdział 4) |
 | **Usuń klucz z tego komputera** | usuwa klucz i nick, np. zanim oddasz komputer komuś innemu. Galeria zamknie się do czasu, aż ktoś wpisze klucz ponownie |
 
-W konsoli to samo robią polecenia `:klucz` i `:nick` (albo od razu `:nick Kasia`). Zmiana w konsoli działa od razu także w galerii, i odwrotnie.
-
-Skiny dodane wcześniej zostają pod starym nickiem, bo plików w repozytorium nie da się zmienić (rozdział 12).
+W konsoli klucz zmienisz poleceniem `:klucz`. Zmiana w konsoli działa od razu także w galerii, i odwrotnie.
 
 ### Pozostałe ustawienia (plik `.env`)
 
@@ -98,7 +95,7 @@ Pozostałe ustawienia są w pliku `.env` w folderze programu. Otworzysz go w Not
 
 Po zmianach zapisz plik (**Ctrl+S**), zamknij Notatnik i uruchom program ponownie.
 
-Klucza i nicku **nie ma** w `.env`. Jeśli są tam ze starszej wersji programu (linie `GITHUB_TOKEN=…` i `UPLOADER_NAME=…`), program sam przeniesie je do `data\konto.bin` i wyczyści z `.env`. Linię `API_KEY=…` (stary klucz imgbb) możesz usunąć, bo program już z niej nie korzysta.
+Klucza i nicku **nie ma** w `.env`. Jeśli są tam ze starszej wersji programu (linie `GITHUB_TOKEN=…` i `UPLOADER_NAME=…`), program sam przeniesie je do `data\konto.bin` i wyczyści z `.env`. Nick z `.env` program bierze tylko wtedy, gdy nie ma jeszcze zapisanego nicku. Linię `API_KEY=…` (stary klucz imgbb) możesz usunąć, bo program już z niej nie korzysta.
 
 > ⚠️ **Klucz traktuj jak hasło.** Nie wysyłaj go nikomu, nie wklejaj na Discordzie i nie pokazuj na zrzutach ekranu. Szyfrowanie chroni klucz przed innymi komputerami, ale nie przed kimś, kto korzysta z Twojego konta Windows. Niech każdy pobierze własną paczkę i dostanie własny klucz.
 > Jeśli Twój klucz wyciekł, powiedz o tym administratorowi. Unieważni go i da Ci nowy. Nawet z Twoim kluczem nikt nie usunie skinów przez program.
@@ -200,7 +197,6 @@ Wolisz inny skrót? Wpisz go w ustawieniach, np. `HOTKEY=ctrl+shift+f9` (rozdzia
 | `:g` | otwiera pomocnika w przeglądarce |
 | `:historia` | pokazuje ostatnio wysłane skiny i ich linki |
 | `:klucz` | wpisuje albo zmienia klucz dostępu (rozdział 3) |
-| `:nick` | wpisuje albo zmienia Twój nick, który zapisuje się przy skinach (rozdział 3) |
 | `:skroty` | tworzy na pulpicie skróty „Norundria Skins” (galeria) i „Norundria konsola” |
 | `:migruj` | zamienia stare linki w plikach NPC albo w całym świecie (rozdział 7) |
 | `:sprawdz` | sprawdza, czy wszystkie skiny są na miejscu (rozdział 13) |
@@ -221,8 +217,8 @@ Wolisz inny skrót? Wpisz go w ustawieniach, np. `HOTKEY=ctrl+shift+f9` (rozdzia
 | „Ten link nie prowadzi do obrazka” | Skopiowany został adres strony, na której program nie znalazł obrazka. Kliknij sam obrazek prawym przyciskiem i wybierz **Kopiuj adres obrazu**. |
 | „Link prowadził do strony, użyto obrazka z niej” | Wszystko w porządku: program sam wziął obrazek ze strony. |
 | „…to nie jest plik skina (pewnie podgląd postaci)” | Strona pokazuje tylko obrazek postaci, a nie plik skina. Poszukaj na niej przycisku pobierania skina i skopiuj jego adres. |
-| „Żeby korzystać z programu, wpisz klucz dostępu…” | Nie ma zapisanego klucza. Wpisz `:klucz` albo zrób to w galerii (rozdział 3). Do tego czasu działają tylko polecenia `:klucz`, `:nick`, `:g`, `:pomoc`, `:ustawienia`, `:skroty` i `:koniec`. |
-| „Podaj jeszcze swój nick” | Nie wpisano nicku. Wpisz `:nick` albo zrób to w galerii (rozdział 3). |
+| „Żeby korzystać z programu, wpisz klucz dostępu…” | Nie ma zapisanego klucza. Wpisz `:klucz` albo zrób to w galerii (rozdział 3). Do tego czasu działają tylko polecenia `:klucz`, `:g`, `:pomoc`, `:ustawienia`, `:skroty` i `:koniec`. |
+| „Podaj jeszcze swój nick” | Nie wpisano nicku. Naciśnij **Enter**, a konsola o niego zapyta, albo podaj go w galerii (rozdział 2). |
 | „Jest nowa wersja programu” | Zaktualizujesz program jednym przyciskiem: wpisz `:g` i w galerii wejdź w **Narzędzia → Aktualizacja programu** (rozdział 14). |
 | „Z repo zniknęły lub zmieniły się skiny” | Wpisz `:sprawdz` (rozdział 13) i powiadom administratora. |
 
@@ -585,7 +581,7 @@ W obu sposobach Twój klucz i nick (plik `data\konto.bin`), ustawienia (plik `.e
 | Aktualizacja: „Nie udało się sprawdzić…” | Sprawdź internet i kliknij **Sprawdź ponownie**. Przy komunikacie o limicie zapytań spróbuj za godzinę. |
 | Aktualizacja: „Program nie może zmieniać plików w folderze…” | Folder programu leży w miejscu, w którym Windows nie pozwala zmieniać plików (np. `Program Files`). Przenieś cały folder np. do `C:\NorundriaSkins` albo zaktualizuj program ręcznie (rozdział 14). |
 | Aktualizacja się nie udała i program nie działa | Rozpakuj nową paczkę ręcznie w ten sam folder (rozdział 14). Twoje dane w folderze `data` zostają, a poprzednie pliki programu są w `data\aktualizacja`. |
-| Mam skiny pod złym nickiem | Skinów nie da się zmienić (rozdział 12), więc zostaną w tej grupie. Popraw nick (**Narzędzia → Zmień nick** albo `:nick`): nowe skiny trafią już do dobrej grupy. |
+| Mam skiny pod złym nickiem | Skinów nie da się zmienić (rozdział 12), więc zostaną w tej grupie. |
 
 ---
 

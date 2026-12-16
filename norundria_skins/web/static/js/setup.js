@@ -1,10 +1,10 @@
 // Ekran powitalny: bez klucza dostępu i nicku galeria się nie otworzy. Ten sam formularz służy w Narzędziach
-// do zmiany klucza albo nicku. Klucz idzie tylko do programu na tym komputerze; serwer nigdy go nie odsyła.
+// do zmiany klucza. Klucz idzie tylko do programu na tym komputerze; serwer nigdy go nie odsyła.
 import { postJson } from "./api.js";
 import { h, toast } from "./ui.js";
 
 export const NICK_INFO = "Nick zapisuje się przy każdym dodanym skinie i jest widoczny publicznie. "
-  + "W galerii skiny są pogrupowane po nickach.";
+  + "W galerii skiny są pogrupowane po nickach. Wpisujesz go raz, więc sprawdź, czy jest dobrze napisany.";
 
 const TITLES = {
   missing: "Witaj w Norundria Skins",
@@ -74,7 +74,8 @@ export function accountForm({ token = true, nick = true, currentNick = "", short
 export function setupView(root, status, refreshStatus) {
   const reason = status.locked;
   const form = accountForm({
-    token: reason !== "nick", currentNick: status.nick || "", shortcuts: Boolean(status.offer_shortcuts),
+    token: reason !== "nick", nick: !status.nick, currentNick: status.nick || "",
+    shortcuts: Boolean(status.offer_shortcuts),
     submit: "Zapisz i otwórz galerię",
     onSaved: async (result) => {
       if (result.locked) throw new Error("Program nadal nie działa. Spróbuj jeszcze raz albo zapytaj administratora.");
@@ -89,6 +90,7 @@ export function setupView(root, status, refreshStatus) {
       h("p", { class: "lead" }, status.message || ""),
       reason === "missing" && h("p", { class: "muted" },
         "Klucz dostajesz od administratora serwera (np. na Discordzie). Pozwala dodawać skiny do wspólnego repozytorium."),
+      status.nick && h("p", { class: "muted" }, `Twój nick: ${status.nick}`),
       form,
       h("p", { class: "muted small" }, status.storage || "")));
   form.focusFirst();

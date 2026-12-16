@@ -128,7 +128,7 @@ export const GUIDE = [
         body: [
           "W zakładce [Narzędzia](#/tools) znajdziesz:",
           { pairs: [
-            ["Konto na tym komputerze", "zmiana nicku albo klucza. Zanim oddasz komputer komuś innemu, kliknij **Usuń klucz z tego komputera**"],
+            ["Konto na tym komputerze", "Twój nick i zmiana klucza. Zanim oddasz komputer komuś innemu, kliknij **Usuń klucz z tego komputera**"],
             ["Aktualizacja programu", "gdy wyjdzie nowa wersja, u góry strony pojawi się pasek z przyciskiem **Zaktualizuj**. Program sam się podmieni i uruchomi ponownie"],
             ["Kopia zapasowa", "wszystkie skiny w jednym pliku ZIP. Warto ją zrobić raz na jakiś czas"],
             ["Historia wysyłek", "wszystkie skiny wysłane z tego komputera, razem z linkami"],
@@ -188,7 +188,7 @@ export const GUIDE = [
             ["`:folder gracze`", "kolejne skiny trafią do folderu „gracze”"],
             ["`:historia`", "ostatnio wysłane skiny i ich linki"],
             ["`:migruj`", "zamienia stare linki u NPC; najpierw pokaże, co zmieni, i zapyta"],
-            ["`:nick` / `:klucz`", "zmienia nick albo klucz"],
+            ["`:klucz`", "zmienia klucz"],
             ["`:kopia`", "kopia zapasowa wszystkich skinów"],
             ["`:pomoc`", "lista wszystkich poleceń"],
             ["`:koniec`", "zamyka konsolę"],
@@ -225,7 +225,7 @@ export const GUIDE = [
         ["„Ten link nie prowadzi do obrazka”", "skopiował się adres strony zamiast obrazka. Kliknij sam obrazek prawym przyciskiem myszy i wybierz **Kopiuj adres obrazu**"],
         ["Klucz nie działa albo wygasł", "poproś administratora o nowy klucz i wpisz go w [Narzędziach](#/tools): **Zmień klucz**"],
         ["Wysłany skin ma błąd", "skina nie da się usunąć. Popraw go w edytorze i zapisz jako nowy, a pomyłkę schowaj przyciskiem **Ukryj w galerii**"],
-        ["Skiny są pod złym nickiem", "te już zostaną, ale nowe trafią pod dobry nick: **Narzędzia → Zmień nick**"],
+        ["Skiny są pod złym nickiem", "zostaną w tej grupie: dodanych skinów nie da się zmienić"],
         ["NPC postawiony z klonu znika", "użyj **Naprawy klonów** w [Narzędziach](#/tools) i postaw NPC jeszcze raz"],
         ["Nie widać powiadomień", "Windows wycisza je np. w grze na pełnym ekranie. Link i tak jest w schowku"],
       ] },

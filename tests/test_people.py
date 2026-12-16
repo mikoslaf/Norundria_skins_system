@@ -51,11 +51,11 @@ def client_for(app):
 
 def test_new_skins_need_a_nick_but_known_ones_do_not(anonymous, uploader, store):
     known = uploader.add(lambda: make_skin(1))
-    with pytest.raises(UploadError, match=":nick"):
+    with pytest.raises(UploadError, match="Bez nicku"):
         anonymous.uploader.add(lambda: make_skin(2))
     assert anonymous.uploader.add(lambda: make_skin(1)).link == known.link
     items = [anonymous.uploader.prepare(make_skin(seed), source_type="migration") for seed in (1, 3)]
-    with pytest.raises(UploadError, match=":nick"):
+    with pytest.raises(UploadError, match="Bez nicku"):
         anonymous.uploader.upload_many(items, "Migracja")
     assert anonymous.uploader.upload_many(items[:1], "Migracja")  # same znane: nick niepotrzebny
     assert store.commits == 1 and len(store.files) == 1
@@ -104,7 +104,7 @@ def test_page_without_nick_asks_for_it_and_picks_up_nick_from_console(anonymous,
     refused = client.post("/api/import/file", headers=CLIENT, files=files)
     assert refused.status_code == 403 and refused.json()["locked"] == "nick" and not store.files
 
-    make_vault(anonymous.settings.base_dir).save(Account(store.token, "Kasia"))  # :nick w konsoli
+    make_vault(anonymous.settings.base_dir).save(Account(store.token, "Kasia"))  # nick wpisany w konsoli
     status = client.get("/api/status").json()
     assert status["locked"] == "" and status["nick"] == "Kasia" and status["problems"] == []
     assert client.post("/api/import/file", headers=CLIENT, files=files).status_code == 200
@@ -114,28 +114,52 @@ def test_page_without_nick_asks_for_it_and_picks_up_nick_from_console(anonymous,
 
 # ---------------------------------------------------------------- konsola
 
-def test_console_asks_for_missing_nick_and_nick_command_changes_it(anonymous):
-    script = Script("", "  Kasia  ", ":nick", "", ":nick Ola", ":koniec")
+def test_console_asks_for_missing_nick(anonymous):
+    script = Script("", "  Kasia  ", ":pomoc", ":koniec")
     console = Console(anonymous, ask=script.ask, say=script.say)
     console.ensure_nick()
     console.greet()
     console.run()
     assert "Bez nicku nie da się dodawać skinów" in script.text and "nick: Kasia" in script.text
-    assert "Nick bez zmian: Kasia" in script.text and "√ Twój nick: Ola" in script.text
+    assert "Wpisujesz go raz" in script.text and ":nick" not in script.text
+    assert anonymous.vault.load() == Account(anonymous.store.token, "Kasia")
+
+
+def test_nick_changes_once(anonymous):
+    anonymous.vault.save(Account(anonymous.store.token, "Kasia"))
+    script = Script(":nick", "", ":nick Ola", "n", ":nick :koniec", "", ":nick Ola", "t", ":nick Ela", ":koniec")
+    Console(anonymous, ask=script.ask, say=script.say).run()
+    assert script.text.count("Nick bez zmian: Kasia") == 3 and "√ Twój nick: Ola" in script.text
+    assert "× Nick można zmienić tylko raz. Twój nick: Ola" in script.text
     assert anonymous.uploader.settings.uploader_name == anonymous.settings.uploader_name == "Ola"
-    assert anonymous.vault.load() == Account(anonymous.store.token, "Ola")
+    assert anonymous.vault.load() == Account(anonymous.store.token, "Ola", renamed=True)
+
+    again = Script(":nick Ela", ":koniec")  # po ponownym uruchomieniu też nie
+    Console(build(anonymous.settings, anonymous.store, "Ola", anonymous.vault), ask=again.ask, say=again.say).run()
+    assert "tylko raz" in again.text and anonymous.vault.load().nick == "Ola"
+    client = client_for(anonymous)
+    assert client.post("/api/account", headers=CLIENT, json={"nick": "Ela"}).json()["nick"] == "Ola"
+    assert anonymous.vault.load() == Account(anonymous.store.token, "Ola", renamed=True)
 
 
 def test_console_without_nick_does_not_send(anonymous, store, tmp_path):
     source = tmp_path / "a.png"
     source.write_bytes(make_skin(1))
-    script = Script(str(source), ":nick")
+    script = Script(":migruj", str(source), ":koniec", ":nick :koniec", ":koniec")
     console = Console(anonymous, ask=script.ask, say=script.say)
     console.greet()
     console.run()
-    assert "nick: brak" in script.text and f"× {LOCKS['nick']} Użyj polecenia :nick." in script.text
-    assert not store.files
-    assert "Nick bez zmian." in script.text  # okno zamknięte przy pytaniu o nick nie psuje programu
+    assert "nick: brak" in script.text and f"! {LOCKS['nick']} Naciśnij Enter, a program o niego zapyta." in script.text
+    assert f"× {LOCKS['nick']} Naciśnij Enter" in script.text  # polecenie przy braku nicku: tylko podpowiedź
+    assert not store.files and anonymous.vault.load().nick == ""  # polecenie zamiast nicku to nie nick
+
+
+def test_console_asks_for_nick_and_then_sends(anonymous, store, tmp_path):
+    source = tmp_path / "a.png"
+    source.write_bytes(make_skin(1))
+    script = Script(str(source), "Kasia", ":koniec")
+    Console(anonymous, ask=script.ask, say=script.say).run()
+    assert anonymous.vault.load().nick == "Kasia" and len(store.files) == 1
 
 
 def test_nick_is_not_asked_without_key(settings, store):
