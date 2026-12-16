@@ -4,6 +4,11 @@ export const PART_NAMES = {
   head: "Głowa", body: "Tułów", rightArm: "Prawa ręka", leftArm: "Lewa ręka",
   rightLeg: "Prawa noga", leftLeg: "Lewa noga",
 };
+/** Kilka części naraz (np. całe ubranie), w wyborze „Maluj tylko” po pojedynczych częściach. */
+export const PART_GROUPS = {
+  "rightArm,leftArm": "Ręce", "rightLeg,leftLeg": "Nogi", "body,rightArm,leftArm": "Tułów i ręce",
+  "body,rightArm,leftArm,rightLeg,leftLeg": "Wszystko bez głowy",
+};
 export const FACE_NAMES = { front: "Przód", back: "Tył", right: "Prawy bok", left: "Lewy bok", top: "Góra", bottom: "Dół" };
 export const LAYER_NAMES = { inner: "Wewnętrzna", outer: "Zewnętrzna" };
 
@@ -62,8 +67,9 @@ export function mirrorPoint(layout, x, y) {
   return target ? [target.x + target.w - 1 - (x - region.x), target.y + (y - region.y)] : null;
 }
 
-/** Czy ściana mieści się w wyborze {part, face, layer}; puste pole znaczy „dowolne”. */
+/** Czy ściana mieści się w wyborze {part, face, layer}; puste pole znaczy „dowolne”,
+ *  a kilka wartości po przecinku (np. "body,rightArm,leftArm") — „którakolwiek z nich”. */
 export function matches(region, selection) {
   const wanted = Object.entries(selection || {}).filter(([, value]) => value);
-  return !wanted.length || Boolean(region && wanted.every(([key, value]) => region[key] === value));
+  return !wanted.length || Boolean(region && wanted.every(([key, value]) => value.split(",").includes(region[key])));
 }

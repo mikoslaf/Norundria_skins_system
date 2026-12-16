@@ -1,10 +1,21 @@
 # Norundria Skins — plan projektu
 
-> **Status:** Fazy 1–7, skrót klawiszowy, migracja świata, edytor HD z autozapisem, grupy osób w galerii, konto na komputerze, migracja w galerii, aktualizacja programu z galerii i naprawa klonów zbudowane; test w grze (Faza 0) i wydanie paczki czekają na właściciela · **Wersja planu:** 1.11 · **Data:** 2026-12-15
+> **Status:** Fazy 1–7, skrót klawiszowy, migracja świata, edytor HD z autozapisem, grupy osób w galerii, konto na komputerze, migracja w galerii, aktualizacja programu z galerii, naprawa klonów i przebarwianie w edytorze zbudowane; test w grze (Faza 0) i wydanie paczki czekają na właściciela · **Wersja planu:** 1.12 · **Data:** 2026-12-16
 > **Repozytorium skinów:** [mikoslaf/Norundria_skins](https://github.com/mikoslaf/Norundria_skins)
 > **Powiązane pliki:** [PORADNIK.md](PORADNIK.md) (dla użytkowników) · [.env.example](.env.example) (wzór ustawień)
 
 Ten dokument opisuje, **co** budujemy, **jak** to działa i **w jakiej kolejności** powstaje. Otwarte pytania są w [rozdziale 18](#18-decyzje-i-otwarte-pytania).
+
+## Co się zmieniło w wersji 1.12 (przebarwianie i kolory frakcji w edytorze)
+
+| Temat | Jak jest zbudowane |
+|---|---|
+| Cel | zmiana koloru całej części stroju (np. czerwony płaszcz na niebieski) z zachowanym cieniowaniem i wzorem, bez ręcznego malowania każdego odcienia |
+| Narzędzie | „Przebarwianie” (K) z panelem nad podglądem 3D: klik w kolor zaznacza go z odcieniami (grupa), Ctrl+klik odznacza jeden kolor, Shift+klik wybiera odcień, który dostanie dokładnie nowy kolor (kotwica). Do „Zastosuj” wszystko jest podglądem na płótnie i w 3D, z przyciemnieniem reszty; „Zastosuj” to jeden krok cofania. Zapis skina czeka, aż przebarwienie zostanie zastosowane albo anulowane (rozdział 11) |
+| Kolory | OKLCH: kotwica przechodzi dokładnie na nowy kolor, a pozostałe odcienie przesuwają się o tyle samo (odcień obrócony, nasycenie w tej samej proporcji, jasność po krzywej przez czerń, kotwicę i biel). Szare koloryzujemy. Kolor spoza zakresu ekranu traci nasycenie, a nie jasność. Przezroczystość zostaje. Gdy cienie albo światła zleją się w czerń lub biel (nowy kolor prawie czarny albo biały), panel ostrzega i podpowiada |
+| Grupy | kolory łączone, gdy stykają się na tej samej ścianie albo są prawie takie same, a mają podobny odcień i nasycenie (osobno szare). Drobny szum wchłania grupa, która go otacza. Suwak „Zakres” rozluźnia warunki. W HD te same grupy co w 64×64, a ponad 4000 kolorów liczy się na kolorach uśrednionych |
+| Gdzie | „Maluj tylko” (także zestawy: ręce, nogi, tułów i ręce, wszystko bez głowy) i pędzel przebarwiania (maska) ograniczają miejsce zmiany. Lustro i grubość pędzla działają |
+| Kolory frakcji | nazwane kolory (np. „Granat straży”) w panelu kolorów i w przebarwianiu, zapisane na komputerze w `data/kolory_frakcji.json` (`factions.py`, `/api/colours`), więc przetrwają aktualizację programu. Do 60 kolorów, nazwa do 40 znaków; ta sama nazwa (bez względu na wielkość liter) zmienia kolor |
 
 ## Co się zmieniło w wersji 1.11 (naprawa klonów z Mob Clonera)
 
@@ -485,6 +496,7 @@ Norundria_skins_system/
 │   ├── catalog.py                      # lista skinów, metadane, cache w data/, ETag
 │   ├── uploader.py                     # wysyłanie: wspólne dla konsoli, migracji i strony
 │   ├── drafts.py                       # szkice edytora na dysku (data/szkice, PNG)
+│   ├── factions.py                     # kolory frakcji edytora (data/kolory_frakcji.json)
 │   ├── migrate.py                      # migracja plików NPC i świata (rozdział 9)
 │   ├── clones.py                       # naprawa klonów: wycięcie obrysu BoundingBox (9.3)
 │   ├── nbt.py                          # binarny NBT i pliki regionów, zapis bajt w bajt
@@ -510,6 +522,7 @@ Norundria_skins_system/
 │           ├── index.html · app.css
 │           ├── js/ app.js · gallery.js · details.js · add.js · tools.js · migrate.js · clones.js · viewer.js
 │           │       editor.js · paint.js · skin-layout.js · drafts.js · api.js · ui.js · setup.js · update.js
+│           │       recolor.js (liczenie przebarwienia) · recolor-tool.js (panel) · factions.js
 │           ├── skin-layout.json        # układ tekstury (edytor i miniatury)
 │           └── vendor/ skinview3d.bundle.js + LICENSE (MIT)
 ├── skins_repo/                         # szablon repo skinów: README + strażnik
@@ -769,6 +782,8 @@ Panel „Naprawa klonów” naprawia klony, po których postawieniu NPC znika (t
 | POST | `/api/update/check` | pytanie GitHuba o najnowsze wydanie; zwraca to samo co `GET` |
 | POST | `/api/update/install` | `version` widziana na stronie: aktualizacja w tle; 409, gdy trwa aktualizacja, migracja albo naprawa klonów, nowsza wersja jest już inna (albo nie sprawdzono), folder to repozytorium git albo brak w nim plików programu, wydanie nie ma paczki |
 | POST | `/api/update/dismiss` | zamknięcie wyniku nieudanej aktualizacji |
+| GET | `/api/colours` | kolory frakcji edytora: `colours` (`name`, `hex` w postaci `#rrggbb`); brak albo uszkodzony plik daje pustą listę |
+| POST | `/api/colours` | cała lista kolorów frakcji (`colours`, najwyżej 60) zastępuje zapisaną; nazwy oczyszczone i skrócone do 40 znaków, powtórzona nazwa zostaje raz; zwraca zapisaną listę; 400 przy błędzie zapisu na dysku |
 | GET | `/api/drafts` | szkice edytora z dysku, bez pikseli, najnowszy pierwszy |
 | GET | `/api/drafts/{id}` | szkic z pikselami (base64); 404, gdy go nie ma |
 | POST | `/api/drafts/{id}?width=&height=&at=&model=&name=&folder=` | zapis szkicu: surowe bajty RGBA (`application/octet-stream`, bez narzutu base64); `{"saved": false}`, gdy na dysku jest nowszy |
@@ -794,16 +809,17 @@ Oryginał nigdy się nie zmienia.
 **MVP (Faza 6), na komputer:**
 
 - **Układ:** po lewej płótno 2D z teksturą, po prawej podgląd 3D na żywo (odświeżany najwyżej 10 razy na sekundę).
-- **Wybór obszaru:** część ciała, ściana i warstwa (wewnętrzna / zewnętrzna). Wybór podświetla obszar na teksturze i blokuje malowanie poza nim. Domyślnie edytujesz całą teksturę.
+- **Wybór obszaru:** część ciała, ściana i warstwa (wewnętrzna / zewnętrzna). Wybór podświetla obszar na teksturze i blokuje malowanie poza nim. Domyślnie edytujesz całą teksturę. Od wersji 1.12 także zestawy części (ręce, nogi, tułów i ręce, wszystko bez głowy).
 - **Narzędzia i skróty klawiszowe:**
   - ołówek (B);
   - gumka (E), tylko na warstwie zewnętrznej;
   - wiadro (G), wypełnia w obrębie ściany;
   - pipeta (I albo Alt+klik);
+  - przebarwianie (K), od wersji 1.12;
   - lustro lewej i prawej strony (M);
   - cofnij i ponów (Ctrl+Z / Ctrl+Y, 100 kroków).
 - **Widok:** przybliżanie kółkiem myszy, przesuwanie spacją z przeciąganiem, siatka pikseli.
-- **Kolory:** próbnik, ostatnio używane kolory i paleta wyciągnięta ze skina.
+- **Kolory:** próbnik, ostatnio używane kolory, kolory frakcji (od wersji 1.12) i paleta wyciągnięta ze skina.
 - **Wszystkie formaty:** edycja w natywnej rozdzielczości (tabela UV skalowana dla HD). Skin 64×32 zostaje 64×32; opcjonalnie przycisk „Konwertuj do 64×64” (w HD „Konwertuj do HD 128×128” itd.), który tworzy lewe kończyny jako lustro prawych, tak jak Minecraft.
 - **Zapis bez zmian:** program pokazuje komunikat „To ten sam skin co oryginał” i niczego nie wysyła.
 
@@ -827,6 +843,12 @@ Oryginał nigdy się nie zmienia.
 - **Szkic znika** po zapisaniu skina w repo (chyba że w trakcie wysyłania coś zmieniono), po „Zacznij od oryginału” i po „Porzuć” w galerii.
 - **Widać je:** pod formularzem edytora (stan ostatniego zapisu), w galerii (panel „Niedokończone szkice z edytora”: Dokończ / Porzuć), na stronie skina („Dokończ szkic” zamiast „Klonuj i edytuj”) i w konsoli przy starcie.
 - **Stara wersja** trzymała szkic w `localStorage` (tam nie zmieściłby się skin 1024×1024). Edytor przenosi taki szkic do nowych kopii i usuwa go z `localStorage`.
+
+**Przebarwianie (wersja 1.12):** logika w `recolor.js` (bez przeglądarki, z testami w Node), panel w `recolor-tool.js`.
+
+- **Grupy kolorów** (`colourGroups`): unikalne kolory w wybranym obszarze; pary kandydatów to kolory sąsiadujące na tej samej ścianie i kolory prawie identyczne (odległość OKLab < 0,02); łączenie od najbliższych (Kruskal) z warunkami na różnicę odcienia, stosunek nasycenia (C/(L+0,1)), rozpiętość nasycenia i odcienia w grupie, a dla szarych (C < 0,025) na krok i rozpiętość jasności. Potem do 3 rund wchłaniania drobnego szumu przez grupę, która go otacza (odległości skalowane przez W/64, więc HD daje te same grupy). Ponad 4000 kolorów: najpierw kwantyzacja RGB do węzłów. Czas: 64×64 z szumem ~50 ms, 1024×1024 ~90 ms, szum 1024×1024 (194 tys. kolorów) ~0,7 s.
+- **Mapa kolorów** (`recolourMap`): Map stary → nowy kolor dla zaznaczonych, zastosowana tylko w pikselach z zasięgu (wybór obszaru i maska pędzla). Suwaki: odcień (±180°), nasycenie (±100 %), jasność (±50), kontrast (50–200 % wokół jasności celu), „Koloryzuj” (jeden odcień). Ten sam kolor i suwaki w położeniu wyjściowym nie zmieniają niczego.
+- **Liczenie leniwe**, raz na klatkę i tylko od zmienionego etapu: grupy → zaznaczenie → mapa → podgląd. Po „Zastosuj” zmiana idzie do historii tak jak kreska (zapisane tylko zmienione piksele).
 
 **Później (Faza 8):**
 
@@ -921,11 +943,14 @@ Przy kolejnych uruchomieniach konsola jest gotowa po około sekundzie. Nie ma me
   - klasyfikacja wymiarów i detekcja modelu;
   - allowlista klienta GitHub: `DELETE`, `PUT` ze `sha` i `force: true` muszą rzucić wyjątek;
   - logika edytora w Node (`tests/js/`): układ tekstury, lustro, wypełnianie, cofanie, konwersja 64×32, zmiana rozdzielczości, pędzel HD, autozapis (kolejność zapisów, ponawianie, czekanie na program, porzucanie);
+  - przebarwianie w Node: OKLCH tam i z powrotem bez strat, dopasowanie do ekranu bez zmiany jasności, kotwica dokładnie na nowy kolor, kolejność jasności zachowana, przezroczystość, szare, suwaki, ostrzeżenie o zlaniu w czerń i biel; grupy na sztucznym skinie z szumem (materiał w jednej grupie, twarz i pas osobno, te same grupy w HD 256, ponad 4000 kolorów), zasięg z wyborem obszaru, zestawami części i maską pędzla, zastosowanie z cofaniem, pasek zaznaczonych (kotwica i odznaczone zawsze widoczne); kolory frakcji: zapis, zmiana pod tą samą nazwą, usuwanie;
+  - kolory frakcji w Pythonie: oczyszczanie nazw i kolorów, zapis i odczyt przez API, odrzucone zapytania (422, spoza strony 403), blokada bez klucza, uszkodzony plik, błąd zapisu na dysku bez pliku tymczasowego;
   - szkice na dysku: dokładne piksele (także kolory przezroczystych), odrzucanie starszej kopii, uszkodzone pliki, API z ochroną zapytań, przypomnienie w konsoli;
   - HD: limit 2 000 000 B (szum 1024×1024 odrzucony z wyjaśnieniem), wysyłka skina 512×512 (smukły), uśredniona miniatura;
   - nick i grupy: bez nicku nowy skin jest odrzucany (także partią w migracji), a znany przechodzi; osoba i grupa skina (puste pole → właściciel repo, świat → „(ze świata)”, bez metadanych → brak grupy); API z polami `uploader` i `group`; odmowa bez nicku, nick wpisany w innym oknie (strona i skrót); `:nick`, pytanie przy starcie i po `:klucz`;
   - konto: plik konta (zapis, odczyt, prawdziwe DPAPI w Windows, plik z innego komputera albo uszkodzony usuwany z wyjaśnieniem), miejsce poza Windows, przeniesienie klucza i nicku ze starego `.env`, zmienne środowiskowe przed plikiem, blokada API poza ekranem powitalnym i szkicami, błędy przy wpisywaniu (format, odrzucony klucz, brak internetu, pusty nick) bez zapisu, klucz odrzucony w trakcie wysyłki, zablokowana konsola, klucz wpisany w jednym oknie działający w drugim, skróty, start w tle z otwarciem galerii; klucz nigdy nie wraca w odpowiedzi API.
 - **W przeglądarce** (Edge bez okna, sterowany przez DevTools; skrypt poza repo): autozapis na dysku i w IndexedDB, zamknięty i znów uruchomiony program, pytanie przy zamykaniu karty, przeniesienie szkicu z `localStorage`, HD 256 i 1024 aż do wysyłki; grupy osób: chipy i liczniki, „Kasia” i „kasia” w jednej grupie, adres `#/?osoba=` (także z `&` i `ë`), „Dodane przez”, zapamiętany filtr; konto: ekran powitalny (błędy, „Pokaż”, skróty), zaszyfrowany plik bez jawnego klucza i nicku, odpowiedzi bez klucza, panel „Konto” (zmiana nicku i klucza, „Anuluj”, usunięcie), klucz odrzucony przy wysyłce, podrzucony plik „z innego komputera”, ekran „Jeszcze tylko nick”, klucz wpisany w konsoli odblokowujący stronę.
+- **Przebarwianie w Edge** (skrypt poza repo, kopia czerwonego skina z pamięci podręcznej, udawany GitHub): K, klik w kolor, przyciemnienie, nowy kolor dokładnie na klikniętym odcieniu, zapis zablokowany przy podglądzie, dymek przy zmianie narzędzia, Enter, Ctrl+Z i Ctrl+Y, pędzel (zmiana tylko w pomalowanym miejscu), najechanie i klik w grupę, „Zakres” (0/50/100: 65/13/10 grup), „Tułów i ręce” (nogi bez zmian), Esc, Ctrl+klik, klik i Shift+klik na pasku, suwaki, „Wyzeruj”, „Koloryzuj”, ostrzeżenie przy czerni i bieli, kolory frakcji (zapis, ta sama nazwa, usunięcie z pytaniem, po odświeżeniu), zapis nowego skina i HD 256 (klik → podgląd ~0,2 s).
 - **Migracja:**
   - przygotowane pliki klonów w formacie NBT-tekst: próba na sucho niczego nie zmienia;
   - kopia powstaje przed zmianami;
@@ -994,6 +1019,7 @@ Przy kolejnych uruchomieniach konsola jest gotowa po około sekundzie. Nie ma me
 | **Dodatek: migracja w galerii** | panel „Migracja NPC”, `web/migration.py`, `js/migrate.js`, historia po stronach | migracja świata i klonów bez konsoli, z wyborem folderu i postępem | ✔ testy i Edge; prawdziwe okno wyboru folderu czeka na Ciebie |
 | **Dodatek: aktualizacja z galerii** | panel „Aktualizacja programu”, `updates.py`, `selfupdate.py`, `js/update.js`, ponowne uruchomienie w `start.bat` i w tle | nowa wersja z GitHuba jednym kliknięciem, bez ręcznego pobierania i rozpakowywania | ✔ testy, kopia programu (w tle i w konsoli) i Edge; zadziała od pierwszego wydania, które ją zawiera |
 | **Dodatek: naprawa klonów** | panel „Naprawa klonów”, `clones.py`, `web/repair.py`, `js/clones.js` | NPC postawiony z naprawionego klonu zostaje tam, gdzie go postawiono; nowe zepsute klony naprawia się jednym kliknięciem | ✔ testy, kopia Twoich klonów (wynik taki jak po naprawie z 2026-12-15) i Edge |
+| **Dodatek: przebarwianie** | narzędzie „Przebarwianie” (K), `js/recolor.js`, `js/recolor-tool.js`, zestawy części w „Maluj tylko”, kolory frakcji (`factions.py`, `js/factions.js`, `/api/colours`) | czerwone ubranie zmienia się na niebieskie z cieniowaniem, twarz i reszta bez zmian; ten sam odcień frakcji u wielu NPC | ✔ testy i Edge (na kopii skina z pamięci podręcznej) |
 | **8. Opcje** | tryb pancerny, `.exe`, malowanie po modelu 3D, pędzel w 64×64 | według potrzeb | — |
 
 - **MVP to Fazy 0–3.** Wersja 1.0 to Fazy 0–7.
@@ -1055,6 +1081,8 @@ Przy kolejnych uruchomieniach konsola jest gotowa po około sekundzie. Nie ma me
 | Grupy w galerii | po nicku, bez rozróżniania wielkości liter; skiny ze świata w grupie „nick (ze świata)”; skiny z migracji klonów pod samym nickiem |
 | Skiny sprzed nicku | należą do `mikoslaf` (właściciela repo); plików nie zmieniamy |
 | Znikające klony | program usuwa obrys `BoundingBox` z plików klonów (panel „Naprawa klonów”, wersja 1.11); ustawień RandomPatches nie zmienia |
+| Przebarwianie | narzędzie w edytorze (wersja 1.12): klik w kolor zaznacza grupę odcieni, nowy kolor dostaje dokładnie kliknięty odcień, reszta przesuwa się o tyle samo; pędzel i „Maluj tylko” ograniczają miejsce; do „Zastosuj” tylko podgląd |
+| Kolory frakcji | na tym komputerze (`data/kolory_frakcji.json`), nie w repo skinów; wspólne dla wszystkich skinów w edytorze |
 | Aktualizacja programu | przyciskiem w galerii, z najnowszego wydania na GitHubie (ta sama paczka co do ręcznego pobrania); podmiana tylko zmienionych plików, z kopią, i ponowne uruchomienie programu (wersja 1.10) |
 
 **Otwarte** (program jest zbudowany według rekomendacji; każdą można jeszcze zmienić)

@@ -135,6 +135,52 @@ th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line
 .editor input[type="color"] { height: 34px; padding: 2px; cursor: pointer; }
 .editor .label { margin: 10px 0 4px; font-size: 13px; }
 .editor .draft-state { margin: 12px 0 0; font-size: 13px; }
+.editor .side > [hidden]:first-child + * { margin-top: 0; }
+
+/* Przebarwianie i kolory frakcji (edytor) */
+.recolor { display: grid; gap: 8px; }
+.recolor > * { margin: 0; }
+.recolor .between { justify-content: space-between; align-items: center; }
+.recolor .label { margin: 4px 0 0; }
+.recolor .hint { font-size: 12px; }
+.recolor .segmented { display: flex; }
+.recolor .segmented button { padding: 3px 10px; font-size: 13px; border-radius: 0; }
+.recolor .segmented button:first-child { border-radius: 6px 0 0 6px; }
+.recolor .segmented button:last-child { border-radius: 0 6px 6px 0; margin-left: -1px; }
+.recolor .slider { display: grid; grid-template-columns: 76px minmax(0, 1fr) 46px; gap: 8px; align-items: center; font-size: 13px; }
+.recolor .slider output { text-align: right; color: var(--muted); font-variant-numeric: tabular-nums; }
+.recolor input[type="range"] { min-width: 0; padding: 0; border: 0; background: none; accent-color: var(--accent); }
+.recolor .chosen button.swatch { width: 18px; height: 18px; }
+.recolor .chosen button.swatch.off { opacity: .25; outline: 1px dashed var(--muted); }
+.recolor .chosen button.swatch.anchor { box-shadow: 0 0 0 2px var(--panel), 0 0 0 4px var(--text); }
+.recolor .chosen .more { align-self: center; font-size: 12px; }
+.recolor .groups { display: grid; gap: 4px; }
+.recolor .groups.all { max-height: 220px; overflow: auto; }
+.recolor .groups p { margin: 0; font-size: 13px; }
+.recolor button.group { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 4px 8px; font-size: 12px; text-align: left; }
+.recolor .strip { display: flex; flex: 0 0 auto; height: 16px; border-radius: 3px; overflow: hidden; }
+.recolor .strip span { width: 14px; }
+.recolor .target > span:first-child { font-size: 13px; }
+.recolor details.tune summary { cursor: pointer; color: var(--accent); font-size: 13px; width: max-content; }
+.recolor details.tune > * + * { margin-top: 6px; }
+.recolor .check { margin: 0; font-size: 13px; }
+.recolor .status { font-size: 13px; }
+.recolor .warning { font-size: 12px; color: var(--warn); }
+.recolor .actions { margin: 0; }
+.recolor button.link { font-size: 12px; justify-self: start; }
+.recolor .between > span { font-size: 13px; }
+.factions-list { display: flex; flex-wrap: wrap; gap: 4px; font-size: 13px; }
+.faction { display: inline-flex; border: 1px solid var(--line); border-radius: 999px; overflow: hidden; }
+.faction:hover { border-color: var(--accent); }
+.faction button { border: 0; border-radius: 0; padding: 2px 8px; font-size: 12px; }
+.faction button.pick { display: inline-flex; align-items: center; gap: 6px; }
+.faction button.remove { padding: 2px 7px 2px 4px; color: var(--muted); }
+.faction button.remove:hover { color: var(--danger); }
+.factions .dot { display: inline-block; flex: 0 0 auto; width: 12px; height: 12px; border-radius: 50%; border: 1px solid rgba(255, 255, 255, .25); }
+.factions button.link { margin-top: 6px; font-size: 12px; }
+.faction-form { display: flex; gap: 6px; align-items: center; margin-top: 6px; }
+.faction-form input { flex: 1; min-width: 0; padding: 4px 8px; font-size: 13px; }
+.faction-form button { padding: 4px 10px; font-size: 13px; }
 .sep { width: 1px; align-self: stretch; background: var(--line); margin: 0 4px; }
 .swatches { display: flex; flex-wrap: wrap; gap: 4px; }
 .swatches button.swatch { width: 22px; height: 22px; padding: 0; border-radius: 4px; }

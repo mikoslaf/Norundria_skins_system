@@ -82,3 +82,11 @@ export function sizeLabel(width, height) {
 }
 
 export const MODEL_NAMES = { classic: "klasyczny", slim: "smukły", unknown: "nieznany" };
+
+/** Liczba z polską odmianą: plural(1, "kolor", "kolory", "kolorów") → „1 kolor”, 3 → „3 kolory”, 12 → „12 kolorów”. */
+export function plural(count, one, few, many) {
+  const units = count % 10;
+  const tens = count % 100;
+  const word = count === 1 ? one : units >= 2 && units <= 4 && (tens < 12 || tens > 14) ? few : many;
+  return `${count.toLocaleString("pl-PL")} ${word}`;
+}

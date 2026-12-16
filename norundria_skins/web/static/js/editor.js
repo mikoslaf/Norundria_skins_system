@@ -1,19 +1,23 @@
 // Edytor skinów: kopia pikseli, płótno 2D z teksturą i podgląd 3D na żywo.
 // Oryginał w repozytorium nigdy się nie zmienia — zapis zawsze tworzy nowy plik.
 // Szkic zapisuje się sam na dysku i w przeglądarce (drafts.js), więc praca przetrwa awarię.
+// Przebarwianie (zmiana całej grupy kolorów z zachowaniem cieniowania) jest w recolor-tool.js.
 import { get, postJson } from "./api.js";
 import { DraftSaver, loadDraft } from "./drafts.js";
+import { FactionStore, factionView } from "./factions.js";
 import {
   History, PixelBuffer, Stroke, alphaOf, brush, brushCorner, fill, fromBase64, fromHex, line, palette, rescale,
   toBase64, toHex, toModern,
 } from "./paint.js";
+import { recolorTool } from "./recolor-tool.js";
 import {
-  FACE_NAMES, LAYER_NAMES, PART_NAMES, buildLayout, isStandard, matches, mirrorPoint, scaleOf, standardSizes,
+  FACE_NAMES, LAYER_NAMES, PART_GROUPS, PART_NAMES, buildLayout, isStandard, matches, mirrorPoint, scaleOf, standardSizes,
 } from "./skin-layout.js";
 import { copyAndTell, formatDate, h, sizeLabel, toast } from "./ui.js";
 import { viewerPanel } from "./viewer.js";
 
-const TOOLS = [["pencil", "Ołówek", "b"], ["eraser", "Gumka", "e"], ["fill", "Wiadro", "g"], ["picker", "Pipeta", "i"]];
+const TOOLS = [["pencil", "Ołówek", "b"], ["eraser", "Gumka", "e"], ["fill", "Wiadro", "g"], ["picker", "Pipeta", "i"],
+  ["recolor", "Przebarwianie", "k"]];
 const COLOURS_KEY = "norundria:kolory";
 const MAX_ZOOM = 64;
 
@@ -27,9 +31,9 @@ function stored(key) {
 
 export async function editorView(root, skinId, status) {
   root.replaceChildren(h("p", { class: "muted" }, "Ładuję…"));
-  const [skin, raw, folderInfo, table, draft] = await Promise.all([
+  const [skin, raw, folderInfo, table, draft, factions] = await Promise.all([
     get(`/api/skins/${skinId}`), get(`/api/skins/${skinId}/pixels`), get("/api/folders"),
-    get("/static/skin-layout.json"), loadDraft(skinId)]);
+    get("/static/skin-layout.json"), loadDraft(skinId), FactionStore.load()]);
 
   const original = new PixelBuffer(raw.width, raw.height, fromBase64(raw.data));
   const originalModel = skin.model === "slim" ? "slim" : "classic";
@@ -74,16 +78,18 @@ export async function editorView(root, skinId, status) {
   const redoButton = h("button", { type: "button", title: "Ctrl+Y", onclick: () => step("redo") }, "↷ Ponów");
   const gridBox = h("input", { type: "checkbox", checked: true, onchange: () => requestDraw() });
 
-  const chooser = (key, title, any, names) => h("select", {
+  const options = (names) => Object.entries(names).map(([value, label]) => h("option", { value }, label));
+  const chooser = (key, title, any, names, groups = null) => h("select", {
     title,
     "data-select": key,
     onchange: (event) => {
       selection[key] = event.target.value;
       event.target.blur(); // żeby działały skróty klawiszowe
+      recolor.imageChanged();
       requestDraw();
     },
-  }, h("option", { value: "" }, any), Object.entries(names).map(([value, label]) => h("option", { value }, label)));
-  const partSelect = chooser("part", "Część ciała", "Cała postać", PART_NAMES);
+  }, h("option", { value: "" }, any), options(names), groups ? h("optgroup", { label: "Kilka części" }, options(groups)) : "");
+  const partSelect = chooser("part", "Część ciała", "Cała postać", PART_NAMES, PART_GROUPS);
   const faceSelect = chooser("face", "Ściana", "Wszystkie ściany", FACE_NAMES);
   const layerSelect = chooser("layer", "Warstwa", "Obie warstwy", LAYER_NAMES);
 
@@ -103,6 +109,26 @@ export async function editorView(root, skinId, status) {
   const draftState = h("p", { class: "draft-state muted" }, "Zmiany zapisują się same na tym komputerze.");
   const result = h("div");
   const sizeInfo = h("span");
+  const mainFactions = factionView(factions, { current: () => colour, pick: (hex) => setColour(hex) });
+  const recolor = recolorTool({
+    buffer: () => buffer,
+    layout: () => layout,
+    selection,
+    colour: () => colour,
+    setColour: (hex) => setColour(hex),
+    brushSize: () => brushSize,
+    mirrored: () => mirrored,
+    redraw: () => requestDraw(),
+    refresh: () => refreshPreview(),
+    commit: (change, area) => {
+      if (!change) return;
+      history.push(change);
+      remember(colour);
+      edited();
+      changed(area);
+    },
+    factions,
+  });
 
   const draftNotice = draft && h("div", { class: "alert draft" },
     h("span", {}, `Przywrócono niezapisany szkic z ${formatDate(draft.at) || "poprzedniego razu"}.`),
@@ -177,7 +203,9 @@ export async function editorView(root, skinId, status) {
     context.fillRect(0, 0, width, height);
     context.imageSmoothingEnabled = zoom < 1; // pomniejszone HD: uśrednij zamiast gubić piksele
     context.imageSmoothingQuality = "high";
-    context.drawImage(texture, 0, 0, width, height);
+    const recolouring = recolor.view(); // podgląd przebarwienia zamiast tekstury, przyciemnienie, pędzel
+    context.drawImage(recolouring?.texture || texture, 0, 0, width, height);
+    for (const layer of recolouring?.layers || []) context.drawImage(layer, 0, 0, width, height);
 
     const filtered = Boolean(selection.part || selection.face || selection.layer);
     if (filtered) { // przyciemnij wszystko poza wybranym obszarem
@@ -219,7 +247,7 @@ export async function editorView(root, skinId, status) {
         context.lineWidth = 2;
         context.strokeRect(x * zoom, y * zoom, across * zoom, down * zoom);
       };
-      const size = tool === "pencil" || tool === "eraser" ? brushSize : 1;
+      const size = tool === "pencil" || tool === "eraser" || recolor.brushing() ? brushSize : 1;
       const [left, top] = brushCorner(hover, size);
       outline(left, top, size, size, "#ffffff");
       const first = mirrored && mirrorPoint(layout, left, top);
@@ -241,7 +269,7 @@ export async function editorView(root, skinId, status) {
   function refreshPreview() {
     previewTimer ??= setTimeout(() => {
       previewTimer = null;
-      viewer.load(texture, model);
+      viewer.load(recolor.previewTexture() || texture, model);
     }, 100);
   }
 
@@ -257,6 +285,7 @@ export async function editorView(root, skinId, status) {
   function setTool(next) {
     tool = next;
     toolButtons.forEach((button) => button.classList.toggle("active", button.dataset.tool === tool));
+    recolor.setActive(tool === "recolor");
     requestDraw();
   }
 
@@ -277,6 +306,7 @@ export async function editorView(root, skinId, status) {
     colour = hex;
     colourInput.value = hex;
     colourLabel.textContent = hex;
+    recolor.colourChanged(); // w przebarwianiu to nowy kolor
   }
 
   const swatch = (hex) => h("button", {
@@ -298,7 +328,8 @@ export async function editorView(root, skinId, status) {
     const standard = isStandard(buffer.width, buffer.height);
     const legacy = standard && buffer.width !== buffer.height;
     for (const option of partSelect.options) {
-      option.disabled = Boolean(option.value) && !layout.regions.some((region) => region.part === option.value);
+      const parts = option.value.split(",");
+      option.disabled = Boolean(option.value) && !layout.regions.some((region) => parts.includes(region.part));
       if (option.disabled && selection.part === option.value) selection.part = partSelect.value = "";
     }
     for (const element of [partSelect, faceSelect, layerSelect, mirrorButton]) element.disabled = !standard;
@@ -327,6 +358,7 @@ export async function editorView(root, skinId, status) {
 
     sizeInfo.textContent = `Wymiary: ${sizeLabel(buffer.width, buffer.height)}.`
       + (standard ? "" : " Nietypowe wymiary: bez podziału na części i bez podglądu 3D.");
+    recolor.imageChanged(); // inny układ części (model, wymiary)
   }
 
   function updateHistoryButtons() {
@@ -336,6 +368,7 @@ export async function editorView(root, skinId, status) {
 
   function edited() {
     updateHistoryButtons();
+    recolor.imageChanged();
     clearTimeout(paletteTimer); // w dużym HD liczenie kolorów chwilę trwa, więc nie po każdym ruchu
     paletteTimer = setTimeout(() => paletteBox.replaceChildren(...palette(buffer).map(swatch)), 300);
     saver.touch();
@@ -467,6 +500,7 @@ export async function editorView(root, skinId, status) {
       return;
     }
     if (event.altKey || tool === "picker") return pick(point);
+    if (tool === "recolor") return recolor.pointerDown(point, event);
     stroke = new Stroke(buffer);
     if (tool === "fill") {
       const refused = fill(layout, stroke, point, fromHex(colour), { selection, mirror: mirrored });
@@ -493,6 +527,7 @@ export async function editorView(root, skinId, status) {
       hover = point;
       requestDraw();
     }
+    recolor.pointerMove(point);
     if (!stroke) return;
     if (point) paintTo(point);
     else previous = null; // po powrocie na teksturę nie ciągnij kreski przez pół obrazu
@@ -501,6 +536,7 @@ export async function editorView(root, skinId, status) {
   const release = () => {
     panning = null;
     if (!spaceHeld) board.classList.remove("panning");
+    recolor.pointerUp();
     if (stroke) finishStroke();
   };
   board.addEventListener("pointerup", release);
@@ -530,6 +566,10 @@ export async function editorView(root, skinId, status) {
       board.classList.add("panning");
     } else if (event.altKey) {
       if (!hover) return;
+    } else if (recolor.active && key === "escape") {
+      recolor.cancel();
+    } else if (recolor.active && key === "enter" && (document.activeElement === board || document.activeElement === document.body)) {
+      recolor.apply();
     } else if (key === "m") {
       toggleMirror();
     } else if (key === "[" || key === "]") {
@@ -558,6 +598,10 @@ export async function editorView(root, skinId, status) {
     event.preventDefault();
     const name = nameInput.value.trim();
     if (!name) return nameInput.focus();
+    if (recolor.pending()) {
+      return result.replaceChildren(h("p", { class: "error" },
+        "Przebarwienie czeka na zastosowanie: w panelu Przebarwianie (K) kliknij Zastosuj albo Anuluj."));
+    }
     if (buffer.equals(original)) {
       return result.replaceChildren(h("p", { class: "muted" }, "To ten sam skin co oryginał — najpierw coś zmień."));
     }
@@ -608,12 +652,14 @@ export async function editorView(root, skinId, status) {
         board,
         h("p", { class: "muted hint" },
           "Kółko myszy: przybliżanie · spacja i przeciąganie: przesuwanie · Alt+klik: pobranie koloru · "
-          + "[ i ]: grubość pędzla w HD. Oryginał się nie zmieni. ", sizeInfo)),
+          + "[ i ]: grubość pędzla w HD · K: przebarwianie. Oryginał się nie zmieni. ", sizeInfo)),
       h("div", { class: "side" },
+        recolor.element,
         h("div", { class: "panel" }, viewer.element),
         h("div", { class: "panel" },
           h("div", { class: "row center" }, colourInput, colourLabel),
           h("p", { class: "muted label" }, "Ostatnie kolory"), recentBox,
+          h("p", { class: "muted label" }, "Kolory frakcji"), mainFactions.element,
           h("p", { class: "muted label" }, "Kolory tego skina"), paletteBox),
         h("form", { class: "panel", onsubmit: save },
           status.can_write ? "" : h("p", { class: "error" }, "Teraz nie można zapisać (powód na górze strony). Szkic jest bezpieczny na tym komputerze."),
@@ -664,6 +710,8 @@ export async function editorView(root, skinId, status) {
     cancelAnimationFrame(frame);
     clearTimeout(previewTimer);
     clearTimeout(paletteTimer);
+    recolor.dispose();
+    mainFactions.dispose();
     viewer.dispose();
   };
 }

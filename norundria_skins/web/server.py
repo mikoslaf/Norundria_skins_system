@@ -22,7 +22,7 @@ from PIL import Image
 from pydantic import BaseModel, Field
 from starlette.concurrency import run_in_threadpool
 
-from .. import __version__, account, history, imaging, integrity, updates, wizard
+from .. import __version__, account, factions, history, imaging, integrity, updates, wizard
 from ..app import LOCKS, App, forget_account, key_status, lock_reason, log_error, reload_account, save_account
 from ..catalog import Skin, repo_owner
 from ..config import LINK_STYLES
@@ -97,6 +97,15 @@ class UpdateInstall(BaseModel):
     version: str = Field(max_length=40)
 
 
+class FactionColour(BaseModel):
+    name: str = Field(min_length=1, max_length=200)  # serwer i tak skraca do factions.MAX_NAME
+    hex: str = Field(pattern=r"^#[0-9a-fA-F]{6}$")
+
+
+class FactionList(BaseModel):
+    colours: list[FactionColour] = Field(max_length=factions.MAX_COLOURS)
+
+
 class AccountForm(BaseModel):
     token: str = Field("", max_length=500)  # pusty: zostaje zapisany klucz (zmiana samego nicku)
     nick: str = Field("", max_length=200)
@@ -107,6 +116,7 @@ def create_app(app: App) -> FastAPI:
     settings, catalog, uploader = app.settings, app.catalog, app.uploader
     owner = repo_owner(settings.repo)  # do niego należą skiny sprzed obowiązkowego nicku
     drafts = Drafts(settings.data_dir)
+    faction_colours = factions.FactionColours(settings.data_dir)
     migrations = migration.Migrations(uploader, settings.data_dir, lambda exc: log_error(app.settings, exc))
     api = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
     api.state.migrations = migrations  # testy zaglądają do trwającej migracji
@@ -148,6 +158,7 @@ def create_app(app: App) -> FastAPI:
     @api.exception_handler(UploadError)
     @api.exception_handler(imaging.ImageError)
     @api.exception_handler(DraftError)
+    @api.exception_handler(factions.FactionError)
     def bad_input(_, exc):
         return error(400, str(exc))
 
@@ -563,5 +574,16 @@ def create_app(app: App) -> FastAPI:
     def draft_delete(draft_id: str):
         drafts.delete(draft_id)
         return {"deleted": True}
+
+    # ---------------------------------------------------------------- kolory frakcji (edytor)
+
+    @api.get("/api/colours")
+    def colours_list():
+        return {"colours": faction_colours.load()}
+
+    @api.post("/api/colours")
+    def colours_save(body: FactionList):
+        """Cała lista naraz: strona dodaje, zmienia i usuwa kolory u siebie i odsyła wynik."""
+        return {"colours": faction_colours.save([colour.model_dump() for colour in body.colours])}
 
     return api
