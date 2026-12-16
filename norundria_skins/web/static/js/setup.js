@@ -84,6 +84,7 @@ export function setupView(root, status, refreshStatus) {
   });
   root.replaceChildren(
     h("section", { class: "setup panel" },
+      h("img", { class: "logo", src: "/static/logo.png", alt: "Logo Norundrii", width: 128, height: 128 }),
       h("h1", {}, TITLES[reason] || TITLES.missing),
       h("p", { class: "lead" }, status.message || ""),
       reason === "missing" && h("p", { class: "muted" },

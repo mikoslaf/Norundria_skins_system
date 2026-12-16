@@ -19,8 +19,9 @@ a { color: var(--accent); text-decoration: none; }
 h1 { font-size: 22px; margin: 0 0 16px; }
 h2 { font-size: 16px; margin: 24px 0 8px; }
 
-.top { display: flex; gap: 32px; align-items: center; padding: 12px 24px; border-bottom: 1px solid var(--line); background: var(--panel); position: sticky; top: 0; z-index: 5; }
-.brand { font-weight: 700; color: var(--text); }
+.top { display: flex; gap: 32px; align-items: center; padding: 8px 24px; border-bottom: 1px solid var(--line); background: var(--panel); position: sticky; top: 0; z-index: 5; }
+.brand { display: flex; align-items: center; gap: 10px; font-weight: 700; color: var(--text); white-space: nowrap; }
+.brand img { display: block; border-radius: 6px; }
 .top nav { display: flex; gap: 4px; }
 .top nav a { color: var(--muted); padding: 6px 12px; border-radius: 6px; }
 .top nav a.active, .top nav a:hover { color: var(--text); background: var(--panel-2); }
@@ -258,7 +259,8 @@ main:has(> div > .editor) { max-width: 1720px; } /* edytor: szerzej, żeby obok 
 
 /* Ekran powitalny i konto */
 .setup { max-width: 580px; margin: 32px auto; padding: 24px 28px; }
-.setup h1 { margin-bottom: 8px; }
+.setup h1 { margin-bottom: 8px; text-align: center; }
+.setup .logo { display: block; margin: 0 auto 16px; border-radius: 14px; }
 .setup .lead { font-size: 16px; margin: 0 0 8px; }
 .small { font-size: 13px; }
 .account { margin-top: 16px; max-width: 540px; }
