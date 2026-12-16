@@ -32,6 +32,9 @@ class App:
     # Ponowne uruchomienie po aktualizacji z galerii (ustawia konsola albo proces w tle). Dostaje funkcję,
     # którą opisuje, na co jeszcze czeka. None: użytkownik uruchamia program ponownie sam.
     restart: Callable[[Callable[[str], None]], None] | None = None
+    # Zamknięcie całego programu przyciskiem „Zamknij program” w galerii (ustawia konsola albo proces w tle).
+    # Wywoływane w osobnym wątku, już po odpowiedzi dla strony. None: z galerii programu nie da się zamknąć.
+    quit: Callable[[], None] | None = None
 
 
 def build_app(base_dir: Path) -> App:

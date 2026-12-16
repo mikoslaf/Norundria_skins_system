@@ -11,6 +11,7 @@ import dataclasses
 import io
 import subprocess
 import sys
+import threading
 import time
 from pathlib import Path
 from typing import Literal
@@ -35,12 +36,18 @@ from . import migration, repair, security, thumbnails
 APP_ID = "norundria-skins"
 STATIC = Path(__file__).parent / "static"
 _PROTECTION_AGE = 300
-OPEN_PATHS = ("/api/ping", "/api/status", "/api/account", "/api/drafts")  # działają też bez klucza
+# Działają też bez klucza. Zamknąć program można także z ekranu powitalnego.
+OPEN_PATHS = ("/api/ping", "/api/status", "/api/account", "/api/drafts", "/api/quit")
 MIGRATION_RUNNING = "Trwa migracja NPC. Zaktualizujesz program, gdy się skończy."
 REPAIR_RUNNING = "Trwa naprawa klonów. Zaktualizujesz program, gdy się skończy."
 UPDATE_RUNNING = "Trwa aktualizacja programu. Poczekaj chwilę, aż się skończy."
 CLONES_BUSY = {"migration": "Trwa migracja NPC. Klony naprawisz, gdy się skończy.",
                "repair": "Trwa naprawa klonów. Poczekaj chwilę, aż się skończy."}
+QUIT_BUSY = {"migration": "Trwa migracja NPC. Zamkniesz program, gdy się skończy.",
+             "repair": "Trwa naprawa klonów. Zamkniesz program, gdy się skończy.",
+             "update": "Trwa aktualizacja programu. Program sam uruchomi się ponownie."}
+QUITTING = "Program się zamyka."
+QUIT_DELAY = 1.0  # sekundy: najpierw odpowiedź dla strony i ostatni zapis szkicu z edytora
 
 
 def is_gated(path: str) -> bool:
@@ -120,10 +127,13 @@ def create_app(app: App) -> FastAPI:
     migrations = migration.Migrations(uploader, settings.data_dir, lambda exc: log_error(app.settings, exc))
     api = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
     api.state.migrations = migrations  # testy zaglądają do trwającej migracji
-    repairs = repair.Repairs(migrations.recent, busy=lambda: (CLONES_BUSY["migration"] if migrations.running
+    quitting = threading.Event()  # przycisk „Zamknij program”: nic nowego już nie rusza
+    repairs = repair.Repairs(migrations.recent, busy=lambda: (QUITTING if quitting.is_set()
+                                                              else CLONES_BUSY["migration"] if migrations.running
                                                               else UPDATE_RUNNING if updater.running else ""))
     api.state.repairs = repairs
-    updater = updates.Updater(app, busy=lambda: (MIGRATION_RUNNING if migrations.running
+    updater = updates.Updater(app, busy=lambda: (QUITTING if quitting.is_set()
+                                                 else MIGRATION_RUNNING if migrations.running
                                                  else REPAIR_RUNNING if repairs.running else ""),
                               on_error=lambda exc: log_error(app.settings, exc))
     api.state.updater = updater
@@ -250,7 +260,7 @@ def create_app(app: App) -> FastAPI:
         if locked:  # ekran powitalny: bez skinów i bez zapytań do GitHuba
             return {"version": __version__, "repo": settings.repo, "locked": locked, "message": LOCKS[locked],
                     "can_write": False, "nick": nick, "problems": problems, "update": update,
-                    "offer_shortcuts": shortcuts, "storage": storage}
+                    "offer_shortcuts": shortcuts, "storage": storage, "can_quit": app.quit is not None}
         if protection["checked"] is None or time.monotonic() - protection["checked"] > _PROTECTION_AGE:
             try:
                 protection["ok"] = integrity.is_protected(app.store)
@@ -271,8 +281,33 @@ def create_app(app: App) -> FastAPI:
             "version": __version__, "repo": settings.repo, "locked": "", "can_write": app.store.can_write,
             "key": key, "nick": nick, "folder": settings.skin_folder, "link_style": settings.link_style,
             "problems": problems, "damaged": integrity.damaged(app.store, registry), "update": update,
-            "offer_shortcuts": shortcuts, "storage": storage,
+            "offer_shortcuts": shortcuts, "storage": storage, "can_quit": app.quit is not None,
         }
+
+    @api.post("/api/quit")
+    def quit_program():
+        """Przycisk „Zamknij program” na pasku: kończy cały program (stronę, ikonkę i skrót klawiszowy).
+        Nie w trakcie migracji, naprawy klonów ani aktualizacji, bo przerwane zostawiłyby pliki w połowie."""
+        if app.quit is None:
+            return error(409, "Tego programu nie da się zamknąć z galerii. Zamknij jego okno.")
+        busy = ("migration" if migrations.running else "repair" if repairs.running
+                else "update" if updater.running else "")
+        if busy:
+            return error(409, QUIT_BUSY[busy])
+        if quitting.is_set():
+            return {"ok": True}
+        quitting.set()
+
+        def stop():
+            time.sleep(QUIT_DELAY)
+            try:
+                app.quit()
+            except Exception as exc:  # program zostaje włączony; strona pokaże błąd przy następnym pytaniu
+                quitting.clear()
+                log_error(app.settings, exc)
+
+        threading.Thread(target=stop, daemon=True).start()
+        return {"ok": True}
 
     # ---------------------------------------------------------------- konto (klucz i nick)
 
@@ -371,7 +406,10 @@ def create_app(app: App) -> FastAPI:
         return updater.dismiss()
 
     def migration_allowed() -> None:
-        """Migracja nie rusza w trakcie aktualizacji programu ani naprawy klonów (te same pliki)."""
+        """Migracja nie rusza w trakcie aktualizacji programu ani naprawy klonów (te same pliki)
+        ani wtedy, gdy program się zamyka."""
+        if quitting.is_set():
+            raise migration.Conflict(QUITTING)
         if updater.running:
             raise migration.Conflict(UPDATE_RUNNING)
         if repairs.running:

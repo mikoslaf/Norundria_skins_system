@@ -623,6 +623,29 @@ def test_console_restart_runs_once(app, monkeypatch):
     assert second.is_alive() and exits == [selfupdate.RESTART_CODE]  # drugi wątek czeka na koniec procesu
 
 
+
+def test_quit_from_gallery_in_background_and_console(app, monkeypatch):
+    from norundria_skins import __main__ as entry
+    from norundria_skins import background
+
+    class Controller:
+        stopped = 0
+
+        def stop(self):
+            self.stopped += 1
+
+    controller = Controller()
+    background.quit_background(app, controller)  # jak „Zakończ” w menu ikonki
+    assert controller.stopped == 1 and not app.uploader.pause(0.05)  # trwająca wysyłka skończona, nowe czekają
+    app.uploader.resume()
+
+    exits, said = [], []
+    monkeypatch.setattr(entry, "_restarting", threading.Lock())
+    monkeypatch.setattr(entry.os, "_exit", exits.append)
+    console = Console(app, ask=input, say=said.append)
+    entry.quit_console(app, console, controller, said.append)
+    assert exits == [0] and controller.stopped == 2 and "zamknięty" in said[-1]  # kod 0: okno start.bat się zamyka
+
 def test_uploader_pause(uploader):
     assert uploader.pause(1)
     assert not uploader.pause(0.05)  # kolejna wysyłka poczeka

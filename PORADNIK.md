@@ -122,7 +122,7 @@ Jeśli skróty zniknęły z pulpitu, kliknij w galerii **Narzędzia → Utwórz 
 
 > Masz skróty ze starszej wersji („Norundria Galeria”, „Norundria w tle”)? Działają dalej i możesz je usunąć. Nowe skróty utworzysz tak jak wyżej; stary skrót „Norundria Skins”, który otwierał konsolę, zostanie wtedy zamieniony na galerię.
 
-> Strona działa tylko wtedy, gdy program działa: przy zegarze jest ikonka programu albo otwarte jest czarne okno konsoli. Program w tle wyłączysz z menu ikonki (**Zakończ**), a konsolę, zamykając okno.
+> Strona działa tylko wtedy, gdy program działa: przy zegarze jest ikonka programu albo otwarte jest czarne okno konsoli. Cały program wyłączysz przyciskiem **Zamknij program** w prawym górnym rogu galerii. Program w tle wyłączysz też z menu ikonki (**Zakończ**), a konsolę, zamykając jej okno.
 
 ---
 
@@ -175,6 +175,16 @@ Skrót **Norundria Skins** (i plik `w_tle.bat`) uruchamia program bez czarnego o
 | **Zakończ** | wyłącza program w tle |
 
 Ikonka pojawia się także przy zwykłym czarnym oknie. Wtedy program kończysz jak zwykle, zamykając okno (w menu nie ma pozycji **Zakończ**).
+
+### Zamykanie programu z galerii
+
+W prawym górnym rogu galerii, na pasku z menu, jest przycisk **Zamknij program**. Wyłącza cały program: galerię, ikonkę przy zegarze i skrót klawiszowy. Jeśli program działa w czarnym oknie konsoli, to okno też się zamknie.
+
+1. Kliknij **Zamknij program**.
+2. W okienku kliknij jeszcze raz **Zamknij program** (albo **Anuluj**, jeśli to pomyłka).
+3. Strona pokaże napis „Program zamknięty”. Możesz zamknąć kartę przeglądarki.
+
+Twoja praca nie przepadnie: skin, który właśnie się wysyła, zdąży się wysłać, a szkic z edytora zapisze się przed zamknięciem. W trakcie migracji NPC, naprawy klonów albo aktualizacji programu przycisk odmówi i napisze, na co czeka. Program uruchomisz znów skrótem **Norundria Skins** na pulpicie.
 
 Klucz i nick wpisujesz w galerii albo w konsoli (rozdział 3). Program w tle sam ich użyje przy następnym naciśnięciu skrótu.
 
@@ -523,7 +533,7 @@ Dobrze wiedzieć:
 
 ### Ręcznie
 
-1. Zamknij program: kliknij ikonkę przy zegarze i wybierz **Zakończ**. Jeśli otwarta jest konsola, zamknij też czarne okno.
+1. Zamknij program: w galerii kliknij **Zamknij program** (prawy górny róg) albo kliknij ikonkę przy zegarze i wybierz **Zakończ**. Jeśli otwarta jest konsola, zamknij też czarne okno.
 2. Pobierz nowy plik `Norundria_Skins.zip` (rozdział 2). Stronę z nim otworzysz też z panelu: **Co nowego (GitHub)** albo **Pobierz ze strony wydania**.
 3. Rozpakuj go **do tego samego folderu** co poprzednio (np. `C:\NorundriaSkins`). Gdy Windows zapyta o pliki o tych samych nazwach, wybierz **Zamień pliki w miejscu docelowym**.
 4. Uruchom program jak zwykle.

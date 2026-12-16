@@ -2,6 +2,8 @@
 
 import base64
 import io
+import threading
+import time
 
 import pytest
 from conftest import make_image, make_skin
@@ -10,6 +12,7 @@ from PIL import Image
 
 from norundria_skins import history, imaging
 from norundria_skins.app import App
+from norundria_skins.web import migration, server
 from norundria_skins.web.server import create_app
 from norundria_skins.web.thumbnails import front_view
 
@@ -163,3 +166,67 @@ def test_tools_check_restore_backup_and_hide(client, store, one_skin):
     assert client.get("/api/skins").json()["skins"] == []
     assert client.get("/api/skins?hidden=1").json()["skins"][0]["hidden"] is True
     assert client.post("/api/tools/restore", json={}).status_code == 403  # bez nagłówka strony
+
+
+def quit_client(settings, store, uploader, monkeypatch, hook=None):
+    monkeypatch.setattr(server, "QUIT_DELAY", 0)
+    app = App(settings, store, uploader.catalog, uploader, quit=hook)
+    return TestClient(create_app(app), base_url=f"http://localhost:{settings.web_port}",
+                      raise_server_exceptions=False)
+
+
+def wait_for(condition, seconds=3.0):
+    deadline = time.monotonic() + seconds
+    while not condition() and time.monotonic() < deadline:
+        time.sleep(0.01)
+    return condition()
+
+
+def test_quit_button_closes_the_whole_program(settings, store, uploader, monkeypatch):
+    calls = []
+    closed = threading.Event()
+    client = quit_client(settings, store, uploader, monkeypatch, lambda: (calls.append(1), closed.set()))
+    assert client.get("/api/status").json()["can_quit"] is True
+    assert client.post("/api/quit").status_code == 403  # bez nagłówka strony
+    assert client.post("/api/quit", headers=CLIENT).json() == {"ok": True}
+    assert closed.wait(3) and calls == [1]
+    assert client.post("/api/quit", headers=CLIENT).json() == {"ok": True}  # drugi klik niczego nie powtarza
+    time.sleep(0.05)
+    assert calls == [1]
+    response = client.post("/api/migrate/scan", headers=CLIENT, json={"folder": str(settings.base_dir / "brak")})
+    assert response.status_code == 409 and response.json()["error"] == server.QUITTING  # nic nowego nie rusza
+
+
+def test_quit_works_on_the_welcome_screen(settings, store, uploader, monkeypatch):
+    closed = threading.Event()
+    store.can_write = False  # bez klucza: ekran powitalny
+    client = quit_client(settings, store, uploader, monkeypatch, closed.set)
+    status = client.get("/api/status").json()
+    assert status["locked"] == "missing" and status["can_quit"] is True
+    assert client.post("/api/quit", headers=CLIENT).json() == {"ok": True} and closed.wait(3)
+
+
+def test_quit_waits_for_migration_and_needs_a_hook(settings, store, uploader, monkeypatch):
+    client = quit_client(settings, store, uploader, monkeypatch)
+    assert client.get("/api/status").json()["can_quit"] is False
+    assert client.post("/api/quit", headers=CLIENT).status_code == 409
+    calls = []
+    client = quit_client(settings, store, uploader, monkeypatch, lambda: calls.append(1))
+    monkeypatch.setattr(migration.Migrations, "running", property(lambda self: True))
+    response = client.post("/api/quit", headers=CLIENT)
+    assert response.status_code == 409 and response.json()["error"] == server.QUIT_BUSY["migration"]
+    time.sleep(0.05)
+    assert calls == []
+
+
+def test_failed_quit_keeps_the_program_usable(settings, store, uploader, monkeypatch):
+    def broken():
+        raise OSError("ikonka nie odpowiada")
+
+    client = quit_client(settings, store, uploader, monkeypatch, broken)
+    assert client.post("/api/quit", headers=CLIENT).json() == {"ok": True}
+    errors = settings.data_dir / "errors.log"
+    assert wait_for(lambda: errors.is_file() and "ikonka nie odpowiada" in errors.read_text(encoding="utf-8"))
+    assert wait_for(lambda: client.post("/api/migrate/scan", headers=CLIENT,
+                                        json={"folder": str(settings.base_dir / "brak")}).json().get("error") != server.QUITTING)
+

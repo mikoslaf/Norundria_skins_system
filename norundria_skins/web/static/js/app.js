@@ -1,6 +1,7 @@
 // Nawigacja, komunikaty o stanie oraz wklejanie i przeciąganie w dowolnym miejscu.
 // Bez klucza dostępu albo nicku zamiast galerii jest ekran powitalny (setup.js).
-import { LOCKED_EVENT, get } from "./api.js";
+// Przycisk „Zamknij program” w prawym górnym rogu kończy cały program działający w tle.
+import { LOCKED_EVENT, get, postJson } from "./api.js";
 import { addView } from "./add.js";
 import { detailsView } from "./details.js";
 import { editorView } from "./editor.js";
@@ -19,6 +20,13 @@ let started = false; // pierwszy widok już jest
 let checked = 0; // kiedy ostatnio pytaliśmy serwer o stan
 let checking = null; // trwające pytanie o stan: kolejne prośby czekają na nie zamiast pytać drugi raz
 let rerenderWanted = false;
+let closed = false; // program zamknięty przyciskiem: strona już tylko o tym mówi
+
+const quitButton = h("button", {
+  type: "button", class: "quit", hidden: true, onclick: askQuit,
+  title: "Zamyka cały program działający w tle: galerię, ikonkę przy zegarze i skrót klawiszowy",
+}, "Zamknij program");
+document.querySelector(".top").append(quitButton);
 
 const routes = [
   [/^#\/skin\/([0-9a-f]{12})$/, "gallery", (root, id) => detailsView(root, id, status)],
@@ -30,6 +38,7 @@ const routes = [
 const setupRoute = [/^/, "", (root) => setupView(root, status, refreshStatus)];
 
 export async function render() {
+  if (closed) return;
   const current = ++renders;
   started = true;
   cleanup?.();
@@ -64,6 +73,7 @@ export function refreshStatus({ rerender = false } = {}) {
 }
 
 async function loadStatus() {
+  if (closed) return false;
   checked = Date.now();
   const before = status.locked || "";
   try {
@@ -71,8 +81,52 @@ async function loadStatus() {
   } catch (error) {
     status = { can_write: false, problems: [error.message], locked: before };
   }
+  quitButton.hidden = !status.can_quit;
   showAlerts();
   return (status.locked || "") !== before;
+}
+
+/** Okienko z potwierdzeniem. Program odmówi w trakcie migracji, naprawy klonów albo aktualizacji. */
+function askQuit() {
+  const problem = h("p", { class: "error", hidden: true });
+  const confirmButton = h("button", { type: "button", class: "danger", onclick: confirmQuit }, "Zamknij program");
+  const dialog = h("dialog", { class: "panel quit-dialog", "aria-label": "Zamknięcie programu" },
+    h("h2", {}, "Zamknąć program?"),
+    h("p", {}, "Galeria, ikonka przy zegarze i skrót klawiszowy przestaną działać. Twoja praca jest zapisana, "
+      + "także szkic z edytora. Program uruchomisz znów skrótem „Norundria Skins” na pulpicie."),
+    problem,
+    h("div", { class: "actions" }, confirmButton,
+      h("button", { type: "button", onclick: () => dialog.close() }, "Anuluj")));
+  dialog.addEventListener("close", () => dialog.remove());
+  document.body.append(dialog);
+  dialog.showModal();
+
+  async function confirmQuit() {
+    confirmButton.disabled = true;
+    try {
+      await postJson("/api/quit");
+    } catch (error) {
+      problem.textContent = error.message;
+      problem.hidden = false;
+      confirmButton.disabled = false;
+      return;
+    }
+    dialog.close();
+    showClosed();
+  }
+}
+
+function showClosed() {
+  closed = true;
+  cleanup?.(); // np. edytor zapisuje ostatnie zmiany szkicu, zanim program zniknie
+  cleanup = null;
+  nav.style.visibility = "hidden";
+  quitButton.hidden = true;
+  document.getElementById("alerts").replaceChildren();
+  view.replaceChildren(h("div", { class: "panel closed" },
+    h("h1", {}, "Program zamknięty"),
+    h("p", {}, "Galeria, ikonka przy zegarze i skrót klawiszowy już nie działają. Możesz zamknąć tę kartę."),
+    h("p", { class: "muted" }, "Żeby znów korzystać z programu, kliknij skrót „Norundria Skins” na pulpicie.")));
 }
 
 function showAlerts() {
@@ -97,7 +151,7 @@ function showUpdate(event) {
 }
 
 function openAdd(value) {
-  if (status.locked) return; // ekran powitalny: wklejony link nie zabiera wpisanego klucza
+  if (status.locked || closed) return; // ekran powitalny: wklejony link nie zabiera wpisanego klucza
   pending = value;
   if (location.hash === "#/add") render();
   else location.hash = "#/add";

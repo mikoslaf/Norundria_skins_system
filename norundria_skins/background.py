@@ -232,6 +232,13 @@ def restart_in_background(app: App, controller: TrayApp) -> None:
     controller.stop()
 
 
+def quit_background(app: App, controller: TrayApp) -> None:
+    """Przycisk „Zamknij program” w galerii: jak „Zakończ” w menu ikonki, ale najpierw kończy się trwająca
+    wysyłka skina. Po zniknięciu ikonki run() się kończy, a razem z procesem strona."""
+    app.uploader.pause()
+    controller.stop()
+
+
 def run(base_dir: Path, quiet: bool) -> int:
     """Proces w tle: strona w przeglądarce, ikonka i skrót. Bez czarnego okna."""
     from .web import runner
@@ -263,6 +270,7 @@ def run(base_dir: Path, quiet: bool) -> int:
         tray.message_box(str(error), error=True)
         return 1
     app.restart = lambda note: restart_in_background(app, controller)
+    app.quit = lambda: quit_background(app, controller)
 
     if hotkey_problem:
         controller.notify("Skrót nie działa", hotkey_problem, error=True)

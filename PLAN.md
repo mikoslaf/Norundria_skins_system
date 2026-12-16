@@ -1,10 +1,21 @@
 # Norundria Skins — plan projektu
 
-> **Status:** Fazy 1–7, skrót klawiszowy, migracja świata, edytor HD z autozapisem, grupy osób w galerii, konto na komputerze, migracja w galerii, aktualizacja programu z galerii, naprawa klonów i przebarwianie w edytorze zbudowane; test w grze (Faza 0) i wydanie paczki czekają na właściciela · **Wersja planu:** 1.12 · **Data:** 2026-12-16
+> **Status:** Fazy 1–7, skrót klawiszowy, migracja świata, edytor HD z autozapisem, grupy osób w galerii, konto na komputerze, migracja w galerii, aktualizacja programu z galerii, naprawa klonów, przebarwianie w edytorze i zamykanie programu z galerii zbudowane; test w grze (Faza 0) i wydanie paczki czekają na właściciela · **Wersja planu:** 1.13 · **Data:** 2026-12-16
 > **Repozytorium skinów:** [mikoslaf/Norundria_skins](https://github.com/mikoslaf/Norundria_skins)
 > **Powiązane pliki:** [PORADNIK.md](PORADNIK.md) (dla użytkowników) · [.env.example](.env.example) (wzór ustawień)
 
 Ten dokument opisuje, **co** budujemy, **jak** to działa i **w jakiej kolejności** powstaje. Otwarte pytania są w [rozdziale 18](#18-decyzje-i-otwarte-pytania).
+
+## Co się zmieniło w wersji 1.13 (zamykanie programu z galerii)
+
+| Temat | Jak jest zbudowane |
+|---|---|
+| Cel | cały program działający w tle (strona, ikonka przy zegarze, skrót klawiszowy) wyłącza się przyciskiem w galerii, bez szukania ikonki przy zegarze |
+| Przycisk | „Zamknij program” w prawym górnym rogu paska (`js/app.js`), widoczny, gdy `/api/status` zwraca `can_quit`, także na ekranie powitalnym. Okienko `<dialog>` z potwierdzeniem; odmowa serwera pojawia się w okienku. Po zamknięciu strona pokazuje tylko „Program zamknięty”, a zmiana adresu niczego już nie ładuje |
+| Serwer | `POST /api/quit` (otwarte bez klucza, ale z ochroną zapytań). Odmawia (409) w trakcie migracji, naprawy klonów i aktualizacji. Po zgodzie nic nowego już nie rusza (migracja, naprawa, aktualizacja: „Program się zamyka.”), a po 1 s, gdy strona dostała odpowiedź i edytor zapisał szkic, wywołuje `App.quit` w osobnym wątku. Błąd haka trafia do `errors.log`, a program dalej działa |
+| Proces w tle | `App.quit` = `background.quit_background`: czeka na koniec trwającej wysyłki (`uploader.pause()`), potem to samo co „Zakończ” w menu ikonki |
+| Konsola | `App.quit` = `quit_console` w `__main__.py`: czeka na koniec bieżącego polecenia i wysyłki, kończy się kodem 0, więc okno `start.bat` się zamyka |
+| Testy | API (ochrona, ekran powitalny, odmowa w trakcie migracji, brak haka, drugi klik, nieudany hak), hak w tle i w konsoli; w Edge: miejsce przycisku, Anuluj i Esc, odmowa, kreska z edytora tuż przed zamknięciem trafia do szkicu, proces kończy się sam z kodem 0 |
 
 ## Co się zmieniło w wersji 1.12 (przebarwianie i kolory frakcji w edytorze)
 
@@ -754,9 +765,10 @@ Panel „Naprawa klonów” naprawia klony, po których postawieniu NPC znika (t
 |---|---|---|
 | GET | `/` i `/static/…` | aplikacja |
 | GET | `/api/ping` | czy to ten program (do wykrycia, że już działa), `version` i `locked`; po aktualizacji strona czeka tu na nową wersję |
-| GET | `/api/status` | `locked` (powód blokady albo pusty napis), `storage` (gdzie leży klucz), `offer_shortcuts`; zablokowany: tylko wersja, komunikat, nick i ostrzeżenia, bez zapytań do GitHuba; odblokowany: także repo, stan klucza (bez samego klucza), liczba brakujących skinów; najpierw czyta ponownie plik konta |
+| GET | `/api/status` | `locked` (powód blokady albo pusty napis), `storage` (gdzie leży klucz), `offer_shortcuts`, `can_quit` (czy działa przycisk „Zamknij program”); zablokowany: tylko wersja, komunikat, nick i ostrzeżenia, bez zapytań do GitHuba; odblokowany: także repo, stan klucza (bez samego klucza), liczba brakujących skinów; najpierw czyta ponownie plik konta |
 | POST | `/api/account` | ekran powitalny i panel konta: `token` (sprawdzany na GitHubie; pusty zostawia zapisany, jeśli działa), `nick` (wymagany), `shortcuts`; zwraca nick, stan klucza i `locked`, nigdy klucza |
 | POST | `/api/account/forget` | usunięcie klucza i nicku z tego komputera |
+| POST | `/api/quit` | „Zamknij program”: kończy cały program po 1 s (`App.quit`); 409 w trakcie migracji, naprawy klonów albo aktualizacji i gdy programu nie da się zamknąć z galerii; działa też bez klucza |
 | GET | `/api/folders` | foldery i domyślny folder z `.env` |
 | GET | `/api/skins?hidden=` | lista skinów z polami `uploaded_by` (surowe), `uploader` (nick albo właściciel repo) i `group` (grupa w galerii); szukanie, grupy i sortowanie robi przeglądarka |
 | GET | `/api/skins/{id}` | metadane, źródło, link |
@@ -953,6 +965,7 @@ Przy kolejnych uruchomieniach konsola jest gotowa po około sekundzie. Nie ma me
   - konto: plik konta (zapis, odczyt, prawdziwe DPAPI w Windows, plik z innego komputera albo uszkodzony usuwany z wyjaśnieniem), miejsce poza Windows, przeniesienie klucza i nicku ze starego `.env`, zmienne środowiskowe przed plikiem, blokada API poza ekranem powitalnym i szkicami, błędy przy wpisywaniu (format, odrzucony klucz, brak internetu, pusty nick) bez zapisu, klucz odrzucony w trakcie wysyłki, zablokowana konsola, klucz wpisany w jednym oknie działający w drugim, skróty, start w tle z otwarciem galerii; klucz nigdy nie wraca w odpowiedzi API.
 - **W przeglądarce** (Edge bez okna, sterowany przez DevTools; skrypt poza repo): autozapis na dysku i w IndexedDB, zamknięty i znów uruchomiony program, pytanie przy zamykaniu karty, przeniesienie szkicu z `localStorage`, HD 256 i 1024 aż do wysyłki; grupy osób: chipy i liczniki, „Kasia” i „kasia” w jednej grupie, adres `#/?osoba=` (także z `&` i `ë`), „Dodane przez”, zapamiętany filtr; konto: ekran powitalny (błędy, „Pokaż”, skróty), zaszyfrowany plik bez jawnego klucza i nicku, odpowiedzi bez klucza, panel „Konto” (zmiana nicku i klucza, „Anuluj”, usunięcie), klucz odrzucony przy wysyłce, podrzucony plik „z innego komputera”, ekran „Jeszcze tylko nick”, klucz wpisany w konsoli odblokowujący stronę.
 - **Przebarwianie w Edge** (skrypt poza repo, kopia czerwonego skina z pamięci podręcznej, udawany GitHub): K, klik w kolor, przyciemnienie, nowy kolor dokładnie na klikniętym odcieniu, zapis zablokowany przy podglądzie, dymek przy zmianie narzędzia, Enter, Ctrl+Z i Ctrl+Y, pędzel (zmiana tylko w pomalowanym miejscu), najechanie i klik w grupę, „Zakres” (0/50/100: 65/13/10 grup), „Tułów i ręce” (nogi bez zmian), Esc, Shift+klik (odznaczanie), klik w zaznaczony (kotwica), klik i Shift+klik na pasku, Shift przy pędzlu (zmazywanie), pipeta pod Ctrl i Alt (ikonka obok kursora z kolorem spod kursora, malowanie pobranym kolorem, także w przebarwianiu), suwaki, „Wyzeruj”, „Koloryzuj”, ostrzeżenie przy czerni i bieli, kolory frakcji (zapis, ta sama nazwa, usunięcie z pytaniem, po odświeżeniu), zapis nowego skina i HD 256 (klik → podgląd ~0,2 s).
+- **Zamykanie w Edge** (skrypt poza repo, udawany GitHub, proces z hakiem `App.quit`): przycisk w prawym górnym rogu paska, Anuluj i Esc, odmowa w trakcie migracji, kreska z edytora tuż przed zamknięciem zapisana w szkicu, napis „Program zamknięty” także po zmianie adresu, proces kończy się sam z kodem 0.
 - **Migracja:**
   - przygotowane pliki klonów w formacie NBT-tekst: próba na sucho niczego nie zmienia;
   - kopia powstaje przed zmianami;
@@ -1022,6 +1035,7 @@ Przy kolejnych uruchomieniach konsola jest gotowa po około sekundzie. Nie ma me
 | **Dodatek: aktualizacja z galerii** | panel „Aktualizacja programu”, `updates.py`, `selfupdate.py`, `js/update.js`, ponowne uruchomienie w `start.bat` i w tle | nowa wersja z GitHuba jednym kliknięciem, bez ręcznego pobierania i rozpakowywania | ✔ testy, kopia programu (w tle i w konsoli) i Edge; zadziała od pierwszego wydania, które ją zawiera |
 | **Dodatek: naprawa klonów** | panel „Naprawa klonów”, `clones.py`, `web/repair.py`, `js/clones.js` | NPC postawiony z naprawionego klonu zostaje tam, gdzie go postawiono; nowe zepsute klony naprawia się jednym kliknięciem | ✔ testy, kopia Twoich klonów (wynik taki jak po naprawie z 2026-12-15) i Edge |
 | **Dodatek: przebarwianie** | narzędzie „Przebarwianie” (K), `js/recolor.js`, `js/recolor-tool.js`, zestawy części w „Maluj tylko”, kolory frakcji (`factions.py`, `js/factions.js`, `/api/colours`) | czerwone ubranie zmienia się na niebieskie z cieniowaniem, twarz i reszta bez zmian; ten sam odcień frakcji u wielu NPC | ✔ testy i Edge (na kopii skina z pamięci podręcznej) |
+| **Dodatek: zamykanie z galerii** | przycisk „Zamknij program” na pasku, `/api/quit`, `App.quit` w tle i w konsoli | cały program wyłącza się z galerii; trwająca wysyłka i szkic nie przepadają | ✔ testy i Edge |
 | **8. Opcje** | tryb pancerny, `.exe`, malowanie po modelu 3D, pędzel w 64×64 | według potrzeb | — |
 
 - **MVP to Fazy 0–3.** Wersja 1.0 to Fazy 0–7.

@@ -63,6 +63,22 @@ def restart_console(app: App, console: Console, controller: background.TrayApp |
         os._exit(selfupdate.RESTART_CODE)
 
 
+def quit_console(app: App, console: Console, controller: background.TrayApp | None, say) -> None:
+    """Przycisk „Zamknij program” w galerii: konsola kończy się po bieżącym poleceniu i trwającej wysyłce,
+    a jej okno się zamyka (start.bat kończy się przy kodzie 0)."""
+    if not _restarting.acquire(blocking=False):  # ponowne uruchomienie albo zamykanie już trwa
+        threading.Event().wait()
+    console.close_for_restart()
+    try:
+        app.uploader.pause()
+        if controller:
+            controller.stop()
+        say("\n\n  √ Program zamknięty przyciskiem w galerii.")
+        sys.stdout.flush()
+    finally:
+        os._exit(0)
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="norundria_skins")
     parser.add_argument("--galeria", action="store_true", help="od razu otwórz stronę w przeglądarce")
@@ -124,6 +140,7 @@ def main(argv: list[str] | None = None) -> int:
     controller = start_tray(app, console)
     if args.petla:
         app.restart = lambda note: restart_console(app, console, controller, say, note)
+    app.quit = lambda: quit_console(app, console, controller, say)
     if checking:
         checking.join(timeout=3)
     interactive = sys.stdin.isatty()
