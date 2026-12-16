@@ -342,6 +342,8 @@ Uruchom skrót **Norundria Skins** (plik `galeria.bat`) albo wpisz `:g` w konsol
 
 Zamiast galerii zobaczysz ekran z prośbą o klucz albo nick, gdy ich brakuje: za pierwszym razem (rozdział 2), po usunięciu klucza, gdy klucz przestanie działać i gdy folder programu pochodzi z innego komputera (rozdział 3). Po wpisaniu ich galeria pokaże się od razu.
 
+Krótką wersję tego poradnika znajdziesz w samej galerii, w zakładce **Poradnik** na pasku u góry. Tematy rozwijają się po kliknięciu.
+
 W galerii możesz:
 
 - **szukać** skinów po nazwie albo nicku (klawisz `/` przenosi kursor do wyszukiwarki);

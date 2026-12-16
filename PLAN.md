@@ -1,10 +1,21 @@
 # Norundria Skins — plan projektu
 
-> **Status:** Fazy 1–7, skrót klawiszowy, migracja świata, edytor HD z autozapisem, grupy osób w galerii, konto na komputerze, migracja w galerii, aktualizacja programu z galerii, naprawa klonów, przebarwianie w edytorze i zamykanie programu z galerii zbudowane; test w grze (Faza 0) i wydanie paczki czekają na właściciela · **Wersja planu:** 1.13 · **Data:** 2026-12-16
+> **Status:** Fazy 1–7, skrót klawiszowy, migracja świata, edytor HD z autozapisem, grupy osób w galerii, konto na komputerze, migracja w galerii, aktualizacja programu z galerii, naprawa klonów, przebarwianie w edytorze, zamykanie programu z galerii i zakładka „Poradnik” zbudowane; test w grze (Faza 0) i wydanie paczki czekają na właściciela · **Wersja planu:** 1.14 · **Data:** 2026-12-16
 > **Repozytorium skinów:** [mikoslaf/Norundria_skins](https://github.com/mikoslaf/Norundria_skins)
 > **Powiązane pliki:** [PORADNIK.md](PORADNIK.md) (dla użytkowników) · [.env.example](.env.example) (wzór ustawień)
 
 Ten dokument opisuje, **co** budujemy, **jak** to działa i **w jakiej kolejności** powstaje. Otwarte pytania są w [rozdziale 18](#18-decyzje-i-otwarte-pytania).
+
+## Co się zmieniło w wersji 1.14 (zakładka „Poradnik” w galerii)
+
+| Temat | Jak jest zbudowane |
+|---|---|
+| Cel | osoba, która pierwszy raz widzi program, czyta w galerii, jak z niego korzystać (strona i konsola), bez technikaliów i bez szukania pliku `PORADNIK.md` |
+| Zakładka | „Poradnik” w pasku za „Narzędziami”, adres `#/help`; `#/help/<temat>` od razu otwiera temat i przewija do niego (np. do linkowania z innych miejsc) |
+| Układ | u góry ramka „Najważniejsze” (3 zdania), pod nią rozwijane działy `<details>`: „Galeria w przeglądarce” (9 tematów), „Konsola (czarne okno)” (3), „W grze: wklejanie linku u NPC” i „Gdy coś nie działa”. Tematy też się rozwijają; „Rozwiń wszystko” / „Zwiń wszystko”. Ctrl+F w przeglądarce sam rozwija temat ze znalezionym słowem |
+| Treść | `js/guide-text.js`: same dane i znaczniki (`**pogrubienie**`, `[[klawisz]]`, `` `polecenie` ``, `[link](#/strona)`), bez DOM; widok w `js/guide.js`. Pełny opis zostaje w `PORADNIK.md`. Przy zmianie programu trzeba poprawić oba miejsca |
+| Pasek | w oknie do 760 px pasek u góry się zawija, bo z czwartą zakładką i „Zamknij program” byłby za szeroki |
+| Testy | Node (`tests/js/guide.test.mjs`): znaczniki, unikalne adresy tematów, domknięte znaczniki i linki tylko do stron programu; w Edge: miejsce zakładki, rozwijanie działów i tematów, „Rozwiń/Zwiń wszystko”, adres tematu, link do Narzędzi, brak przewijania w bok przy 1400 i 420 px |
 
 ## Co się zmieniło w wersji 1.13 (zamykanie programu z galerii)
 
@@ -536,6 +547,7 @@ Norundria_skins_system/
 │           ├── js/ app.js · gallery.js · details.js · add.js · tools.js · migrate.js · clones.js · viewer.js
 │           │       editor.js · paint.js · skin-layout.js · drafts.js · api.js · ui.js · setup.js · update.js
 │           │       recolor.js (liczenie przebarwienia) · recolor-tool.js (panel) · factions.js
+│           │       guide.js (zakładka „Poradnik”) · guide-text.js (jej treść)
 │           ├── skin-layout.json        # układ tekstury (edytor i miniatury)
 │           └── vendor/ skinview3d.bundle.js + LICENSE (MIT)
 ├── skins_repo/                         # szablon repo skinów: README + strażnik
@@ -966,6 +978,7 @@ Przy kolejnych uruchomieniach konsola jest gotowa po około sekundzie. Nie ma me
 - **W przeglądarce** (Edge bez okna, sterowany przez DevTools; skrypt poza repo): autozapis na dysku i w IndexedDB, zamknięty i znów uruchomiony program, pytanie przy zamykaniu karty, przeniesienie szkicu z `localStorage`, HD 256 i 1024 aż do wysyłki; grupy osób: chipy i liczniki, „Kasia” i „kasia” w jednej grupie, adres `#/?osoba=` (także z `&` i `ë`), „Dodane przez”, zapamiętany filtr; konto: ekran powitalny (błędy, „Pokaż”, skróty), zaszyfrowany plik bez jawnego klucza i nicku, odpowiedzi bez klucza, panel „Konto” (zmiana nicku i klucza, „Anuluj”, usunięcie), klucz odrzucony przy wysyłce, podrzucony plik „z innego komputera”, ekran „Jeszcze tylko nick”, klucz wpisany w konsoli odblokowujący stronę.
 - **Przebarwianie w Edge** (skrypt poza repo, kopia czerwonego skina z pamięci podręcznej, udawany GitHub): K, klik w kolor, przyciemnienie, nowy kolor dokładnie na klikniętym odcieniu, zapis zablokowany przy podglądzie, dymek przy zmianie narzędzia, Enter, Ctrl+Z i Ctrl+Y, pędzel (zmiana tylko w pomalowanym miejscu), najechanie i klik w grupę, „Zakres” (0/50/100: 65/13/10 grup), „Tułów i ręce” (nogi bez zmian), Esc, Shift+klik (odznaczanie), klik w zaznaczony (kotwica), klik i Shift+klik na pasku, Shift przy pędzlu (zmazywanie), pipeta pod Ctrl i Alt (ikonka obok kursora z kolorem spod kursora, malowanie pobranym kolorem, także w przebarwianiu), suwaki, „Wyzeruj”, „Koloryzuj”, ostrzeżenie przy czerni i bieli, kolory frakcji (zapis, ta sama nazwa, usunięcie z pytaniem, po odświeżeniu), zapis nowego skina i HD 256 (klik → podgląd ~0,2 s).
 - **Zamykanie w Edge** (skrypt poza repo, udawany GitHub, proces z hakiem `App.quit`): przycisk w prawym górnym rogu paska, Anuluj i Esc, odmowa w trakcie migracji, kreska z edytora tuż przed zamknięciem zapisana w szkicu, napis „Program zamknięty” także po zmianie adresu, proces kończy się sam z kodem 0.
+- **Poradnik w Edge** (skrypt poza repo, udawany GitHub): zakładka za Narzędziami i podświetlona, działy i tematy zwinięte na start i rozwijane kliknięciem, „Rozwiń/Zwiń wszystko”, bez surowych znaczników w tekście, `#/help/przebarwianie` otwiera i pokazuje temat, link do Narzędzi, nic nie wystaje przy 1400 i 420 px.
 - **Migracja:**
   - przygotowane pliki klonów w formacie NBT-tekst: próba na sucho niczego nie zmienia;
   - kopia powstaje przed zmianami;
@@ -1036,6 +1049,7 @@ Przy kolejnych uruchomieniach konsola jest gotowa po około sekundzie. Nie ma me
 | **Dodatek: naprawa klonów** | panel „Naprawa klonów”, `clones.py`, `web/repair.py`, `js/clones.js` | NPC postawiony z naprawionego klonu zostaje tam, gdzie go postawiono; nowe zepsute klony naprawia się jednym kliknięciem | ✔ testy, kopia Twoich klonów (wynik taki jak po naprawie z 2026-12-15) i Edge |
 | **Dodatek: przebarwianie** | narzędzie „Przebarwianie” (K), `js/recolor.js`, `js/recolor-tool.js`, zestawy części w „Maluj tylko”, kolory frakcji (`factions.py`, `js/factions.js`, `/api/colours`) | czerwone ubranie zmienia się na niebieskie z cieniowaniem, twarz i reszta bez zmian; ten sam odcień frakcji u wielu NPC | ✔ testy i Edge (na kopii skina z pamięci podręcznej) |
 | **Dodatek: zamykanie z galerii** | przycisk „Zamknij program” na pasku, `/api/quit`, `App.quit` w tle i w konsoli | cały program wyłącza się z galerii; trwająca wysyłka i szkic nie przepadają | ✔ testy i Edge |
+| **Dodatek: poradnik w galerii** | zakładka „Poradnik”, `js/guide.js`, `js/guide-text.js` | krótka instrukcja strony i konsoli w samym programie, tematy rozwijane | ✔ testy i Edge |
 | **8. Opcje** | tryb pancerny, `.exe`, malowanie po modelu 3D, pędzel w 64×64 | według potrzeb | — |
 
 - **MVP to Fazy 0–3.** Wersja 1.0 to Fazy 0–7.

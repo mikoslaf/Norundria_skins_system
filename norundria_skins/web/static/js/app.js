@@ -6,6 +6,7 @@ import { addView } from "./add.js";
 import { detailsView } from "./details.js";
 import { editorView } from "./editor.js";
 import { galleryView } from "./gallery.js";
+import { guideView } from "./guide.js";
 import { setupView } from "./setup.js";
 import { toolsView } from "./tools.js";
 import { h, webUrl } from "./ui.js";
@@ -33,6 +34,7 @@ const routes = [
   [/^#\/edit\/([0-9a-f]{12})$/, "gallery", (root, id) => editorView(root, id, status)],
   [/^#\/add$/, "add", (root) => { const taken = pending; pending = null; return addView(root, taken, status); }],
   [/^#\/tools$/, "tools", (root) => toolsView(root, status, refreshStatus)],
+  [/^#\/help(?:\/([a-z0-9-]+))?$/, "help", (root, topic) => guideView(root, topic)],
   [/^/, "gallery", (root) => galleryView(root)],
 ];
 const setupRoute = [/^/, "", (root) => setupView(root, status, refreshStatus)];
