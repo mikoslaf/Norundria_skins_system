@@ -126,13 +126,13 @@ main:has(> div > .editor) { max-width: 1720px; } /* edytor: szerzej, żeby obok 
 .editor { display: grid; grid-template-columns: minmax(0, 1fr) 302px; grid-template-areas: "main side"; gap: 20px; align-items: start; }
 .editor > .main { grid-area: main; min-width: 0; }
 .editor > .side { grid-area: side; }
-.editor > .recolor { grid-area: recolor; position: sticky; top: 72px; max-height: calc(100vh - 88px); overflow-y: auto; }
+.editor > .recolor { grid-area: recolor; position: sticky; top: 72px; max-height: calc(100vh - 88px); overflow: hidden auto; }
 /* Zastosuj i Anuluj zawsze widać na dole kolumny, nawet gdy lista grup jest długa. */
 .editor > .recolor > .actions { position: sticky; bottom: -16px; margin: 0 0 -16px; padding: 10px 0 16px; background: var(--panel); border-top: 1px solid var(--line); }
-.editor.recolouring { grid-template-columns: 300px minmax(0, 1fr) 302px; grid-template-areas: "recolor main side"; }
+.editor.recolouring { grid-template-columns: 340px minmax(0, 1fr) 302px; grid-template-areas: "recolor main side"; }
 /* Węższe okno: przebarwianie zajmuje prawą kolumnę, a podgląd i kolory schodzą pod płótno, obok siebie. */
 @media (max-width: 1280px) {
-  .editor.recolouring { grid-template-columns: minmax(0, 1fr) 302px; grid-template-areas: "main recolor" "side recolor"; }
+  .editor.recolouring { grid-template-columns: minmax(0, 1fr) 340px; grid-template-areas: "main recolor" "side recolor"; }
   .editor.recolouring > .side { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 16px; align-items: start; }
   .editor.recolouring > .side > * + * { margin-top: 0; }
 }
@@ -166,7 +166,7 @@ main:has(> div > .editor) { max-width: 1720px; } /* edytor: szerzej, żeby obok 
 .editor .draft-state + .hint { margin-top: 4px; }
 
 /* Przebarwianie i kolory frakcji (edytor) */
-.recolor { display: grid; gap: 8px; }
+.recolor { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; } /* kolumna nie rośnie od najszerszego elementu */
 .recolor > * { margin: 0; }
 .recolor .between { justify-content: space-between; align-items: center; }
 .recolor .label { margin: 4px 0 0; }
