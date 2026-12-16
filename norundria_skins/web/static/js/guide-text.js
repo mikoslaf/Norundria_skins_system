@@ -71,7 +71,8 @@ export const GUIDE = [
         body: [
           "Kliknij skin w galerii. Postać obracasz, przeciągając myszą, a kółkiem myszy ją przybliżasz. Przyciski pod spodem:",
           { pairs: [
-            ["Kopiuj link", "link do wklejenia w grze"],
+            ["Kopiuj link", "link do wklejenia w grze. Tego używaj na co dzień"],
+            ["Kopiuj link stały", "dłuższy link do tego samego obrazka. Działa nawet wtedy, gdy ktoś usunie skin z GitHuba, więc przydaje się przy NPC, przy których nie chcesz żadnego ryzyka. Po wklejeniu sprawdź w grze, czy pole nie ucięło końcówki linku"],
             ["Pobierz PNG", "plik skina na Twój komputer"],
             ["Klonuj i edytuj", "kopia skina w edytorze; oryginał się nie zmieni"],
             ["Ukryj w galerii", "chowa pomyłkę z galerii, a jej link dalej działa"],

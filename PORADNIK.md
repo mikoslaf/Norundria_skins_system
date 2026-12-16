@@ -384,7 +384,7 @@ Po kliknięciu skina w galerii zobaczysz postać w 3D.
 Pod podglądem są przyciski:
 
 - **Kopiuj link**;
-- **Kopiuj link stały**: dłuższy link, który działa nawet wtedy, gdy ktoś usunie plik;
+- **Kopiuj link stały**: dłuższy link do tego samego obrazka, który działa nawet wtedy, gdy ktoś usunie plik. Na co dzień wystarczy zwykły **Kopiuj link**, bo strażnik przywraca usunięte skiny w około minutę (rozdział 12). Link stały przyda się przy NPC, przy których nie chcesz nawet tej minuty przerwy. Po wklejeniu sprawdź w grze, czy pole nie ucięło końcówki linku;
 - **Pobierz PNG**;
 - **Klonuj i edytuj** (albo **Dokończ szkic**, jeśli masz niezapisane zmiany tego skina);
 - **Otwórz na GitHubie**;
