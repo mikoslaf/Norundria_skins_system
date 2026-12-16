@@ -100,11 +100,14 @@ class Answer:
         return self.data
 
 
+BOT = {"login": "github-actions[bot]", "type": "Bot"}  # tak GitHub podpisuje wydanie z workflow release.yml
+
+
 def release(**changes) -> dict:
-    data = {"tag_name": f"v{NEW}", "html_url": PAGE, "published_at": "2026-12-20T13:05:00Z",
+    data = {"tag_name": f"v{NEW}", "html_url": PAGE, "published_at": "2026-12-20T13:05:00Z", "author": BOT,
             "assets": [{"name": "inne.txt", "browser_download_url": "https://x"},
                        {"name": "Norundria_Skins.zip", "browser_download_url": ASSET, "size": 1234,
-                        "state": "uploaded", "digest": "sha256:" + "ab" * 32}]}
+                        "state": "uploaded", "digest": "sha256:" + "ab" * 32, "uploader": BOT}]}
     return {**data, **changes}
 
 
@@ -133,8 +136,12 @@ def test_latest_release_with_package(monkeypatch):
 
 @pytest.mark.parametrize("assets", [
     [],
-    [{"name": "Norundria_Skins.zip", "browser_download_url": "https://zla.pl/Norundria_Skins.zip", "size": 9}],
-    [{"name": "Norundria_Skins.zip", "browser_download_url": ASSET, "state": "starter"}],  # jeszcze się wgrywa
+    [{"name": "Norundria_Skins.zip", "browser_download_url": "https://zla.pl/Norundria_Skins.zip", "size": 9,
+      "uploader": BOT}],
+    [{"name": "Norundria_Skins.zip", "browser_download_url": ASSET, "state": "starter", "uploader": BOT}],  # wgrywa się
+    # paczkę dołożył ktoś inny niż workflow wydań (np. kluczem z dostępem do repo kodu)
+    [{"name": "Norundria_Skins.zip", "browser_download_url": ASSET, "size": 9, "uploader": {"login": "mikoslaf"}}],
+    [{"name": "Norundria_Skins.zip", "browser_download_url": ASSET, "size": 9, "uploader": "github-actions[bot]"}],
 ])
 def test_release_without_usable_package(monkeypatch, assets):
     answer_with(monkeypatch, Answer(data=release(assets=assets)))
@@ -144,7 +151,8 @@ def test_release_without_usable_package(monkeypatch, assets):
 
 def test_odd_digest_is_ignored(monkeypatch):
     answer_with(monkeypatch, Answer(data=release(assets=[
-        {"name": "Norundria_Skins.zip", "browser_download_url": ASSET, "size": 5, "digest": "md5:abc"}])))
+        {"name": "Norundria_Skins.zip", "browser_download_url": ASSET, "size": 5, "digest": "md5:abc",
+         "uploader": BOT}])))
     assert updates.fetch_latest().digest == ""
 
 
@@ -155,6 +163,9 @@ def test_no_releases_and_problems(monkeypatch):
     assert updates.fetch_latest() is None  # odpowiedź nie z repozytorium programu
     answer_with(monkeypatch, Answer(data=release(tag_name="nocna")))
     assert updates.fetch_latest() is None
+    for author in ({"login": "mikoslaf", "type": "User"}, None, "github-actions[bot]"):
+        answer_with(monkeypatch, Answer(data=release(author=author)))
+        assert updates.fetch_latest() is None  # wydanie nie z workflow (np. ręczne albo cudzym kluczem): pomijamy
     for problem, message in ((Answer(403), updates.LIMITED), (requests.ConnectionError(), updates.OFFLINE),
                              (Answer(data=ValueError("zly json")), "niezrozumiałym")):
         answer_with(monkeypatch, problem)
@@ -372,7 +383,7 @@ def fake_github(monkeypatch):
     def fake_get(url, **kwargs):
         if url == updates.API:
             return Answer(data=release(assets=[{"name": "Norundria_Skins.zip", "browser_download_url": ASSET,
-                                                "size": len(data), "state": "uploaded",
+                                                "size": len(data), "state": "uploaded", "uploader": BOT,
                                                 "digest": "sha256:" + hashlib.sha256(data).hexdigest()}]))
         assert url == ASSET and kwargs.get("stream")
         return Download(data)
@@ -470,7 +481,7 @@ def test_bad_package_leaves_program_alone(app, program, monkeypatch, fake_github
     bad = package("8.0.0")
     monkeypatch.setattr(requests, "get", lambda url, **kwargs: (
         Answer(data=release(assets=[{"name": "Norundria_Skins.zip", "browser_download_url": ASSET,
-                                     "size": len(bad)}])) if url == updates.API else Download(bad)))
+                                     "size": len(bad), "uploader": BOT}])) if url == updates.API else Download(bad)))
     updater = updates.Updater(app)
     updater.check()
     updater.install(NEW)

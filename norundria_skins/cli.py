@@ -97,7 +97,13 @@ class Console:
         for warning in settings.warnings:
             self.say(f"  ! {warning}")
         locked = lock_reason(self.app)
+        token = self.app.store.token
+        scope = None if locked else self.app.key_scope.check(token)  # w tle, razem ze sprawdzeniem repo
         problems = [] if locked else self.repository_problems()
+        if scope:
+            scope.join(timeout=3)
+        if not locked:
+            problems += [f"Klucz: {warning}" for warning in self.app.key_scope.warnings(token)]
         nick = self.app.uploader.settings.uploader_name
         self.say(f"  Repo: {settings.repo} · folder: {self.folder} · klucz: {key_status(self.app)}"
                  + f" · nick: {nick or 'brak'}")
@@ -446,6 +452,8 @@ class Console:
             return False
         save_account(self.app, token=token)  # działa od razu, także na stronie i przy skrócie
         self.say(f"  √ Klucz zapisany na tym komputerze ({account.saved_note()}).")
+        for warning in self.app.key_scope.check_now(token):  # klucz z szerszym dostępem działa, ale ostrzegamy
+            self.say(f"  ! {warning}")
         self.ensure_nick()
         return True
 

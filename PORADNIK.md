@@ -95,6 +95,7 @@ Pozostałe ustawienia są w pliku `.env` w folderze programu. Otworzysz go w Not
 | `SKIN_FOLDER=` | folder na Twoje skiny, np. `npc`, `npc/miasto` albo `gracze`. Tylko małe litery, cyfry, `-` i `_`. |
 | `NPC_FOLDER=` | (opcjonalnie) folder z plikami NPC do zamiany starych linków (rozdział 7). |
 | `HOTKEY=` | skrót klawiszowy, domyślnie `ctrl+alt+v`. Np. `ctrl+shift+f9`. Wpisz `brak`, żeby go wyłączyć (rozdział 5). |
+| `LINK_STYLE=` | rodzaj linków. Domyślnie `commit`: link „stały”, który działa nawet wtedy, gdy ktoś usunie albo podmieni plik. `raw` daje krótszy link, gdyby pole w grze ucinało długi (rozdział 6). |
 
 Po zmianach zapisz plik (**Ctrl+S**), zamknij Notatnik i uruchom program ponownie.
 
@@ -236,6 +237,8 @@ Wolisz inny skrót? Wpisz go w ustawieniach, np. `HOTKEY=ctrl+shift+f9` (rozdzia
    - Jeśli mod ma osobne opcje **Url** i **Url 64x64**, dla skinów 64×64 wybierz **Url 64x64**. Wymiary skina program pokazuje przy każdym wysłaniu i w galerii.
 4. Kliknij w pole i wklej link: **Ctrl+V**.
 5. Zamknij okno. Skin może pojawić się po kilku sekundach.
+
+Link kończy się na `.png`. Jeśli po wklejeniu pole w grze ucina jego końcówkę, ustaw krótsze linki: `LINK_STYLE=raw` (rozdział 3).
 
 Skiny **HD** (np. 128×128 albo 256×256) wklejasz tak samo. CustomNPC sam rozpozna ich rozdzielczość, a w grze postać ma ten sam rozmiar co ze zwykłym skinem, tylko drobniejsze szczegóły.
 
@@ -383,8 +386,8 @@ Po kliknięciu skina w galerii zobaczysz postać w 3D.
 
 Pod podglądem są przyciski:
 
-- **Kopiuj link**;
-- **Kopiuj link stały**: dłuższy link do tego samego obrazka, który działa nawet wtedy, gdy ktoś usunie plik. Na co dzień wystarczy zwykły **Kopiuj link**, bo strażnik przywraca usunięte skiny w około minutę (rozdział 12). Link stały przyda się przy NPC, przy których nie chcesz nawet tej minuty przerwy. Po wklejeniu sprawdź w grze, czy pole nie ucięło końcówki linku;
+- **Kopiuj link**: link „stały”, przypięty do konkretnej wersji repozytorium. Działa nawet wtedy, gdy ktoś usunie albo podmieni plik;
+- **Kopiuj link stały**: tylko przy krótszych linkach (`LINK_STYLE=raw`, rozdział 3). Daje dłuższy link, który działa nawet wtedy, gdy ktoś usunie plik. Po wklejeniu sprawdź w grze, czy pole nie ucięło końcówki linku;
 - **Pobierz PNG**;
 - **Klonuj i edytuj** (albo **Dokończ szkic**, jeśli masz niezapisane zmiany tego skina);
 - **Otwórz na GitHubie**;
@@ -496,7 +499,7 @@ Skinów **nie da się usunąć ani podmienić** przez program, nawet jeśli masz
 **Co pilnuje tej zasady?**
 
 - Program po prostu nie ma funkcji usuwania, a GitHub odrzuca każdą próbę nadpisania istniejącego skina.
-- Gdyby ktoś mimo to usunął albo podmienił plik innym sposobem, strażnik na GitHubie **sam go przywróci** w około minutę i założy zgłoszenie dla administratora.
+- Gdyby ktoś mimo to usunął albo podmienił plik innym sposobem, strażnik na GitHubie **sam go przywróci** w około minutę i założy zgłoszenie dla administratora. Linki z programu są „stałe”, więc NPC nie zmienią przez to wyglądu nawet na chwilę.
 - Historii zmian nie da się wymazać, więc każdy skin, który kiedykolwiek trafił na GitHuba, zostaje tam na zawsze.
 
 **Co zrobić, gdy dodasz skin z błędem?**
@@ -554,6 +557,7 @@ W obu sposobach Twój klucz i nick (plik `data\konto.bin`), ustawienia (plik `.e
 | „Nie udało się sprawdzić klucza: brak połączenia z GitHubem” | Klucz sprawdza się na GitHubie, więc potrzebny jest internet. Sprawdź połączenie i spróbuj jeszcze raz. |
 | Po kliknięciu „Norundria Skins” nic się nie otwiera | Program startuje w tle i po kilku sekundach otwiera galerię. Jeśli przy zegarze jest ikonka, wybierz z jej menu **Otwórz galerię**. Jeśli nie ma ikonki, uruchom „Norundria konsola”: zobaczysz, co poszło nie tak. |
 | „Klucz nie pozwala na zapis” | Klucz nie ma dostępu do repozytorium skinów. Poproś administratora o poprawny klucz (rozdział 17). |
+| „To nie jest klucz z ograniczonym dostępem…” albo „Ten klucz pozwala też zmieniać kod programu…” | Program działa, ale klucz pozwala na więcej, niż trzeba. Poproś administratora o nowy klucz tylko do repozytorium skinów (rozdział 17) i wpisz go w galerii albo poleceniem `:klucz`. |
 | Okno „zamarło”, a w jego tytule jest słowo **Zaznacz** | Kliknięcie w okno zaczęło zaznaczanie tekstu, co wstrzymuje program. Naciśnij **Esc**. |
 | „Klucz wygasa za … dni” | Poproś administratora o nowy klucz, zanim stary przestanie działać. |
 | Wysyłanie trwa długo albo kończy się błędem połączenia | Sprawdź internet i spróbuj ponownie. Jeśli GitHub ma akurat problemy, poczekaj kilka minut. |
@@ -599,8 +603,8 @@ W obu sposobach Twój klucz i nick (plik `data\konto.bin`), ustawienia (plik `.e
 | **Nick** | Twoja nazwa w programie. Zapisuje się przy każdym dodanym skinie i jest widoczna publicznie. Galeria grupuje po niej skiny |
 | **Plik konta** | `data\konto.bin`: Twój klucz i nick, zaszyfrowane kontem Windows. Działa tylko na tym komputerze i na Twoim koncie |
 | **Ekran powitalny** | strona z prośbą o klucz i nick, którą galeria pokazuje, dopóki ich nie wpiszesz |
-| **Link raw** | bezpośredni link do pliku z obrazkiem. Taki link wkleja się w grze |
-| **Link stały** | dłuższy link przypięty do konkretnej wersji repozytorium. Działa zawsze, nawet gdyby ktoś usunął plik |
+| **Link stały** | link przypięty do konkretnej wersji repozytorium. Program daje taki domyślnie. Działa zawsze, nawet gdyby ktoś usunął albo podmienił plik |
+| **Link raw** | krótszy link do pliku z obrazkiem w obecnej wersji repozytorium (ustawienie `LINK_STYLE=raw`) |
 | **Strażnik** | automat na GitHubie, który przywraca usunięte skiny |
 | **Ikonka przy zegarze** | mała ikonka programu w prawym dolnym rogu ekranu (obszar powiadomień paska zadań). Czasem jest schowana pod strzałką **^** |
 | **Mob Cloner** | narzędzie CustomNPC do zapisywania NPC jako „klonów” w plikach |
@@ -629,6 +633,10 @@ Ten rozdział jest dla właściciela repozytorium. Każda osoba, która ma dodaw
      - **nic więcej**. Zwłaszcza bez *Workflows*, *Actions* i *Administration*: dzięki temu osoba z kluczem nie wyłączy strażnika ani ochrony repozytorium.
 5. Kliknij **Generate token** i skopiuj klucz (zaczyna się od `github_pat_`). GitHub pokaże go tylko raz.
 6. Przekaż klucz tej osobie prywatnie, nie na publicznym kanale. Wpisze go na ekranie powitalnym galerii (rozdział 2).
+
+Program sprawdza każdy wpisany klucz. Gdy klucz nie zaczyna się od `github_pat_` (klucz klasyczny działa we wszystkich Twoich repozytoriach) albo pozwala zmieniać repozytorium z kodem programu `Norundria_skins_system`, program pokazuje ostrzeżenie. Taki klucz działa, ale lepiej od razu wystawić nowy według kroków powyżej, a stary usunąć.
+
+W historii repozytorium skinów zobaczysz czasem pusty commit „Sprawdzenie strażnika: program zauważył brakujące albo zmienione skiny”. To program, który zauważył brak skina, od razu uruchomił strażnika. Taki commit niczego nie zmienia w plikach.
 
 **Odebranie dostępu:** wróć do **Fine-grained tokens**, wybierz klucz i kliknij **Delete**.
 

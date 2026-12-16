@@ -175,3 +175,22 @@ def test_key_saved_in_the_gallery_reaches_the_console(app, store, tmp_path):
     script = Script(str(source))
     Console(app, ask=script.ask, say=script.say).run()
     assert "√ Wysłano" in script.text and app.uploader.settings.uploader_name == "Kasia"
+
+
+def test_too_broad_key_is_reported_in_the_console(app, store, tmp_path, monkeypatch):
+    from norundria_skins import CODE_REPO
+    from norundria_skins.app import KeyScope
+
+    code_key = wizard.CODE_KEY.format(repo=CODE_REPO)
+    store.token = "ghp_" + "D" * 36  # klucz klasyczny, w dodatku z zapisem w repo kodu
+    app.key_scope = KeyScope(lambda token: True)
+    script = Script()
+    Console(app, ask=script.ask, say=script.say).greet()
+    assert f"! Klucz: {wizard.BROAD_KEY}" in script.text and f"! Klucz: {code_key}" in script.text
+
+    app.vault = make_vault(tmp_path)
+    monkeypatch.setattr(wizard, "ask_token", lambda *args, **kwargs: NEW_KEY)
+    script = Script(":klucz")
+    Console(app, ask=script.ask, say=script.say).run()
+    assert "Klucz zapisany" in script.text and f"! {code_key}" in script.text
+    assert wizard.BROAD_KEY not in script.text  # nowy klucz jest fine-grained (github_pat_)

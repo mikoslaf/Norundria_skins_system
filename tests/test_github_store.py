@@ -117,3 +117,65 @@ def test_commit_files_adds_only_new_paths():
     assert commit == "newcommit" and added == {"skins/nowy.png": "blob2"}
     assert session.requests[-3][2]["json"]["base_tree"] == "base"
     assert session.requests[-1][2]["json"] == {"sha": "newcommit", "force": False}
+
+
+class Stream:
+    """Odpowiedź czytana kawałkami (stream=True)."""
+
+    def __init__(self, data, status=200):
+        self.status_code = status
+        self.headers = requests.structures.CaseInsensitiveDict()
+        self._data = data
+        self.closed = False
+
+    def iter_content(self, size):
+        return (self._data[start:start + size] for start in range(0, len(self._data), size))
+
+    def json(self):
+        return {}
+
+    def close(self):
+        self.closed = True
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *_):
+        self.close()
+
+
+def test_downloads_stop_at_the_limit():
+    store, session = make_store(Stream(b"x" * 300_000), Stream(b"y" * 10))
+    session.get = lambda url, **kwargs: session.request("GET", url, **kwargs)
+    with pytest.raises(GitHubError, match="Za dużo danych"):
+        store.download_raw("skins/npc/a.png", limit=200_000)
+    assert store.download_raw("skins/npc/b.png", limit=200_000) == b"y" * 10
+    assert all(kwargs.get("stream") for _, _, kwargs in session.requests)
+
+
+def test_zipball_goes_to_the_file_and_stops_at_the_limit():
+    import io
+
+    store, _ = make_store(Stream(b"z" * 1000), Stream(b"z" * 300_000))
+    out = io.BytesIO()
+    store.download_zipball(out, limit=200_000)
+    assert out.getvalue() == b"z" * 1000
+    with pytest.raises(GitHubError, match="Archiwum repozytorium"):
+        store.download_zipball(io.BytesIO(), limit=200_000)
+
+
+def test_empty_commit_only_moves_the_branch_forward():
+    head, new = "a" * 40, "b" * 40
+    answers = (Response(200, {"object": {"sha": head}}), Response(200, {"tree": {"sha": "t1"}}),
+               Response(201, {"sha": new}))
+    store, session = make_store(*answers, Response(200, {}))
+    assert store.empty_commit("Sprawdzenie strażnika") == new
+    calls = [(method, url.split("/repos/a/b", 1)[1], kwargs.get("json")) for method, url, kwargs in session.requests]
+    assert calls == [
+        ("GET", "/git/ref/heads/main", None),
+        ("GET", f"/git/commits/{head}", None),
+        ("POST", "/git/commits", {"message": "Sprawdzenie strażnika", "tree": "t1", "parents": [head]}),  # bez zmian
+        ("PATCH", "/git/refs/heads/main", {"sha": new, "force": False}),
+    ]
+    store, _ = make_store(*answers, Response(422, {"message": "Update is not a fast forward"}))
+    assert store.empty_commit("m") == ""  # ktoś zdążył przesunąć main: jego push też uruchomił strażnika

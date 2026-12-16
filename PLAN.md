@@ -1,10 +1,24 @@
 # Norundria Skins — plan projektu
 
-> **Status:** Fazy 1–7, skrót klawiszowy, migracja świata, edytor HD z autozapisem, grupy osób w galerii, konto na komputerze, migracja w galerii, aktualizacja programu z galerii, naprawa klonów, przebarwianie w edytorze, zamykanie programu z galerii i zakładka „Poradnik” zbudowane; test w grze (Faza 0) i wydanie paczki czekają na właściciela · **Wersja planu:** 1.14 · **Data:** 2026-12-16
+> **Status:** Fazy 1–7, skrót klawiszowy, migracja świata, edytor HD z autozapisem, grupy osób w galerii, konto na komputerze, migracja w galerii, aktualizacja programu z galerii, naprawa klonów, przebarwianie w edytorze, zamykanie programu z galerii, zakładka „Poradnik” i zabezpieczenia z przeglądu bezpieczeństwa zbudowane; test w grze (Faza 0) i wydanie paczki czekają na właściciela · **Wersja planu:** 1.15 · **Data:** 2026-12-16
 > **Repozytorium skinów:** [mikoslaf/Norundria_skins](https://github.com/mikoslaf/Norundria_skins)
 > **Powiązane pliki:** [PORADNIK.md](PORADNIK.md) (dla użytkowników) · [.env.example](.env.example) (wzór ustawień)
 
 Ten dokument opisuje, **co** budujemy, **jak** to działa i **w jakiej kolejności** powstaje. Otwarte pytania są w [rozdziale 18](#18-decyzje-i-otwarte-pytania).
+
+## Co się zmieniło w wersji 1.15 (zabezpieczenia)
+
+| Temat | Jak jest zbudowane |
+|---|---|
+| Cel | szkody od kogoś, kto dostał klucz (albo ma swój i złe zamiary), mają być wykrywane szybko, naprawiane same i nie mogą sięgnąć programów u innych |
+| Repo skinów | rulesety: na `main` także liniowa historia (merge mógł oszukać strażnika), blokada nowych gałęzi i tagów; bez Wiki i Projects; w Actions tylko akcje GitHuba przypięte do commita (W3) |
+| Strażnik | także co 15 minut (push z `[skip ci]` go omija), czyta każdy commit od poprzedniego udanego uruchomienia, ostrzega o nietypowych plikach w `skins/`, zmianach poza `skins/`, wyłączonej ochronie, tagach, obcych gałęziach i merge'ach. Nadal tylko przywraca i zgłasza, niczego nie usuwa (W4) |
+| Szturchnięcie | program, który zauważy brakujący albo zmieniony skin, robi pusty commit na `main`, więc strażnik rusza od razu. Najwyżej raz na szkodę i raz na 15 minut z jednego programu (W5) |
+| Linki | domyślnie `LINK_STYLE=commit`: link przypięty do commita, więc podmiana pliku na `main` nie zmieni skina NPC. Linki wklejone wcześniej zostają, jakie były (5.5) |
+| Klucze | program ostrzega (i działa dalej), gdy klucz nie jest fine-grained albo może pisać w repo z kodem programu (W2) |
+| Program | limity bajtów każdego pobrania, wymiary obrazu sprawdzane przed dekodowaniem, duplikat tylko przy tych samych pikselach (W5) |
+| Repo kodu | rulesety (`main` bez usuwania i force-push, tagi `v*` bez przesuwania i usuwania), niezmienne wydania, w Actions tylko akcje GitHuba i `setup-uv`. Publikacja wydania czeka na zgodę właściciela, a program bierze tylko wydanie opublikowane przez workflow (rozdział 13) |
+| Testy | strażnik na prawdziwym git (`tests/test_guard.py`), limity pobrań, piksele duplikatów, ostrzeżenia o kluczu, szturchnięcie, wydanie spoza workflow; na żywo: `tools/test_guard_live.py` i blokady tworzenia gałęzi i tagów |
 
 ## Co się zmieniło w wersji 1.14 (zakładka „Poradnik” w galerii)
 
@@ -400,12 +414,13 @@ Metadane zapisujemy w bloku `iTXt` o kluczu `norundria` jako JSON w UTF-8. Zwyk�
 
 | `LINK_STYLE` | Przykład | Długość | Uwagi |
 |---|---|---|---|
-| `raw` (domyślny) | `https://raw.githubusercontent.com/mikoslaf/Norundria_skins/main/skins/npc/kowal-jozek--a3f9c1e07b42.png` | ~103 | działa od razu. Wymaga, żeby plik był na `main`, czego pilnuje strażnik (W4) |
-| `commit` | `https://raw.githubusercontent.com/mikoslaf/Norundria_skins/<pełny SHA commita>/skins/npc/kowal-jozek--a3f9c1e07b42.png` | ~139 | **niezniszczalny:** działa nawet po usunięciu lub podmianie pliku na `main` (sprawdzone na `skin1.png`) |
+| `raw` | `https://raw.githubusercontent.com/mikoslaf/Norundria_skins/main/skins/npc/kowal-jozek--a3f9c1e07b42.png` | ~103 | działa od razu. Wymaga, żeby plik był na `main`, czego pilnuje strażnik (W4). Podmiana pliku na `main` od razu zmienia skin NPC, aż strażnik go przywróci |
+| `commit` (domyślny od wersji 1.15) | `https://raw.githubusercontent.com/mikoslaf/Norundria_skins/<pełny SHA commita>/skins/npc/kowal-jozek--a3f9c1e07b42.png` | ~139 | **niezniszczalny:** działa nawet po usunięciu lub podmianie pliku na `main` (sprawdzone na `skin1.png`) |
 | `jsdelivr` | `https://cdn.jsdelivr.net/gh/mikoslaf/Norundria_skins@<SHA>/skins/npc/kowal-jozek--a3f9c1e07b42.png` | ~140 | zapasowy CDN |
 
-- W stylu `commit` przy duplikacie program ustala commit, który dodał plik (`GET /commits?path=…`). Wynik zapamiętuje w cache na zawsze.
-- Długość akceptowaną przez pole URL w CustomNPC sprawdzamy w Fazie 0. Jeśli pole przyjmie 139 znaków, styl `commit` można rozważyć jako domyślny (pytanie Q4).
+- W stylu `commit` nowy skin dostaje commit swojej wysyłki, bez dodatkowego zapytania. Przy duplikacie program ustala commit, który dodał plik (`GET /commits?path=…`), i pamięta go do końca działania.
+- Styl `commit` jest domyślny od wersji 1.15 (decyzja właściciela po przeglądzie bezpieczeństwa). `.env` z wcześniejszej instalacji ma wpisane `LINK_STYLE=raw` i tak zostaje, dopóki ktoś go nie zmieni. W galerii przycisk „Kopiuj link stały” jest tylko przy `raw`, bo przy `commit` zwykły link już jest stały.
+- Długość akceptowaną przez pole URL w CustomNPC sprawdzamy w Fazie 0 (pytanie Q4). Gdyby pole ucinało 139 znaków, wystarczy `LINK_STYLE=raw`.
 
 ---
 
@@ -437,6 +452,10 @@ GitHub nie potrafi zablokować usuwania plików i jednocześnie pozwalać na bez
   - **nic więcej**.
 - Bez `Workflows` właściciel klucza nie może zmienić ani usunąć pliku strażnika, bo GitHub odrzuca zmiany w `.github/workflows/` od kluczy bez tego uprawnienia. Bez `Actions` nie może wyłączyć workflow. Bez `Administration` nie zmieni rulesetu.
 - Program odczytuje datę wygaśnięcia klucza z nagłówka odpowiedzi `github-authentication-token-expiration` i ostrzega na 14 dni przed końcem.
+- Program ostrzega (i działa dalej), gdy klucz:
+  - nie zaczyna się od `github_pat_`, czyli nie jest fine-grained. Klucz klasyczny działa we wszystkich repo właściciela;
+  - może pisać w repo z kodem programu. Sprawdza to tak samo jak klucz przy wpisywaniu: tworzy tam pusty obiekt git, którego nie wskazuje żadna gałąź, więc niczego nie zmienia.
+- Ostrzeżenie o kluczu pokazuje się przy wpisywaniu klucza (galeria i konsola) oraz na pasku stanu i przy starcie konsoli. Zapisany klucz program sprawdza raz, w tle. Bez odpowiedzi GitHuba ponawia najwyżej co 10 minut.
 - Jeśli klucz wycieknie, unieważniasz tylko ten jeden. Pozostali pracują dalej.
 - Wszystkie klucze są wystawione z konta właściciela, więc GitHub pokazuje właściciela jako autora commitów. Zgłoszenie strażnika nie wskaże, czyj klucz został użyty.
 
@@ -449,43 +468,63 @@ GitHub nie potrafi zablokować usuwania plików i jednocześnie pozwalać na bez
 | Target branches | domyślna gałąź (`main`) |
 | Restrict deletions | ✔ |
 | Block force pushes | ✔ |
+| Require linear history | ✔ |
 
 Bez wymaganego PR i bez wymaganych checków: to właśnie daje ~2 s. Skoro historii nie da się przepisać, **każdy skin, który kiedykolwiek trafił do repo, zostaje w nim na zawsze**, a linki w stylu `commit` nie mogą przestać działać.
 
-Ruleset zakłada skrypt `tools/setup_skins_repo.py` przez API. Na czas testów ten sam skrypt zakłada drugi, tymczasowy ruleset z tymi samymi regułami dla gałęzi `test-*`.
+**Require linear history** (od 2026-12-16) blokuje commity typu merge. Strażnik ustala pierwszą wersję pliku z historii (W4). Merge, którego pierwszym rodzicem jest gałąź napastnika, podsunąłby mu podmieniony skin jako oryginał, i strażnik niczego by nie zgłosił. Program i strażnik tworzą tylko zwykłe commity, więc reguła niczego im nie utrudnia.
+
+Dwa dodatkowe rulesety, też z pustą listą obejść:
+
+| Ruleset | Cel | Reguły |
+|---|---|---|
+| „Blokada nowych gałęzi” | wszystkie gałęzie poza domyślną | Restrict creations |
+| „Blokada tagów” | wszystkie tagi | Restrict creations, updates, deletions |
+
+Program pisze tylko na `main`, a strażnik pilnuje tylko `main`. Obca gałąź albo tag mogłyby pokazywać dowolne pliki pod nazwą repozytorium, z dala od strażnika.
+
+Rulesety i ustawienia zakłada skrypt `tools/setup_skins_repo.py` przez API. Ustawienia to: bez Wiki i Projects, a w Actions tylko akcje GitHuba przypięte do commita. Na czas testów ten sam skrypt zakłada drugi, tymczasowy ruleset z regułami usuwania i force-pushy dla gałęzi `test-*`. Testy na żywo tworzą gałąź przez `create_test_branch`: blokada dostaje na kilka sekund wyjątek dla dokładnie tej jednej nazwy.
 
 ### W4: strażnik `append-only-guard.yml`
 
-- **Wyzwalacze:** `push` na `main` i na gałęzie testowe `test-*`, `schedule` (raz w tygodniu) oraz `workflow_dispatch` (uruchomienie ręczne). Strażnik działa zawsze na tej gałęzi, która go uruchomiła. Zgłoszenia z gałęzi testowych mają dopisek `[TEST]`, a test je zamyka. Przy tworzeniu gałęzi nie ma czego porównać, więc strażnik nic nie robi.
-- **Uprawnienia `GITHUB_TOKEN`:** `contents: write` (do przywracania) i `issues: write` (do zgłoszeń).
+- **Wyzwalacze:** `push` na `main` i na gałęzie testowe `test-*`, `schedule` (co 15 minut) oraz `workflow_dispatch` (uruchomienie ręczne). Strażnik działa zawsze na tej gałęzi, która go uruchomiła. Zgłoszenia z gałęzi testowych mają dopisek `[TEST]`, a test je zamyka. Przy tworzeniu gałęzi nie ma czego porównać, więc strażnik nic nie robi.
+- **Uprawnienia `GITHUB_TOKEN`:** `contents: write` (do przywracania), `issues: write` (do zgłoszeń) i `actions: read` (poprzednie uruchomienia, patrz punkt 4).
+- **Kolejka:** `concurrency` pozwala na jedno uruchomienie naraz na gałąź. Następne czeka, więc dwa strażniki nie przepychają się przy pushu. Akcja `actions/checkout` jest przypięta do commita, a nie do tagu.
 - **Działanie (kontrola stanu):**
   1. Z historii wyznacza pierwszą wersję każdego pliku, jaki kiedykolwiek dodano w `skins/`.
   2. Porównuje ją z aktualnym stanem gałęzi. Brakujące i zmienione pliki (poza listą `WYJATKI`) przywraca jednym commitem. Gdy gałąź w międzyczasie się przesunęła, liczy wszystko od nowa i ponawia.
   3. Zakłada zgłoszenie (issue) „🚨 Naruszenie zasady append-only” z listą plików, a jeśli takie jest otwarte, dopisuje komentarz.
-  4. Dodane pliki z błędną nazwą albo niebędące PNG trafiają do zgłoszenia jako ostrzeżenie. Strażnik ich nie usuwa, bo obowiązuje zasada append-only.
+  4. Każdy commit od poprzedniego udanego uruchomienia czyta po kolei, więc anulowane w kolejce uruchomienie niczego nie gubi. Ostrzega zgłoszeniem, gdy w `skins/` przybył plik o błędnej nazwie, niebędący PNG, większy niż 2 MB albo o wymiarach ponad 2048 px. Ostrzega też o każdej zmianie poza `skins/` (np. README), z wyjątkiem `.github/workflows/`. Strażnik niczego tu nie usuwa, bo obowiązuje zasada append-only.
+  5. Na `main` przy każdym uruchomieniu sprawdza stan, który ma trwać: reguły z W3 (także blokadę nowych gałęzi), brak tagów, brak innych gałęzi niż `main` i `test-*` oraz brak merge'y w historii. Takie zgłoszenie powstaje raz i nie dostaje komentarza co 15 minut.
 - Sprawdzanie stanu zamiast różnicy sprawia, że kilka pushy naraz albo pominięte uruchomienie niczego nie gubi.
 - **Cały kod strażnika siedzi w pliku YAML**, a nie w osobnym skrypcie. Pliki w `.github/workflows/` są chronione uprawnieniem `Workflows`, którego klucze nie mają. Osobny skrypt, np. w `.github/scripts/`, mógłby zmienić każdy, kto ma klucz.
 - Commity przywracające robione przez `GITHUB_TOKEN` nie uruchamiają kolejnych workflow, więc nie powstaje pętla.
-- **Raz w tygodniu** strażnik sprawdza przez `GET /repos/{owner}/{repo}/rules/branches/main`, czy ruleset nadal działa. Jeśli nie, zakłada zgłoszenie. GitHub wyłącza zaplanowane workflow po 60 dniach bez aktywności w repo, ale wyzwalacz `push` działa zawsze, a każde wysłanie skina jest aktywnością.
-- **Zmierzony czas przywrócenia:** około 10 s. Commit z `[skip ci]` omija uruchomienie po pushu; naprawi to następny push albo cotygodniowa kontrola, a wcześniej zauważy to program (W5).
+- Reguły sprawdza przez `GET /repos/{owner}/{repo}/rules/branches/main`, a blokadę gałęzi przez to samo zapytanie dla nazwy, której nikt nie tworzy (`straznik-sprawdza-blokade`). GitHub wyłącza zaplanowane workflow po 60 dniach bez aktywności w repo, ale wyzwalacz `push` działa zawsze, a każde wysłanie skina jest aktywnością.
+- **Zmierzony czas przywrócenia:** około 10 s. Commit z `[skip ci]` omija uruchomienie po pushu; naprawi to następny push albo najpóźniej kontrola co 15 minut. Wcześniej zauważy to program i szturchnie strażnika pustym commitem (W5).
 
 ### W5: kontrola w programie
 
 - **Lokalny rejestr** `data/known_skins.json` przechowuje ścieżkę i sha bloba każdego skina, jaki program kiedykolwiek widział.
   - Przy starcie i przy każdym odświeżeniu katalogu program porównuje rejestr z repo.
   - Brakujący lub zmieniony plik wywołuje czerwony komunikat i przycisk „Przywróć z kopii lokalnej”. Przywrócenie to zwykłe dodanie pliku.
-- **Kontrola reguł:** program sprawdza aktywne reguły `main`. Gdy którejś brakuje, wyświetla ostrzeżenie „Ochrona repozytorium jest wyłączona”.
-- **Kopia zapasowa:** polecenie `:kopia` (albo przycisk na stronie) pobiera archiwum całego repo do `data/backup/`.
+- **Szturchnięcie strażnika:** przy brakującym albo zmienionym skinie (pasek stanu, Narzędzia → Sprawdź, start konsoli, `:sprawdz`) program robi w tle pusty commit na `main` („Sprawdzenie strażnika: …”), który uruchamia strażnika od razu. Najwyżej raz na daną szkodę i raz na 15 minut z jednego programu. Commit ma to samo drzewo co `main`, a gałąź przesuwa się tylko do przodu (7.2).
+- **Kontrola reguł:** program sprawdza aktywne reguły `main` (usuwanie, force-push, liniowa historia). Gdy którejś brakuje, wyświetla ostrzeżenie „Ochrona repozytorium jest wyłączona”.
+- **Kopia zapasowa:** polecenie `:kopia` (albo przycisk na stronie) pobiera archiwum całego repo do `data/backup/`. Archiwum idzie prosto na dysk i ma limit 1 GB.
+- **Niezaufana treść repo:** plik w repo mógł dodać każdy z kluczem, więc:
+  - program nie pobiera plików większych niż 2 MB (rozmiar z drzewa GitHuba);
+  - nie pokazuje plików o wymiarach ponad 2048 px, które sprawdza w nagłówku, zanim zdekoduje obraz;
+  - każde pobranie ma limit bajtów, także archiwum całego repo (200 MB, większe pobiera plik po pliku);
+  - duplikat uznaje tylko wtedy, gdy plik w repo ma te same piksele, liczone z pliku, a nie z metadanych. Pod cudzym identyfikatorem mógł trafić inny obrazek: wysyłanie zgłasza wtedy konflikt, a migracja zostawia takiego NPC bez zmian.
 
 ### Kto może co
 
 | Kto | Czy usunie lub podmieni skin? | Co się wtedy dzieje |
 |---|---|---|
 | Każdy użytkownik programu (konsola, strona, migracja) | **nie**, to technicznie niemożliwe (W1) | nic |
-| Osoba z kluczem, która napisze własny skrypt | może dodać commit usuwający lub zmieniający plik na `main` | strażnik przywraca plik w około minutę i zakłada zgłoszenie. Linki `commit` działają cały czas, linki `raw` mogą nie działać do chwili przywrócenia |
+| Osoba z kluczem, która napisze własny skrypt | może dodać commit usuwający lub zmieniający plik na `main` | strażnik przywraca plik w około minutę i zakłada zgłoszenie (push z `[skip ci]`: gdy program to zauważy i go szturchnie, najpóźniej w 15 minut). Linki `commit` (domyślne) działają cały czas, linki `raw` mogą do chwili przywrócenia nie działać albo pokazywać podmieniony obrazek |
 | Ktokolwiek, przez przepisanie historii albo usunięcie gałęzi `main` | **nie** (W3) | nic |
 | Ktoś, kto zdobył cudzy klucz | jak wyżej, do tego może dodawać niechciane skiny | unieważniasz ten jeden klucz |
-| Właściciel repo | może wyłączyć ruleset albo usunąć repo | 2FA na koncie, kopie zapasowe, alarm w programie i cotygodniowa kontrola |
+| Właściciel repo | może wyłączyć ruleset albo usunąć repo | 2FA na koncie, kopie zapasowe, alarm w programie i kontrola co 15 minut |
 
 ### 6.3 Tryb pancerny (do włączenia w przyszłości)
 
@@ -493,7 +532,7 @@ Jeśli kiedyś twarda blokada okaże się ważniejsza niż sekunda różnicy:
 
 - ruleset dostaje „Require a pull request” oraz wymagany check strażnika (`pull_request_target`);
 - program wysyła commit na gałąź `upload/<id>` i od razu zwraca link przypięty do tego commita (~2,5–3,5 s);
-- PR ze scaleniem typu merge commit powstaje i scala się w tle;
+- PR powstaje i scala się w tle, metodą squash albo rebase: reguła „Require linear history” (W3) odrzuca merge commit;
 - klucze dostają dodatkowo uprawnienie `Pull requests: Read and write`.
 
 Układ repo się nie zmienia, a wszystkie wcześniej wydane linki działają dalej.
@@ -585,6 +624,8 @@ Norundria_skins_system/
 | migracja hurtowa (jeden commit) | `POST …/git/blobs`, `POST …/git/trees` (z `base_tree`), `POST …/git/commits`, `PATCH …/git/refs/heads/{branch}` z `force: false` |
 | commit, który dodał plik (styl `commit`) | `GET /repos/{o}/{r}/commits?path=…&per_page=1` |
 | kopia zapasowa | `GET /repos/{o}/{r}/zipball/{branch}` |
+| szturchnięcie strażnika (pusty commit, W5) | `GET …/git/ref/heads/{branch}`, `GET …/git/commits/{sha}`, `POST …/git/commits` z tym samym drzewem, `PATCH …/git/refs/heads/{branch}` z `force: false` |
+| sprawdzenie klucza | `POST …/git/blobs` z pustą treścią; to samo w repo kodu, żeby wykryć klucz z zapisem tam (W2) |
 
 - Konflikt przy jednoczesnych wysyłkach (HTTP 409) kończy się jedną ponowną próbą. HTTP 422 oznacza, że plik o tej ścieżce już jest, więc program zwraca jego link.
 - Odpowiedzi 304 nie zużywają limitu API. Limit z kluczem wynosi 5000 zapytań na godzinę. Bez klucza program jest zablokowany (rozdział 14) i nie czyta repozytorium.
@@ -929,7 +970,9 @@ Pełny, skomentowany wzór jest w [.env.example](.env.example). Program przy sta
 
 Przy kolejnych uruchomieniach konsola jest gotowa po około sekundzie. Nie ma menu, od razu można wklejać link, tak jak w poprzedniej wersji.
 
-- **Dystrybucja:** po wypchnięciu tagu `v*` GitHub Actions w repo kodu buduje `Norundria_Skins.zip` i publikuje go w Releases. Tag musi się zgadzać z `__version__` w `norundria_skins/__init__.py` (np. `v1.0.1` i `1.0.1`), inaczej workflow kończy się błędem i niczego nie publikuje. Nowa wersja: podnieść `__version__` i `version` w `pyproject.toml`, uruchomić `uv lock`, wypchnąć zmiany, potem tag.
+- **Dystrybucja:** po wypchnięciu tagu `v*` GitHub Actions w repo kodu buduje `Norundria_Skins.zip`, a po zgodzie właściciela publikuje go w Releases. Tag musi się zgadzać z `__version__` w `norundria_skins/__init__.py` (np. `v1.0.1` i `1.0.1`), inaczej workflow kończy się błędem i niczego nie publikuje. Nowa wersja: podnieść `__version__` i `version` w `pyproject.toml`, uruchomić `uv lock`, wypchnąć zmiany, potem tag.
+- **Zgoda na wydanie:** zadanie „publikacja” czeka w środowisku `wydanie` (GitHub wysyła maila). W uruchomieniu workflow trzeba kliknąć „Review deployments” i zatwierdzić. Budowa i testy mają tylko odczyt repo, zapis ma tylko publikacja. Program bierze tylko wydanie, którego autorem i autorem paczki jest `github-actions[bot]`. Wydanie utworzone ręcznie albo cudzym kluczem pomija, jakby go nie było, więc paczki zawsze publikuje się tym workflow.
+- **Ochrona repo kodu** (`tools/setup_code_repo.py`): `main` bez usuwania i force-push, tagi `v*` bez przesuwania i usuwania, wydania niezmienne (immutable releases), w Actions tylko akcje GitHuba i `astral-sh/setup-uv`, środowisko `wydanie` z obowiązkową zgodą, tylko dla tagów `v*`. Przypinanie akcji do commita skrypt włącza sam, gdy wszystkie workflow na `main` mają przypięte akcje. Pomyłkowego tagu nie da się przesunąć ani usunąć: trzeba podnieść wersję albo na chwilę wyłączyć ruleset „Ochrona tagów wydań” (Settings → Rules).
 - **Skróty na pulpicie:** „Norundria Skins” (do `galeria.bat`, okno zminimalizowane, więc widać tylko przeglądarkę) i „Norundria konsola” (do `start.bat`). Skróty ze starszych wersji („Norundria Galeria”, „Norundria w tle”) działają dalej; „Norundria Skins” przy tworzeniu nowych skrótów zmienia się z konsoli na galerię.
 - **Aktualizacja:** jednym przyciskiem w galerii (Narzędzia → Aktualizacja programu; szczegóły w tabeli wersji 1.10 na początku dokumentu). Program pobiera paczkę z najnowszego wydania, sprawdza ją, podmienia tylko zmienione pliki (stare trafiają do `data/aktualizacja/poprzednia-<wersja>`, a przy błędzie wszystko wraca) i uruchamia się ponownie: w tle sam, a w konsoli w tym samym oknie. Ręcznie nadal można rozpakować nową paczkę w ten sam folder. `.env` i `data/` (z plikiem konta) nie są w paczce, więc w obu sposobach zostają, a klucz działa dalej.
 - **`start.bat` podmieniany w trakcie działania:** cmd czyta plik `.bat` kawałkami, w miarę wykonywania. Dlatego wszystko, co następuje po uruchomieniu programu, stoi w tej samej linii (`… && exit /b 0 || goto :po_programie`), a etykiety `:uruchom` i `:po_programie` muszą zostać w każdej nowej wersji pliku. Program dostaje od `start.bat` i `start.sh` ukrytą flagę `--petla` i tylko z nią konsola po aktualizacji kończy się kodem 75 („uruchom ponownie”). Uruchomiona inaczej (np. `uv run python -m norundria_skins`) prosi na stronie, żeby uruchomić ją ponownie samemu.
@@ -954,7 +997,7 @@ Przy kolejnych uruchomieniach konsola jest gotowa po około sekundzie. Nie ma me
 - **SSRF:** pobieramy obrazy tylko z adresów publicznych.
 - **Obrazy:** obowiązują limity rozmiaru i `MAX_IMAGE_PIXELS`, a dekoduje je wyłącznie Pillow.
 - **Strażnik:** jego kod jest w pliku workflow, chronionym przed kluczami użytkowników (W2, W4).
-- **Aktualizacja programu:** paczka tylko z wydań repo kodu (`https://github.com/<repo kodu>/releases/download/…`), z kontrolą rozmiaru i sumy SHA-256 podanych przez GitHub. Program paczkę tylko rozpakowuje (ścieżki wyłącznie w swoim folderze, bez dowiązań, bez `.env`, `data/`, `.venv/` i `.git/`) i niczego z niej nie uruchamia przed ponownym startem. Suma z GitHuba chroni przed uszkodzonym pobraniem, ale nie przed kimś, kto przejmie konto właściciela repo kodu: wtedy wydanie jest tak samo groźne jak paczka pobrana ręcznie. Sprawdzanie wersji nie wysyła na GitHuba niczego poza zwykłym zapytaniem (bez klucza i nicku).
+- **Aktualizacja programu:** paczka tylko z wydań repo kodu (`https://github.com/<repo kodu>/releases/download/…`), z kontrolą rozmiaru i sumy SHA-256 podanych przez GitHub. Program paczkę tylko rozpakowuje (ścieżki wyłącznie w swoim folderze, bez dowiązań, bez `.env`, `data/`, `.venv/` i `.git/`) i niczego z niej nie uruchamia przed ponownym startem. Suma z GitHuba chroni przed uszkodzonym pobraniem. Program bierze tylko wydanie opublikowane przez workflow (`github-actions[bot]`), a publikacja czeka na zgodę właściciela (rozdział 13), więc sam klucz z zapisem w repo kodu nie wystarczy, żeby podsunąć paczkę. Nie chroni to przed kimś, kto przejmie konto właściciela: wtedy wydanie jest tak samo groźne jak paczka pobrana ręcznie. Sprawdzanie wersji nie wysyła na GitHuba niczego poza zwykłym zapytaniem (bez klucza i nicku).
 - **Prywatność:** do publicznego repo trafiają tylko obraz, nazwa, nick, link źródłowy i nazwa pliku NPC. Nie trafiają tam adresy IP, e-maile ani nazwy kont systemowych.
 
 ---
@@ -1119,7 +1162,7 @@ Przy kolejnych uruchomieniach konsola jest gotowa po około sekundzie. Nie ma me
 
 | # | Pytanie | Przyjęte |
 |---|---|---|
-| Q4 | Domyślny styl linku: `raw` (~103 znaki) czy niezniszczalny `commit` (~139)? | `raw`; `commit` jako domyślny, jeśli Faza 0 pokaże, że pole przyjmuje 139 znaków, a wolisz pewność ponad krótszy link |
+| Q4 | Domyślny styl linku: `raw` (~103 znaki) czy niezniszczalny `commit` (~139)? | **rozstrzygnięte (2026-12-16):** `commit`, bo podmiana pliku w repo nie zmienia wtedy skinów NPC. Faza 0 sprawdzi jeszcze, czy pole w CustomNPC przyjmuje 139 znaków; jeśli nie, `LINK_STYLE=raw` |
 
 ---
 

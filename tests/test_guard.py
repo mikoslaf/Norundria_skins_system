@@ -1,5 +1,6 @@
 """Testy strażnika: skrypt z pliku workflow uruchamiany na prawdziwym, lokalnym repozytorium git."""
 
+import json
 import os
 import subprocess
 import sys
@@ -159,3 +160,108 @@ def test_second_run_changes_nothing(repo):
     head = repo.head()
     repo.run_guard()
     assert repo.head() == head
+
+
+def png(width: int, height: int, padding: int = 0) -> bytes:
+    """Początek pliku PNG z nagłówkiem IHDR (strażnik czyta tylko pierwsze 24 bajty)."""
+    ihdr = width.to_bytes(4, "big") + height.to_bytes(4, "big") + b"\x08\x06\x00\x00\x00"
+    return b"\x89PNG\r\n\x1a\n" + (13).to_bytes(4, "big") + b"IHDR" + ihdr + b"\x00" * (4 + padding)
+
+
+def run_after_push(repo: Repo, before: str):
+    event = repo.origin.parent / "event.json"
+    event.write_text(json.dumps({"before": before}), encoding="utf-8")
+    return repo.run_guard(GITHUB_EVENT_NAME="push", GITHUB_EVENT_PATH=str(event))
+
+
+def test_clean_run_reports_nothing(repo):
+    before = repo.head()
+    repo.commit({"skins/npc/c--cccccccccccc.png": png(64, 64)})
+    result = run_after_push(repo, before)
+    assert result.returncode == 0, result.stderr
+    assert "::warning::" not in result.stdout
+
+
+def test_files_not_added_by_the_program_are_reported(repo):
+    before = repo.head()
+    repo.commit({
+        "skins/npc/zla nazwa.png": png(64, 64),
+        "skins/npc/c--cccccccccccc.png": b"to nie png",
+        "skins/npc/d--dddddddddddd.png": png(4096, 4096),
+        "skins/npc/e--eeeeeeeeeeee.png": png(64, 64, padding=2_000_000),
+        "skins/npc/f--ffffffffffff.png": png(1024, 1024),
+    })
+    result = run_after_push(repo, before)
+    assert result.returncode == 0, result.stderr
+    assert "Nietypowe pliki w skins/" in result.stdout
+    assert "`skins/npc/zla nazwa.png`: nazwa" in result.stdout
+    assert "`skins/npc/c--cccccccccccc.png`: to nie jest PNG" in result.stdout
+    assert "`skins/npc/d--dddddddddddd.png`: wymiary 4096×4096" in result.stdout
+    assert "`skins/npc/e--eeeeeeeeeeee.png`: za duży plik" in result.stdout
+    assert "f--ffffffffffff" not in result.stdout  # zwykły skin HD
+    assert repo.read("skins/npc/c--cccccccccccc.png") == b"to nie png"  # ostrzega, niczego nie usuwa
+
+
+def test_file_added_and_removed_between_checks_is_still_reported(repo):
+    before = repo.head()
+    repo.commit({"skins/npc/c--cccccccccccc.png": b"to nie png"})
+    repo.commit({"skins/npc/c--cccccccccccc.png": None})
+    result = run_after_push(repo, before)
+    assert "`skins/npc/c--cccccccccccc.png`: to nie jest PNG" in result.stdout
+    assert repo.read("skins/npc/c--cccccccccccc.png") == b"to nie png"  # i tak wraca: tylko dodawanie
+
+
+def test_changes_outside_skins_are_reported_but_not_workflows(repo):
+    before = repo.head()
+    repo.commit({"README.md": b"inny opis\n", ".github/FUNDING.yml": b"custom: x",
+                 ".github/workflows/inny.yml": b"x"})
+    result = run_after_push(repo, before)
+    assert "Zmiany poza skins/" in result.stdout
+    assert "`README.md`: zmieniony" in result.stdout and "`.github/FUNDING.yml`: dodany" in result.stdout
+    assert "inny.yml" not in result.stdout  # tych kluczem bez uprawnienia Workflows nie da się zmienić
+    assert repo.read("README.md") == b"inny opis\n"
+
+
+def test_new_branch_push_has_nothing_to_compare(repo):
+    repo.commit({"skins/npc/c--cccccccccccc.png": b"to nie png"})
+    result = run_after_push(repo, "0" * 40)
+    assert result.returncode == 0, result.stderr
+    assert "Nietypowe" not in result.stdout
+
+
+def test_merge_tags_and_foreign_branches_are_reported(repo):
+    git(repo.work, "checkout", "-q", "-b", "bok", "HEAD~1")
+    (repo.work / "notatki.md").write_bytes(b"z boku")
+    git(repo.work, "add", "-A")
+    git(repo.work, "commit", "--quiet", "-m", "bok")
+    git(repo.work, "checkout", "-q", "main")
+    git(repo.work, "merge", "--quiet", "--no-ff", "-m", "merge", "bok")
+    git(repo.work, "tag", "v1")
+    git(repo.work, "push", "--quiet", "origin", "HEAD:main", "v1", "bok:refs/heads/obca", "bok:refs/heads/test-x")
+    result = repo.run_guard()
+    assert result.returncode == 0, result.stderr
+    assert "Merge w historii main" in result.stdout
+    assert "Tagi w repozytorium" in result.stdout and "`v1`" in result.stdout
+    assert "Obce gałęzie" in result.stdout and "`obca`" in result.stdout and "test-x" not in result.stdout
+
+
+def test_state_is_not_checked_on_test_branches(repo):
+    git(repo.work, "tag", "v1")
+    git(repo.work, "push", "--quiet", "origin", "v1", "HEAD:refs/heads/test-x")
+    result = repo.run_guard(branch="test-x")
+    assert result.returncode == 0, result.stderr
+    assert "::warning::" not in result.stdout
+
+
+def test_nudge_after_silent_deletion_restores_without_false_alarms(repo):
+    """Push z „[skip ci]” strażnika nie uruchamia. Pusty commit programu (integrity.nudge_guard) już tak,
+    a sam w sobie niczego nie zgłasza."""
+    before = repo.head()
+    repo.commit({A: None})  # strażnik nie ruszył
+    git(repo.work, "commit", "--quiet", "--allow-empty", "-m", "Sprawdzenie strażnika: program zauważył brakujące skiny")
+    git(repo.work, "push", "--quiet", "origin", "HEAD:main")
+    result = run_after_push(repo, before)
+    assert result.returncode == 0, result.stderr
+    assert repo.read(A) == PNG_A and "usunięty" in result.stdout
+    assert "Nietypowe pliki" not in result.stdout and "Zmiany poza skins" not in result.stdout
+

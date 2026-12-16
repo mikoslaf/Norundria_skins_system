@@ -7,9 +7,9 @@ import pytest
 from conftest import FakeStore, fake_seal, fake_unseal, make_skin, make_vault
 from fastapi.testclient import TestClient
 
-from norundria_skins import __version__, account, wizard
+from norundria_skins import CODE_REPO, __version__, account, wizard
 from norundria_skins.account import Account, SealError, Vault
-from norundria_skins.app import LOCKS, App, adopt_env_account, build_app, lock_reason, save_account
+from norundria_skins.app import LOCKS, App, KeyScope, adopt_env_account, build_app, lock_reason, save_account
 from norundria_skins.catalog import Catalog
 from norundria_skins.config import Settings, load_settings
 from norundria_skins.github_store import GitHubError
@@ -299,3 +299,36 @@ def test_page_never_sends_the_key_back(tmp_path):
     for path in ("/api/status", "/api/ping"):
         assert GOOD not in client.get(path).text
     assert GOOD not in json.dumps(client.post("/api/account", headers=CLIENT, json={"nick": "Kasia"}).json())
+
+
+def test_too_broad_key_works_but_is_reported(tmp_path, monkeypatch):
+    """Klucz klasyczny albo z zapisem w repo kodu: program go przyjmuje, ale ostrzega od razu i na pasku stanu."""
+    store = FakeStore(can_write=False)
+    app = make_app(tmp_path, store)
+    probed = []
+    app.key_scope = KeyScope(lambda token: probed.append(token) or True)
+    client = client_for(app)
+    monkeypatch.setattr(wizard, "check_token", checked_key())
+    classic = "ghp_" + "B" * 36
+    response = client.post("/api/account", headers=CLIENT, json={"token": classic, "nick": "Kasia"})
+    code_key = wizard.CODE_KEY.format(repo=CODE_REPO)
+    assert response.status_code == 200 and response.json()["warnings"] == [wizard.BROAD_KEY, code_key]
+    assert response.json()["locked"] == "" and app.vault.load() == Account(classic, "Kasia")  # klucz działa
+    assert client.get("/api/status").json()["problems"] == [f"Klucz: {wizard.BROAD_KEY}", f"Klucz: {code_key}"]
+    assert probed == [classic]  # wynik zapamiętany: pasek stanu nie pyta GitHuba drugi raz
+    assert classic not in client.get("/api/status").text
+
+
+def test_key_scope_is_checked_once_per_key_in_the_background(monkeypatch):
+    answers = [None, True]  # najpierw GitHub nie odpowiedział, potem: zapis w repo kodu działa
+    asked = []
+    scope = KeyScope(lambda token: asked.append(token) or answers.pop(0))
+    scope.check(GOOD).join()
+    assert asked == [GOOD] and scope.warnings(GOOD) == []
+    assert scope.check(GOOD) is None  # następna próba dopiero po RETRY sekundach
+    monkeypatch.setattr(KeyScope, "RETRY", 0)
+    scope.check(GOOD).join()
+    assert scope.warnings(GOOD) == [wizard.CODE_KEY.format(repo=CODE_REPO)]
+    assert scope.check(GOOD) is None and asked == [GOOD, GOOD]  # wynik jest: bez kolejnych pytań
+    assert scope.check("") is None and scope.warnings("") == []
+    assert KeyScope().check(GOOD) is None and KeyScope().warnings("ghp_" + "x" * 36) == []  # bez probe: wyłączone

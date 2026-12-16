@@ -7,6 +7,7 @@ import zipfile
 import pytest
 from PIL import Image
 
+from norundria_skins import wizard
 from norundria_skins.account import SealError, Vault
 from norundria_skins.catalog import Catalog, git_blob_sha
 from norundria_skins.config import Settings
@@ -15,6 +16,12 @@ from norundria_skins.integrity import Registry
 from norundria_skins.uploader import Uploader
 
 SLIM_UNUSED = ((50, 16, 2, 4), (54, 20, 2, 12), (42, 48, 2, 4), (46, 52, 2, 12))
+
+
+@pytest.fixture(autouse=True)
+def no_code_repo_probe(monkeypatch):
+    """Sprawdzenie, czy klucz pisze w repo kodu (wizard.code_access, np. w build_app), nie pyta w testach GitHuba."""
+    monkeypatch.setattr(wizard, "code_access", lambda token, make_store=None: False)
 
 
 def make_image(width=64, height=64, seed=0, slim=False) -> Image.Image:
@@ -51,6 +58,8 @@ class FakeStore:
         self.downloads = 0
         self.zipballs = 0
         self.blobs: dict[str, bytes] = {}  # historia: treści zostają nawet po usunięciu plików
+        self.added_in: dict[str, str] = {}  # ścieżka → commit, który dodał plik (jak commit_of na GitHubie)
+        self.nudges: list[str] = []  # puste commity (szturchnięcia strażnika)
         self._seen = None
 
     @property
@@ -77,36 +86,41 @@ class FakeStore:
             raise FileExists("Plik o tej nazwie już istnieje.", 422)
         self.files[path] = content
         self.blobs[git_blob_sha(content)] = content
-        return self._commit(), git_blob_sha(content)
+        commit = self.added_in[path] = self._commit()
+        return commit, git_blob_sha(content)
 
     def commit_files(self, files, message, progress=None):
         added = {path: git_blob_sha(data) for path, data in files.items() if path not in self.files}
+        commit = self._commit()
         for path in added:
             self.files[path] = files[path]
-        return self._commit(), added
+            self.added_in[path] = commit
+        return commit, added
 
     def get_blob(self, sha):
         return self.blobs[sha]
 
     def commit_of(self, path):
-        return "c" * 40
+        return self.added_in.get(path, "c" * 40)  # plik wpisany wprost do files: jakiś starszy commit
 
-    def download_raw(self, path):
+    def empty_commit(self, message):
+        self.nudges.append(message)  # bez liczenia w commits: robi to osobny wątek, a testy liczą wysyłki
+        return "e" * 40
+
+    def download_raw(self, path, limit):
         self.downloads += 1
         if path not in self.files:
             raise GitHubError(f"Nie udało się pobrać {path} (błąd 404).", 404)
         return self.files[path]
 
-    def download_zipball(self):
+    def download_zipball(self, out, limit):
         self.zipballs += 1
-        buffer = io.BytesIO()
-        with zipfile.ZipFile(buffer, "w") as archive:
+        with zipfile.ZipFile(out, "w") as archive:
             for path, data in self.files.items():
                 archive.writestr(f"repo-abc/{path}", data)
-        return buffer.getvalue()
 
     def rules(self):
-        return {"deletion", "non_fast_forward"}
+        return {"deletion", "non_fast_forward", "required_linear_history"}
 
 
 def fake_seal(data: bytes) -> bytes:

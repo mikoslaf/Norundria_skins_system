@@ -68,7 +68,7 @@ def write_env(tmp_path, text, encoding="utf-8"):
 
 def test_defaults_without_env_file(tmp_path):
     settings = load_settings(tmp_path, {})
-    assert settings.token == "" and settings.skin_folder == "npc" and settings.link_style == "raw"
+    assert settings.token == "" and settings.skin_folder == "npc" and settings.link_style == "commit"
     assert settings.data_dir == tmp_path / "data"
 
 

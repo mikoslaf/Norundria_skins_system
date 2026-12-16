@@ -8,6 +8,7 @@ from norundria_skins.config import load_settings
 from norundria_skins.github_store import GitHubError
 
 GOOD = "github_pat_" + "A1" * 20
+CODE_ACCESS = wizard.code_access  # prawdziwa funkcja: conftest w każdym teście podmienia ją na atrapę
 
 
 class Script:
@@ -157,9 +158,12 @@ def test_check_updates(monkeypatch):
             return self.data
 
     page = f"https://github.com/{updates.CODE_REPO}/releases/tag/v9.0.0"
-    monkeypatch.setattr(requests, "get", lambda *a, **k: Response({"tag_name": "v9.0.0", "html_url": page}))
+    bot = {"login": updates.RELEASE_BOT}
+    monkeypatch.setattr(requests, "get", lambda *a, **k: Response({"tag_name": "v9.0.0", "html_url": page,
+                                                                    "author": bot}))
     assert updates.check() == updates.Update("9.0.0", page)
-    monkeypatch.setattr(requests, "get", lambda *a, **k: Response({"tag_name": "v9.0.0", "html_url": "https://zla.pl"}))
+    monkeypatch.setattr(requests, "get", lambda *a, **k: Response({"tag_name": "v9.0.0", "html_url": "https://zla.pl",
+                                                                    "author": bot}))
     assert updates.check() is None
 
     def offline(*args, **kwargs):
@@ -167,3 +171,33 @@ def test_check_updates(monkeypatch):
 
     monkeypatch.setattr(requests, "get", offline)
     assert updates.check() is None
+
+
+def code_repo(outcome):
+    """Udawany GitHub dla repo kodu: wynik próbnego zapisu (None = zapis działa) i repozytoria, o które pytano."""
+    asked = []
+
+    class Store:
+        def __init__(self, repo, branch, token):
+            asked.append(repo)
+
+        def check_write(self):
+            if outcome:
+                raise outcome
+    return Store, asked
+
+
+def test_key_that_can_change_the_program_is_noticed():
+    store, asked = code_repo(None)
+    assert CODE_ACCESS(GOOD, store) is True and asked == [updates.CODE_REPO]
+    assert CODE_ACCESS(GOOD, code_repo(GitHubError("Klucz nie pozwala na zapis", 403))[0]) is False
+    assert CODE_ACCESS(GOOD, code_repo(GitHubError("Nie znaleziono repozytorium", 404))[0]) is False
+    assert CODE_ACCESS(GOOD, code_repo(GitHubError("Brak połączenia z GitHubem."))[0]) is None  # nie wiadomo
+    assert CODE_ACCESS(GOOD, code_repo(GitHubError("GitHub zwrócił błąd 502", 502))[0]) is None
+
+    code_key = wizard.CODE_KEY.format(repo=updates.CODE_REPO)
+    assert wizard.key_warnings(GOOD, False) == [] and wizard.key_warnings(GOOD, None) == []
+    assert wizard.key_warnings(GOOD, True) == [code_key]
+    assert wizard.key_warnings("ghp_" + "x" * 36, None) == [wizard.BROAD_KEY]  # klucz klasyczny: na wszystkie repo
+    assert wizard.key_warnings("gho_" + "x" * 36, True) == [wizard.BROAD_KEY, code_key]
+    assert wizard.key_warnings("", True) == []

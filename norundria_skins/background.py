@@ -285,6 +285,7 @@ def run(base_dir: Path, quiet: bool) -> int:
     elif not quiet:
         how = f"Skopiuj adres obrazka i naciśnij {controller.label}." if controller.label else ""
         controller.notify("Norundria Skins działa w tle", f"{how} Menu: ikonka przy zegarze.".strip())
+    app.key_scope.check(app.store.token)  # w tle: ostrzeżenie o zbyt szerokim kluczu czeka już w galerii
     if app.settings.check_updates:
         def check_updates():
             app.update = updates.check()

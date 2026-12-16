@@ -23,7 +23,7 @@ from norundria_skins.catalog import Catalog, git_blob_sha  # noqa: E402
 from norundria_skins.config import Settings  # noqa: E402
 from norundria_skins.github_store import GitHubStore  # noqa: E402
 from norundria_skins.uploader import Uploader  # noqa: E402
-from setup_skins_repo import DEFAULT_REPO, call, owner_session  # noqa: E402
+from setup_skins_repo import DEFAULT_REPO, call, create_test_branch, owner_session  # noqa: E402
 
 API = f"https://api.github.com/repos/{DEFAULT_REPO}"
 
@@ -41,7 +41,7 @@ def main():
     assert branch != "main"
     token = session.headers["Authorization"].removeprefix("Bearer ")
     head = call(session, "GET", f"{API}/git/ref/heads/main").json()["object"]["sha"]
-    call(session, "POST", f"{API}/git/refs", json={"ref": f"refs/heads/{branch}", "sha": head})
+    create_test_branch(session, API, branch, head)
     print(f"gałąź testowa: {branch}")
     temporary = Path(tempfile.mkdtemp())
     settings = Settings(base_dir=temporary, token=token, branch=branch, skin_folder="test",

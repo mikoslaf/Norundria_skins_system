@@ -3,6 +3,15 @@
 # Każdy plik, który kiedykolwiek trafił do skins/, musi tam nadal być i mieć tę samą treść.
 # Strażnik sprawdza CAŁĄ historię (nie tylko ostatni push), więc pominięte albo anulowane
 # uruchomienie niczego nie gubi: następne i tak znajdzie i przywróci brakujące pliki.
+# Działa po każdym pushu i co 15 minut, bo push z "[skip ci]" w opisie commita nie uruchamia
+# workflow, a bez harmonogramu taka zmiana czekałaby na strażnika nawet tydzień.
+#
+# Poza tym tylko OSTRZEGA (zgłoszeniem, niczego nie zmienia), gdy:
+# - przybędzie plik, którego nie dodał program (zła nazwa, nie PNG, za duży plik albo obraz),
+# - zmieni się cokolwiek poza skins/ (np. README), z wyjątkiem .github/workflows/,
+# - na main pojawi się merge (przy nim "pierwsza wersja" pliku może wyjść źle),
+# - pojawi się gałąź inna niż main i test-* albo jakikolwiek tag,
+# - zniknie któraś z reguł ochrony (rulesety).
 #
 # Cały kod celowo siedzi w tym pliku: plików w .github/workflows/ nie da się zmienić kluczem
 # bez uprawnienia "Workflows", a takich kluczy nie rozdajemy.
@@ -14,19 +23,27 @@ on:
   push:
     branches: [main, "test-*"]
   schedule:
-    - cron: "17 4 * * 1"
+    - cron: "7,22,37,52 * * * *"  # co 15 minut, z dala od pełnych godzin (wtedy GitHub ma kolejki)
   workflow_dispatch:
 
 permissions:
   contents: write
   issues: write
+  actions: read  # poprzednie uruchomienia: od którego commita szukać nowych plików
+
+concurrency:  # jedno uruchomienie naraz na gałąź; następne czeka, zamiast walczyć o push
+  group: straznik-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
   straznik:
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    env:
+      GIT_LFS_SKIP_SMUDGE: "1"  # dopisany komuś .gitattributes z LFS nie zablokuje pobrania repozytorium
     steps:
-      - uses: actions/checkout@v7
+      # Akcja przypięta do commita: przesunięty przez kogoś tag nie podmieni kodu, który ma tu prawo zapisu.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           fetch-depth: 0
       - name: Sprawdź i przywróć skiny
@@ -47,6 +64,7 @@ jobs:
           import re
           import subprocess
           import sys
+          import time
           import urllib.request
 
           BRANCH = os.environ["GUARD_BRANCH"]
@@ -58,6 +76,12 @@ jobs:
           VALID = re.compile(
               r"skins/(\.hidden/[0-9a-f]{12}\.json|([a-z0-9_-]{1,32}/){1,3}[a-z0-9-]{1,32}--[0-9a-f]{12}\.png)"
           )
+          MAX_BYTES = 2_000_000  # jak w programie: większego skina CustomNPC na serwerze i tak nie pobierze
+          MAX_SIDE = 2048
+          MAIN_RULES = {"deletion", "non_fast_forward", "required_linear_history"}
+          PROBE = "straznik-sprawdza-blokade"  # gałąź, której nikt nie tworzy: dotyczą jej reguły nowych gałęzi
+          WORKFLOW = "append-only-guard.yml"
+          CHANGES = {"A": "dodany", "M": "zmieniony", "D": "usunięty", "T": "zmieniony typ"}
           for name, value in (("NAME", "github-actions[bot]"), ("EMAIL", "41898282+github-actions[bot]@users.noreply.github.com")):
               os.environ["GIT_AUTHOR_" + name] = value
               os.environ["GIT_COMMITTER_" + name] = value
@@ -105,7 +129,9 @@ jobs:
 
 
           def restore():
-              for _ in range(5):
+              for attempt in range(5):
+                  if attempt:
+                      time.sleep(2 ** attempt)  # ktoś zapisuje w tej samej chwili: czekamy coraz dłużej
                   if subprocess.run(["git", "fetch", "--quiet", "origin", BRANCH]).returncode != 0:
                       print(f"Gałąź {BRANCH} już nie istnieje.")
                       return {}
@@ -133,8 +159,9 @@ jobs:
                   return json.load(response)
 
 
-          def report(title, body):
-              """Zakłada zgłoszenie (issue), a jeśli takie jest już otwarte, dopisuje komentarz."""
+          def report(title, body, repeat=True):
+              """Zakłada zgłoszenie (issue). Gdy takie jest już otwarte, dopisuje komentarz, a przy stanie,
+              który trwa (repeat=False), nie robi nic: inaczej co 15 minut przybywałby ten sam komentarz."""
               title = PREFIX + title
               print(f"::warning::{title}")
               print(body)
@@ -142,54 +169,139 @@ jobs:
                   return
               for issue in api("GET", "issues?state=open&per_page=100"):
                   if issue["title"] == title:
-                      api("POST", f"issues/{issue['number']}/comments", {"body": body})
+                      if repeat:
+                          api("POST", f"issues/{issue['number']}/comments", {"body": body})
                       return
               api("POST", "issues", {"title": title, "body": body})
 
 
-          def check_new_files():
-              """Ostrzega o plikach, których nie dodał program (zła nazwa albo to nie PNG)."""
+          def safely(check):
+              """Ostrzeżenia nie mogą zatrzymać strażnika: błąd przy nich tylko odnotowujemy."""
+              try:
+                  check()
+              except Exception as error:  # np. chwilowy błąd API GitHuba
+                  print(f"::warning::Nie udało się wykonać {check.__name__}: {error}")
+
+
+          def last_checked():
+              """Commit, od którego szukać nowych plików: ten, który sprawdziło poprzednie udane uruchomienie.
+              Anulowane (kolejka) i nieudane uruchomienia niczego więc nie gubią. Bez takiego: commit sprzed pushu."""
+              if REPO and TOKEN:
+                  runs = api("GET", f"actions/workflows/{WORKFLOW}/runs?branch={BRANCH}&status=success&per_page=1")
+                  if runs.get("workflow_runs"):
+                      return runs["workflow_runs"][0]["head_sha"]
               event_path = os.environ.get("GITHUB_EVENT_PATH")
               if EVENT != "push" or not event_path:
-                  return
+                  return None
               with open(event_path, encoding="utf-8") as handle:
-                  event = json.load(handle)
-              before, after = event.get("before", ""), event.get("after", "")
-              if not before.strip("0"):
+                  before = json.load(handle).get("before", "")
+              return before if before.strip("0") else None  # same zera: gałąź dopiero powstała
+
+
+          def problem_with(path, sha):
+              """Czemu nowy plik w skins/ nie wygląda na dodany przez program; None, gdy wygląda."""
+              if not VALID.fullmatch(path):
+                  return "nazwa, jakiej program nie nadaje"
+              size = int(git("cat-file", "-s", sha))
+              if size > MAX_BYTES:
+                  return f"za duży plik: {size} B"
+              if not path.endswith(".png"):
+                  return None
+              head = git("cat-file", "blob", sha)[:24]
+              if not head.startswith(b"\x89PNG\r\n\x1a\n") or head[12:16] != b"IHDR":
+                  return "to nie jest PNG"
+              width, height = int.from_bytes(head[16:20], "big"), int.from_bytes(head[20:24], "big")
+              if not (0 < width <= MAX_SIDE and 0 < height <= MAX_SIDE):
+                  return f"wymiary {width}×{height}"
+              return None
+
+
+          def check_changes():
+              """Ostrzega o plikach, których nie dodał program, i o zmianach poza skins/ od ostatniej kontroli.
+              Czyta każdy commit po kolei, więc widzi też plik, który ktoś dodał i zaraz usunął."""
+              before = last_checked()
+              if not before:
                   return
-              diff = subprocess.run(["git", "diff", "--no-renames", "--diff-filter=A", "--name-only", "-z",
-                                     before, after, "--", "skins"], capture_output=True)
-              if diff.returncode != 0:
+              log = subprocess.run(["git", "log", "--no-renames", "--raw", "--no-abbrev", "-z", "--format=",
+                                    f"{before}..HEAD"], capture_output=True)
+              if log.returncode != 0:
                   return
-              strange = []
-              for path in map(text, filter(None, diff.stdout.split(b"\0"))):
-                  if not VALID.fullmatch(path):
-                      strange.append(path)
-                  elif path.endswith(".png") and not git("cat-file", "blob", f"{after}:{path}").startswith(b"\x89PNG"):
-                      strange.append(path)
+              strange, outside = {}, {}
+              tokens = iter(log.stdout.split(b"\0"))
+              for token in tokens:
+                  meta = token.strip()
+                  if not meta.startswith(b":"):
+                      continue
+                  path = text(next(tokens))
+                  fields = text(meta).split()
+                  sha, status = fields[3], fields[4][:1]
+                  if path.startswith("skins/"):
+                      problem = problem_with(path, sha) if status == "A" else None  # zmiany cofa restore()
+                      if problem:
+                          strange.setdefault(path, problem)
+                  elif not path.startswith(".github/workflows/"):
+                      outside.setdefault(path, CHANGES.get(status, status))  # najnowsza zmiana
               if strange:
                   report("⚠️ Nietypowe pliki w skins/",
                          "Te pliki nie wyglądają na dodane przez program. Zostają (zasada tylko dodawania):\n\n"
-                         + "\n".join(f"- `{path}`" for path in strange))
+                         + "\n".join(f"- `{path}`: {problem}" for path, problem in sorted(strange.items())))
+              if outside:
+                  report("⚠️ Zmiany poza skins/",
+                         "Program nie zmienia plików poza skins/, a te się zmieniły:\n\n"
+                         + "\n".join(f"- `{path}`: {change}" for path, change in sorted(outside.items()))
+                         + "\n\nJeśli to Ty (np. tools/setup_skins_repo.py), zamknij to zgłoszenie. Jeśli nie: "
+                         "sprawdź, kto ma klucze, i w razie potrzeby je unieważnij.")
 
 
-          def check_ruleset():
-              missing = {"deletion", "non_fast_forward"} - {rule["type"] for rule in api("GET", "rules/branches/main")}
-              if missing:
-                  report("⚠️ Ochrona repozytorium jest wyłączona",
-                         f"Na gałęzi main brakuje reguł: {', '.join(sorted(missing))}. "
-                         "Włącz je w Settings → Rules → Rulesets.")
+          def remote_refs(kind):
+              names = {text(line.split(b"\t", 1)[1]).removeprefix(f"refs/{kind}/").removesuffix("^{}")
+                       for line in git("ls-remote", f"--{kind}", "origin").splitlines()}
+              return sorted(names)
 
 
-          check_new_files()
-          restored = restore()
-          if restored:
-              report("🚨 Naruszenie zasady append-only",
-                     f"Strażnik przywrócił pliki: {len(restored)}.\n\n"
-                     + "\n".join(f"- `{path}`: {kind}" for path, (_, kind) in sorted(restored.items()))
-                     + f"\n\nCommit, który uruchomił strażnika: {os.environ.get('GITHUB_SHA', '?')}. "
-                     "Sprawdź, kto ma klucze, i w razie potrzeby je unieważnij.")
-          else:
-              print("Wszystkie skiny są na miejscu.")
-          if EVENT in ("schedule", "workflow_dispatch"):
-              check_ruleset()
+          def check_state():
+              """Stan, który ma trwać: reguły ochrony, brak tagów, obcych gałęzi i merge'y na main."""
+              if REPO and TOKEN:
+                  missing = MAIN_RULES - {rule["type"] for rule in api("GET", "rules/branches/main")}
+                  if "creation" not in {rule["type"] for rule in api("GET", f"rules/branches/{PROBE}")}:
+                      missing.add("creation (blokada nowych gałęzi)")
+                  if missing:
+                      report("⚠️ Ochrona repozytorium jest wyłączona",
+                             f"Brakuje reguł: {', '.join(sorted(missing))}. Uruchom tools/setup_skins_repo.py "
+                             "albo włącz je w Settings → Rules → Rulesets.", repeat=False)
+              tags = remote_refs("tags")
+              if tags:
+                  report("⚠️ Tagi w repozytorium skinów",
+                         "Program nie tworzy tagów, a tag może wskazywać dowolne pliki (także spoza main):\n\n"
+                         + "\n".join(f"- `{tag}`" for tag in tags[:50]), repeat=False)
+              foreign = [name for name in remote_refs("heads") if name != "main" and not name.startswith("test-")]
+              if foreign:
+                  report("⚠️ Obce gałęzie w repozytorium",
+                         "Program pisze tylko na main, a strażnik pilnuje tylko main. Sprawdź te gałęzie:\n\n"
+                         + "\n".join(f"- `{name}`" for name in foreign[:50]), repeat=False)
+              merges = git("rev-list", "--merges", "--max-count=10", "HEAD").split()
+              if merges:
+                  report("🚨 Merge w historii main",
+                         "Program i strażnik tworzą tylko zwykłe commity. Przy merge'u strażnik może uznać "
+                         "podmienioną wersję pliku za oryginał, więc sprawdź te skiny ręcznie i upewnij się, "
+                         "że reguła required_linear_history jest włączona:\n\n"
+                         + "\n".join(f"- {text(sha)}" for sha in merges), repeat=False)
+
+
+          def main():
+              safely(check_changes)
+              restored = restore()
+              if restored:
+                  report("🚨 Naruszenie zasady append-only",
+                         f"Strażnik przywrócił pliki: {len(restored)}.\n\n"
+                         + "\n".join(f"- `{path}`: {kind}" for path, (_, kind) in sorted(restored.items()))
+                         + f"\n\nCommit, który uruchomił strażnika: {os.environ.get('GITHUB_SHA', '?')}. "
+                         "Sprawdź, kto ma klucze, i w razie potrzeby je unieważnij.")
+              else:
+                  print("Wszystkie skiny są na miejscu.")
+              if not BRANCH.startswith("test-"):
+                  safely(check_state)
+
+
+          if __name__ == "__main__":
+              main()

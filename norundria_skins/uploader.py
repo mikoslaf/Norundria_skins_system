@@ -9,7 +9,7 @@ from datetime import datetime, timezone
 from urllib.parse import urlsplit, urlunsplit
 
 from . import __version__, history, imaging, metadata
-from .catalog import Catalog, Skin
+from .catalog import Catalog, InvalidSkin, Skin
 from .config import Settings
 from .github_store import FileExists
 from .naming import jsdelivr_link, normalize_folder, raw_link, skin_path, slug_from_source, slugify
@@ -18,6 +18,7 @@ NO_KEY = "Brak klucza dostępu. Wpisz go na stronie galerii albo w konsoli polec
 NO_NICK = ("Bez nicku nie można dodawać skinów: zapisuje się przy każdym skinie, a galeria grupuje po nim skiny. "
            "Podaj go na stronie galerii albo w konsoli poleceniem :nick")
 _REFRESH_AGE = 15  # sekundy: tyle ufamy liście plików; kolizję i tak wykryje GitHub
+SAME_ID = "Dwa różne obrazki dostały ten sam identyfikator. Zgłoś to administratorowi."
 
 
 class UploadError(Exception):
@@ -158,11 +159,19 @@ class Uploader:
 
     # ---------------------------------------------------------------- wysyłanie
 
+    def _same_pixels(self, skin: Skin, digest: str) -> bool:
+        """Czy plik w repozytorium ma dokładnie te piksele. Liczymy je z pliku, bo metadanym nie można ufać:
+        każdy z kluczem mógł dodać pod cudzym identyfikatorem inny obrazek z przepisanymi metadanymi."""
+        try:
+            image, _ = imaging.decode(self.catalog.png(skin))
+        except (InvalidSkin, imaging.ImageError):
+            return False
+        return imaging.pixel_hash(image) == digest
+
     def _check_same(self, existing: Skin, prepared: Prepared) -> None:
         self.catalog.load_details([existing])
-        known = existing.meta.get("sha256")
-        if known and known != prepared.digest:
-            raise UploadError("Dwa różne obrazki dostały ten sam identyfikator. Zgłoś to administratorowi.")
+        if not self._same_pixels(existing, prepared.digest):
+            raise UploadError(SAME_ID)
 
     def _result(self, skin: Skin, prepared: Prepared, duplicate: bool, started: float) -> Result:
         link = self.link(skin)
@@ -227,17 +236,19 @@ class Uploader:
 
     def upload_many(self, items: list[Prepared], message: str,
                     progress: Callable[[int, int], None] | None = None) -> dict[str, Skin]:
-        """Wiele skinów jednym commitem (migracja). Zwraca {id: skin} dla wszystkich podanych."""
+        """Wiele skinów jednym commitem (migracja). Zwraca {id: skin} dla wszystkich podanych, poza takimi,
+        pod których identyfikatorem w repozytorium jest inny obrazek (tych NPC migracja nie zmienia)."""
         with self._lock:
             self.catalog.refresh()
-            skins: dict[str, Skin] = {}
-            new: dict[str, Prepared] = {}
+            unique: dict[str, Prepared] = {}
             for item in items:
-                existing = self.catalog.find(item.skin_id)
-                if existing:
-                    skins[item.skin_id] = existing
-                else:
-                    new.setdefault(item.skin_id, item)
+                unique.setdefault(item.skin_id, item)
+            found = {skin_id: skin for skin_id in unique if (skin := self.catalog.find(skin_id))}
+            if found:
+                self.catalog.load_details(list(found.values()))  # wiele naraz: jedno archiwum zamiast plików
+            skins = {skin_id: skin for skin_id, skin in found.items()
+                     if self._same_pixels(skin, unique[skin_id].digest)}
+            new = {skin_id: item for skin_id, item in unique.items() if skin_id not in found}
             if not new:
                 return skins
             if not self.store.can_write:
@@ -251,7 +262,8 @@ class Uploader:
                 skins[skin.id] = skin
             if len(added) < len(files):  # ktoś zdążył dodać te same pliki
                 self.catalog.refresh()
-                for skin_id in new:
-                    if skin_id not in skins and (existing := self.catalog.find(skin_id)):
+                for skin_id, item in new.items():
+                    existing = self.catalog.find(skin_id) if skin_id not in skins else None
+                    if existing and self._same_pixels(existing, item.digest):
                         skins[skin_id] = existing
             return skins

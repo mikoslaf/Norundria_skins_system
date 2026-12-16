@@ -11,8 +11,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from setup_skins_repo import (DEFAULT_REPO, TEST_RULESET, call, ensure_ruleset, owner_session,  # noqa: E402
-                              remove_ruleset)
+from setup_skins_repo import (DEFAULT_REPO, TEST_RULESET, call, create_test_branch, ensure_ruleset,  # noqa: E402
+                              owner_session, remove_ruleset)
 
 API = f"https://api.github.com/repos/{DEFAULT_REPO}"
 PNG_HEADER = b"\x89PNG\r\n\x1a\n"
@@ -45,7 +45,7 @@ def main():
         return data is not None and base64.b64decode(data["content"]) == original
 
     head = call(session, "GET", f"{API}/git/ref/heads/main").json()["object"]["sha"]
-    call(session, "POST", f"{API}/git/refs", json={"ref": f"refs/heads/{branch}", "sha": head})
+    create_test_branch(session, API, branch, head)
     print(f"gałąź testowa: {branch}")
     try:
         added = call(session, "PUT", f"{API}/contents/{path}", json={

@@ -1,13 +1,15 @@
 """Złożenie części programu, wspólne dla konsoli i strony."""
 
 import re
+import threading
+import time
 import traceback
 from collections.abc import Callable
 from dataclasses import dataclass, field, replace
 from datetime import date, datetime
 from pathlib import Path
 
-from . import account
+from . import account, wizard
 from .account import Account, Vault
 from .catalog import Catalog
 from .config import Settings, load_settings, read_env_file
@@ -18,6 +20,48 @@ from .uploader import Uploader
 from .wizard import set_env_value
 
 _EXPIRY_WARNING_DAYS = 14
+
+
+class KeyScope:
+    """Ostrzeżenia o kluczu z szerszym dostępem, niż program potrzebuje (wizard.key_warnings). Czy klucz może
+    pisać w repo kodu, sprawdza się w tle, raz na klucz; gdy GitHub nie odpowie, najwyżej co RETRY sekund
+    od nowa. Bez probe (np. w testach) niczego nie sprawdza i nie ostrzega."""
+
+    RETRY = 600
+
+    def __init__(self, probe: Callable[[str], bool | None] | None = None):
+        self._probe = probe
+        self._known: dict[str, bool] = {}
+        self._tried: dict[str, float] = {}
+        self._lock = threading.Lock()
+
+    def warnings(self, token: str) -> list[str]:
+        if self._probe is None:
+            return []
+        with self._lock:
+            code_write = self._known.get(token)
+        return wizard.key_warnings(token, code_write)
+
+    def check(self, token: str) -> threading.Thread | None:
+        """Zaczyna sprawdzenie w tle, jeśli dla tego klucza nie ma jeszcze wyniku. Zwraca wątek albo None."""
+        with self._lock:
+            last = self._tried.get(token)
+            if self._probe is None or not token or token in self._known or (
+                    last is not None and time.monotonic() - last < self.RETRY):
+                return None
+            self._tried[token] = time.monotonic()
+        thread = threading.Thread(target=self.check_now, args=(token,), daemon=True, name="zakres-klucza")
+        thread.start()
+        return thread
+
+    def check_now(self, token: str) -> list[str]:
+        """Sprawdza od razu (przy wpisywaniu klucza) i zwraca ostrzeżenia."""
+        if self._probe is not None and token:
+            result = self._probe(token)
+            if result is not None:
+                with self._lock:
+                    self._known[token] = result
+        return self.warnings(token)
 
 
 @dataclass
@@ -35,6 +79,8 @@ class App:
     # Zamknięcie całego programu przyciskiem „Zamknij program” w galerii (ustawia konsola albo proces w tle).
     # Wywoływane w osobnym wątku, już po odpowiedzi dla strony. None: z galerii programu nie da się zamknąć.
     quit: Callable[[], None] | None = None
+    # Czy klucz nie ma szerszego dostępu, niż trzeba. Prawdziwe sprawdzanie włącza build_app.
+    key_scope: KeyScope = field(default_factory=KeyScope)
 
 
 def build_app(base_dir: Path) -> App:
@@ -52,7 +98,8 @@ def build_app(base_dir: Path) -> App:
     settings = replace(settings, token=pinned.token or saved.token, uploader_name=pinned.nick or saved.nick)
     store = GitHubStore(settings.repo, settings.branch, settings.token)
     catalog = Catalog(store, settings.data_dir, Registry(settings.data_dir, settings.repo, settings.branch))
-    return App(settings, store, catalog, Uploader(settings, store, catalog), vault=vault, pinned=pinned)
+    return App(settings, store, catalog, Uploader(settings, store, catalog), vault=vault, pinned=pinned,
+               key_scope=KeyScope(wizard.code_access))
 
 
 def adopt_env_account(settings: Settings, vault: Vault) -> bool:

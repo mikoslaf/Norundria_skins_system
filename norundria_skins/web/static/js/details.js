@@ -58,7 +58,9 @@ export async function detailsView(root, skinId, status) {
         h("div", { class: "row" }, h("input", { readOnly: true, value: skin.link, onfocus: (event) => event.target.select() })),
         h("div", { class: "actions" },
           h("button", { type: "button", class: "primary", onclick: (event) => copyAndTell(skin.link, event.currentTarget) }, "Kopiuj link"),
-          h("button", { type: "button", onclick: permanent, title: "Działa nawet, gdyby ktoś usunął plik" }, "Kopiuj link stały"),
+          // Domyślny link (LINK_STYLE=commit) już jest stały; drugi przycisk tylko przy krótkich linkach z main.
+          status.link_style === "raw"
+            && h("button", { type: "button", onclick: permanent, title: "Działa nawet, gdyby ktoś usunął plik" }, "Kopiuj link stały"),
           h("a", { class: "button", href: `/api/skins/${skin.id}/texture.png`, download: `${skin.name}.png` }, "Pobierz PNG"),
           h("a", { class: "button", href: `#/edit/${skin.id}`, title: drafted ? "Masz niezapisane zmiany tego skina" : null },
             drafted ? "Dokończ szkic" : "Klonuj i edytuj"),

@@ -5,10 +5,12 @@ nadpisywanie i wymuszanie historii jest niemożliwe, nawet gdyby ktoś o to popr
 """
 
 import base64
+import io
 import re
 import time
 from collections.abc import Callable
 from dataclasses import dataclass
+from typing import BinaryIO
 from urllib.parse import quote
 
 import requests
@@ -27,6 +29,10 @@ class GitHubError(Exception):
 
 class FileExists(GitHubError):
     pass
+
+
+class TooLarge(GitHubError):
+    """Pobierany plik przekroczył limit. Treść repozytorium mógł dodać każdy z kluczem, więc jej nie ufamy."""
 
 
 class ForbiddenOperation(Exception):
@@ -175,21 +181,41 @@ class GitHubStore:
             raise GitHubError("Nie znaleziono commita dla tego pliku.")
         return commits[0]["sha"]
 
-    def download_raw(self, path: str) -> bytes:
+    @staticmethod
+    def _copy(response: requests.Response, out: BinaryIO, limit: int, what: str) -> None:
+        """Przepisuje treść odpowiedzi kawałkami i przerywa po przekroczeniu limitu bajtów."""
+        total = 0
         try:
-            response = self._session.get(f"{RAW}/{self.repo}/{self.branch}/{quote(path)}", timeout=30)
+            with response:
+                for chunk in response.iter_content(65536):
+                    total += len(chunk)
+                    if total > limit:
+                        raise TooLarge(f"Za dużo danych do pobrania ({what}: ponad {limit // 1_000_000} MB). "
+                                       "Zgłoś to administratorowi.", 413)
+                    out.write(chunk)
+        except requests.RequestException as error:
+            raise GitHubError("Brak połączenia z GitHubem. Sprawdź internet.") from error
+
+    def download_raw(self, path: str, limit: int) -> bytes:
+        """Plik z gałęzi (raw.githubusercontent.com), najwyżej limit bajtów."""
+        try:
+            response = self._session.get(f"{RAW}/{self.repo}/{self.branch}/{quote(path)}", timeout=30, stream=True)
         except requests.RequestException as error:
             raise GitHubError("Brak połączenia z GitHubem. Sprawdź internet.") from error
         if response.status_code != 200:
+            response.close()
             raise GitHubError(f"Nie udało się pobrać {path} (błąd {response.status_code}).", response.status_code)
-        return response.content
+        buffer = io.BytesIO()
+        self._copy(response, buffer, limit, path)
+        return buffer.getvalue()
 
     def get_blob(self, sha: str) -> bytes:
         """Treść pliku po sumie git. Działa też dla usuniętych, bo historii repo nie da się skasować."""
         return base64.b64decode(self._request("GET", f"/git/blobs/{sha}").json()["content"])
 
-    def download_zipball(self) -> bytes:
-        return self._request("GET", f"/zipball/{self.branch}").content
+    def download_zipball(self, out: BinaryIO, limit: int) -> None:
+        """Archiwum całej gałęzi zapisuje do out (plik albo bufor), najwyżej limit bajtów."""
+        self._copy(self._request("GET", f"/zipball/{self.branch}", stream=True), out, limit, "Archiwum repozytorium")
 
     # ---------------------------------------------------------------- zapis (tylko dodawanie)
 
@@ -244,6 +270,18 @@ class GitHubStore:
                 return commit, added
             self._sleep(0.5 * (attempt + 1))  # gałąź się przesunęła: budujemy commit od nowa
         raise GitHubError("Nie udało się zapisać commita (repozytorium stale się zmienia).")
+
+    def empty_commit(self, message: str) -> str:
+        """Commit bez zmian w plikach na końcu gałęzi: uruchamia workflow, które ruszają przy każdym pushu
+        (strażnika). Gałąź tylko przesuwa się do przodu; gdy ktoś zdążył ją przesunąć, GitHub odrzuca zmianę
+        i nic się nie dzieje (tamten push też uruchomił strażnika). Zwraca sha commita albo pusty napis."""
+        head = self.head_sha()
+        tree = self._request("GET", f"/git/commits/{head}").json()["tree"]["sha"]
+        commit = self._request("POST", "/git/commits",
+                               body={"message": message, "tree": tree, "parents": [head]}).json()["sha"]
+        response = self._request("PATCH", f"/git/refs/heads/{self.branch}", body={"sha": commit, "force": False},
+                                 ok=(200, 422))
+        return commit if response.status_code == 200 else ""
 
     def check_write(self) -> None:
         """Sprawdza, czy klucz pozwala dodawać pliki, niczego nie zmieniając.

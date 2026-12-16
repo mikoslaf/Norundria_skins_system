@@ -71,8 +71,8 @@ export const GUIDE = [
         body: [
           "Kliknij skin w galerii. Postać obracasz, przeciągając myszą, a kółkiem myszy ją przybliżasz. Przyciski pod spodem:",
           { pairs: [
-            ["Kopiuj link", "link do wklejenia w grze. Tego używaj na co dzień"],
-            ["Kopiuj link stały", "dłuższy link do tego samego obrazka. Działa nawet wtedy, gdy ktoś usunie skin z GitHuba, więc przydaje się przy NPC, przy których nie chcesz żadnego ryzyka. Po wklejeniu sprawdź w grze, czy pole nie ucięło końcówki linku"],
+            ["Kopiuj link", "link do wklejenia w grze. Jest „stały”: działa nawet wtedy, gdy ktoś usunie albo podmieni skin na GitHubie"],
+            ["Kopiuj link stały", "widać go tylko przy krótszych linkach (ustawienie `LINK_STYLE=raw`). Daje dłuższy link, który działa nawet wtedy, gdy ktoś usunie skin z GitHuba"],
             ["Pobierz PNG", "plik skina na Twój komputer"],
             ["Klonuj i edytuj", "kopia skina w edytorze; oryginał się nie zmieni"],
             ["Ukryj w galerii", "chowa pomyłkę z galerii, a jej link dalej działa"],
@@ -211,6 +211,7 @@ export const GUIDE = [
         "Zamknij okno. Skin może pojawić się po kilku sekundach.",
       ] },
       "Skiny HD wklejasz tak samo. Postać w grze ma ten sam rozmiar, tylko więcej szczegółów.",
+      "Link kończy się na `.png`. Jeśli pole w grze ucina jego końcówkę, poproś administratora o ustawienie krótszych linków (`LINK_STYLE=raw`).",
     ],
   },
   {
@@ -224,6 +225,7 @@ export const GUIDE = [
         ["„Program nie odpowiada” albo strona się nie otwiera", "program jest wyłączony. Uruchom skrót **Norundria Skins** i odśwież stronę"],
         ["„Ten link nie prowadzi do obrazka”", "skopiował się adres strony zamiast obrazka. Kliknij sam obrazek prawym przyciskiem myszy i wybierz **Kopiuj adres obrazu**"],
         ["Klucz nie działa albo wygasł", "poproś administratora o nowy klucz i wpisz go w [Narzędziach](#/tools): **Zmień klucz**"],
+        ["Ostrzeżenie, że klucz pozwala na więcej, niż trzeba", "program działa, ale poproś administratora o nowy klucz tylko do repozytorium skinów i wpisz go w [Narzędziach](#/tools): **Zmień klucz**"],
         ["Wysłany skin ma błąd", "skina nie da się usunąć. Popraw go w edytorze i zapisz jako nowy, a pomyłkę schowaj przyciskiem **Ukryj w galerii**"],
         ["Skiny są pod złym nickiem", "te już zostaną, ale nowe trafią pod dobry nick: **Narzędzia → Zmień nick**"],
         ["NPC postawiony z klonu znika", "użyj **Naprawy klonów** w [Narzędziach](#/tools) i postaw NPC jeszcze raz"],

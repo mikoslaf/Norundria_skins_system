@@ -34,6 +34,14 @@ UNEXPECTED = "Nieoczekiwany błąd. Szczegóły w pliku data/errors.log."
 NOT_RESTARTED = ("Program jest zaktualizowany, ale nie udało się go uruchomić ponownie. Zamknij go (ikonka przy "
                  "zegarze → Zakończ albo krzyżyk czarnego okna) i uruchom ponownie.")
 _DIGEST = re.compile(r"sha256:[0-9a-f]{64}")
+# Wydania publikuje workflow release.yml kluczem GITHUB_TOKEN, więc autorem wydania i paczki jest to konto
+# (nazw z nawiasami nie mają zwykłe konta). Publikacja czeka tam na zgodę właściciela, więc wydanie utworzone
+# inaczej (ręcznie albo kluczem z dostępem do repo kodu) program pomija, jakby go nie było.
+RELEASE_BOT = "github-actions[bot]"
+
+
+def _login(account) -> str:
+    return str(account.get("login") or "") if isinstance(account, dict) else ""
 
 
 @dataclass(frozen=True)
@@ -63,7 +71,7 @@ def newer(candidate: str, current: str | None = None) -> bool:
 
 def fetch_latest(timeout: float = 5) -> Update | None:
     """Najnowsze wydanie na GitHubie (także gdy nie jest nowsze od tej wersji) albo None, gdy nie ma
-    jeszcze żadnego. UpdateError, gdy GitHub nie odpowiada."""
+    jeszcze żadnego albo nie opublikował go workflow wydań (RELEASE_BOT). UpdateError, gdy GitHub nie odpowiada."""
     try:
         response = requests.get(API, timeout=timeout, headers=HEADERS)
     except requests.RequestException as error:
@@ -79,12 +87,14 @@ def fetch_latest(timeout: float = 5) -> Update | None:
         tag, url = str(data.get("tag_name") or ""), str(data.get("html_url") or "")
         assets = [asset for asset in data.get("assets") or [] if isinstance(asset, dict)]
         published = str(data.get("published_at") or "")
+        author = _login(data.get("author"))
     except (ValueError, AttributeError) as error:
         raise UpdateError("Nie udało się sprawdzić: GitHub odpowiedział czymś niezrozumiałym.") from error
-    if not _numbers(tag) or not url.startswith(f"https://github.com/{CODE_REPO}/"):
+    if not _numbers(tag) or not url.startswith(f"https://github.com/{CODE_REPO}/") or author != RELEASE_BOT:
         return None
     package = next((asset for asset in assets if asset.get("name") == selfupdate.PACKAGE
-                    and asset.get("state", "uploaded") == "uploaded"), {})
+                    and asset.get("state", "uploaded") == "uploaded" and _login(asset.get("uploader")) == RELEASE_BOT),
+                   {})
     download = str(package.get("browser_download_url") or "")
     if not download.startswith(f"https://github.com/{CODE_REPO}/releases/download/"):
         download = ""

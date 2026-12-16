@@ -1,5 +1,6 @@
 import io
 import json
+import threading
 import zipfile
 from pathlib import Path
 
@@ -100,10 +101,17 @@ def test_backup_contains_all_skins(app, settings, store):
 
 
 def test_broken_backup_is_not_saved(settings, store):
-    store.download_zipball = lambda: b"<html>"
+    store.download_zipball = lambda out, limit: out.write(b"<html>")
     with pytest.raises(GitHubError):
         integrity.backup(store, settings.data_dir)
     assert not (settings.data_dir / "backup").exists()
+    assert list(settings.data_dir.glob("*.part")) == []  # niedokończone pobranie też znika
+
+
+def test_protection_needs_linear_history(store):
+    assert integrity.is_protected(store)
+    store.rules = lambda: {"deletion", "non_fast_forward"}  # bez niej merge mógłby oszukać strażnika
+    assert not integrity.is_protected(store)
 
 
 def test_hiding_only_adds_a_marker(app, store):
@@ -191,3 +199,52 @@ def test_intentional_removal_is_not_reported_or_restored(app, settings, store):
 
     del store.files[keep.path]  # zwykłe usunięcie nadal jest wykrywane
     assert integrity.check(store, make_app(settings, store).catalog).missing == [keep.path]
+
+
+def nudged(store) -> list[str]:
+    """Puste commity programu (szturchnięcia strażnika), po zakończeniu wątków, które je robią."""
+    for thread in threading.enumerate():
+        if thread.name == "szturchniecie-straznika":
+            thread.join(5)
+    return store.nudges
+
+
+def test_damage_nudges_the_guard_once_per_incident(app, settings, store, monkeypatch):
+    skin = add(app, 1, "Kowal")
+    other = add(app, 2, "Straż")
+    original = store.files.pop(skin.path)  # np. push z „[skip ci]”, który strażnika nie uruchomił
+    fresh = make_app(settings, store)
+    assert integrity.check(store, fresh.catalog).missing == [skin.path]
+    assert nudged(store) == [integrity.NUDGE_MESSAGE]
+    assert integrity.damaged(store, fresh.catalog.registry) == 1 and integrity.check(store, fresh.catalog).missing
+    assert len(nudged(store)) == 1  # ta sama szkoda: strażnik już ruszył
+
+    store.files[skin.path] = original  # strażnik przywrócił plik
+    fresh.catalog.refresh()
+    store.files[other.path] = make_skin(seed=99)  # nowa szkoda
+    assert integrity.check(store, fresh.catalog).changed == [other.path]
+    assert len(nudged(store)) == 1  # od ostatniego szturchnięcia nie minęło NUDGE_EVERY
+    monkeypatch.setattr(integrity, "NUDGE_EVERY", 0)
+    assert integrity.damaged(store, fresh.catalog.registry) == 1
+    assert len(nudged(store)) == 2
+
+
+def test_no_nudge_without_damage_or_write_access(app, settings, store):
+    add(app, 1, "Kowal")
+    assert integrity.check(store, app.catalog).missing == [] and integrity.damaged(store, app.catalog.registry) == 0
+    store.files.clear()
+    store.can_write = False  # klucz odrzucony albo bez zapisu: commita i tak by nie było
+    assert integrity.check(store, make_app(settings, store).catalog).missing
+    assert nudged(store) == []
+
+
+def test_failed_nudge_is_quiet(app, settings, store):
+    skin = add(app, 1, "Kowal")
+    del store.files[skin.path]
+
+    def offline(message):
+        raise GitHubError("Brak połączenia z GitHubem. Sprawdź internet.")
+
+    store.empty_commit = offline
+    assert integrity.check(store, make_app(settings, store).catalog).missing == [skin.path]
+    assert nudged(store) == []  # bez internetu: strażnik sprawdzi repo sam w ciągu 15 minut

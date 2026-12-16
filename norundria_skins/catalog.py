@@ -1,10 +1,12 @@
 """Lista skinów z repozytorium i lokalny cache plików.
 
 Cache trzyma pliki pod sumą git ich treści, więc nigdy nie trzeba go unieważniać.
+Pliki w repozytorium mógł dodać każdy z kluczem, więc program nie pobiera i nie pokazuje takich,
+które nie mogą być skinem: za dużych albo o wymiarach ponad MAX_SIDE (obrona przed „bombą” w pamięci).
 """
 
 import hashlib
-import io
+import tempfile
 import threading
 import time
 import zipfile
@@ -13,12 +15,14 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from .github_store import GitHubError
-from .imaging import MAX_SKIN_BYTES
+from .imaging import MAX_SIDE, MAX_SKIN_BYTES
 from .metadata import png_size, read_metadata
 from .naming import HIDDEN_PREFIX, parse_skin_path
 
 _PENDING_SECONDS = 600  # tyle pamiętamy świeżo dodany plik, którego drzewo GitHuba jeszcze nie pokazuje
 _ZIPBALL_THRESHOLD = 20
+_ZIPBALL_LIMIT = 200_000_000  # bajtów: wielokrotność całego repo skinów; większe pobieramy plik po pliku
+INVALID_SKIN = "Ten plik nie może być skinem (za duży albo ma za duże wymiary), więc program go nie pokazuje."
 WORLD = "world"  # source.type skinów z NPC postawionych w świecie (:migruj z folderem świata)
 WORLD_SUFFIX = "(ze świata)"
 
@@ -29,6 +33,16 @@ def repo_owner(repo: str) -> str:
 
 def git_blob_sha(data: bytes) -> str:
     return hashlib.sha1(b"blob %d\0" % len(data) + data).hexdigest()
+
+
+class InvalidSkin(GitHubError):
+    """Plik w skins/, którego nie dodał program: za duży albo o wymiarach, jakich skin mieć nie może."""
+
+
+def is_skin_png(data: bytes) -> bool:
+    """Czy plik może być skinem. Wymiary z nagłówka, bez dekodowania obrazu."""
+    size = png_size(data)
+    return len(data) <= MAX_SKIN_BYTES and size is not None and 0 < min(size) and max(size) <= MAX_SIDE
 
 
 @dataclass
@@ -74,6 +88,8 @@ class Catalog:
         self._pending: dict[str, tuple[float, Skin]] = {}
         self._pending_hidden: set[str] = set()
         self._last_refresh: float | None = None
+        self._invalid: set[str] = set()  # sumy plików, które nie mogą być skinem: drugi raz ich nie pobieramy
+        self._repo_bytes = 0  # rozmiar wszystkich plików na gałęzi, z drzewa GitHuba
 
     # ---------------------------------------------------------------- lista
 
@@ -84,16 +100,18 @@ class Catalog:
             tree, changed = self.store.get_tree()
             self._last_refresh = time.monotonic()
             if changed:
-                self._rebuild({entry.path: entry.sha for entry in tree if entry.path.startswith("skins/")})
+                self._repo_bytes = sum(entry.size for entry in tree)
+                too_big = {entry.path for entry in tree if entry.size > MAX_SKIN_BYTES}  # takich nie pobieramy
+                self._rebuild({entry.path: entry.sha for entry in tree if entry.path.startswith("skins/")}, too_big)
 
-    def _rebuild(self, files: dict[str, str]) -> None:
+    def _rebuild(self, files: dict[str, str], too_big: set[str] = frozenset()) -> None:
         hidden = {path.removeprefix(HIDDEN_PREFIX).removesuffix(".json")
                   for path in files if path.startswith(HIDDEN_PREFIX)}
         self._pending_hidden -= hidden
         hidden |= self._pending_hidden
         skins = {}
         for path, sha in files.items():
-            if not path.lower().endswith(".png") or path.startswith(HIDDEN_PREFIX):
+            if not path.lower().endswith(".png") or path.startswith(HIDDEN_PREFIX) or path in too_big:
                 continue
             skin = self._skins.get(path)
             if skin is None or skin.sha != sha:
@@ -153,13 +171,18 @@ class Catalog:
         temporary.replace(self.cache_file(sha))
 
     def png(self, skin: Skin) -> bytes:
+        if skin.sha in self._invalid:
+            raise InvalidSkin(INVALID_SKIN)
         cached = self.cache_file(skin.sha)
-        if cached.is_file():
-            return cached.read_bytes()
-        data = self.store.download_raw(skin.path)
-        if git_blob_sha(data) != skin.sha:
+        fresh = not cached.is_file()
+        data = self.store.download_raw(skin.path, limit=MAX_SKIN_BYTES) if fresh else cached.read_bytes()
+        if fresh and git_blob_sha(data) != skin.sha:
             raise GitHubError("Pobrany plik różni się od tego w repozytorium. Spróbuj za kilka minut.")
-        self._write_cache(skin.sha, data)
+        if not is_skin_png(data):
+            self._invalid.add(skin.sha)  # treść zgadza się z sumą git, więc to na pewno ten plik
+            raise InvalidSkin(INVALID_SKIN)
+        if fresh:
+            self._write_cache(skin.sha, data)
         return data
 
     @staticmethod
@@ -170,9 +193,9 @@ class Catalog:
 
     def load_details(self, skins: list[Skin]) -> None:
         """Dociąga pliki i metadane dla skinów, których jeszcze nie znamy."""
-        missing = [skin for skin in skins if not skin.loaded]
+        missing = [skin for skin in skins if not skin.loaded and skin.sha not in self._invalid]
         uncached = {skin.sha for skin in missing if not self.cache_file(skin.sha).is_file()}
-        if len(uncached) > _ZIPBALL_THRESHOLD:
+        if len(uncached) > _ZIPBALL_THRESHOLD and self._repo_bytes <= _ZIPBALL_LIMIT:
             self._fill_cache_from_zipball(uncached)
 
         def load(skin: Skin) -> None:
@@ -188,12 +211,15 @@ class Catalog:
     def _fill_cache_from_zipball(self, wanted: set[str]) -> None:
         """Jedno pobranie całego repo zamiast setek małych. Nazw z archiwum nie używamy jako ścieżek."""
         try:
-            with zipfile.ZipFile(io.BytesIO(self.store.download_zipball())) as archive:
-                for info in archive.infolist():
-                    if info.filename.lower().endswith(".png") and info.file_size <= MAX_SKIN_BYTES:
-                        data = archive.read(info)
-                        sha = git_blob_sha(data)
-                        if sha in wanted:
-                            self._write_cache(sha, data)
-        except (GitHubError, zipfile.BadZipFile):
+            with tempfile.SpooledTemporaryFile(max_size=32_000_000) as buffer:  # większe archiwum: na dysk
+                self.store.download_zipball(buffer, _ZIPBALL_LIMIT)
+                buffer.seek(0)
+                with zipfile.ZipFile(buffer) as archive:
+                    for info in archive.infolist():
+                        if info.filename.lower().endswith(".png") and info.file_size <= MAX_SKIN_BYTES:
+                            data = archive.read(info)
+                            sha = git_blob_sha(data)
+                            if sha in wanted:
+                                self._write_cache(sha, data)
+        except (GitHubError, zipfile.BadZipFile, OSError):  # OSError: np. brak miejsca na archiwum
             pass  # pobierzemy pojedynczo

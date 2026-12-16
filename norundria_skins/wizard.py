@@ -8,6 +8,7 @@ import sys
 from collections.abc import Callable
 from pathlib import Path
 
+from . import CODE_REPO
 from .github_store import GitHubError, GitHubStore
 
 Ask = Callable[[str], str]
@@ -74,6 +75,36 @@ def check_token(repo: str, branch: str, token: str,
             raise GitHubError(OFFLINE) from error
         raise
     return store
+
+
+# Klucz do skinów to klucz fine-grained tylko do repozytorium skinów (PORADNIK, rozdział o kluczach). Klucz
+# z szerszym dostępem program przyjmuje, ale ostrzega: zapis w repo kodu pozwoliłby zmienić program,
+# a klucz klasyczny działa we wszystkich repozytoriach administratora.
+FINE_GRAINED = "github_pat_"
+BROAD_KEY = ("To nie jest klucz z ograniczonym dostępem (taki zaczyna się od github_pat_), więc może działać też "
+             "w innych repozytoriach administratora. Program działa, ale poproś administratora o nowy klucz "
+             "tylko do repozytorium skinów.")
+CODE_KEY = ("Ten klucz pozwala też zmieniać kod programu (repozytorium {repo}). Program działa, ale poproś "
+            "administratora o nowy klucz tylko do repozytorium skinów.")
+
+
+def code_access(token: str, make_store: Callable[..., GitHubStore] | None = None) -> bool | None:
+    """Czy klucz pozwala pisać w repozytorium z kodem programu. Sprawdza tak jak check_token, niczego nie
+    zmieniając (pusty obiekt git bez gałęzi). None: nie wiadomo (brak internetu albo kłopot po stronie GitHuba)."""
+    store = (make_store or GitHubStore)(CODE_REPO, "main", token)
+    try:
+        store.check_write()
+    except GitHubError as error:
+        return None if error.status is None or error.status >= 429 else False
+    return True
+
+
+def key_warnings(token: str, code_write: bool | None) -> list[str]:
+    """Ostrzeżenia o kluczu z szerszym dostępem, niż program potrzebuje (z takim program działa dalej)."""
+    warnings = [] if not token or token.startswith(FINE_GRAINED) else [BROAD_KEY]
+    if token and code_write:
+        warnings.append(CODE_KEY.format(repo=CODE_REPO))
+    return warnings
 
 
 def ask_token(repo: str, branch: str, ask: Ask, say: Say,

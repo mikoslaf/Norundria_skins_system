@@ -91,7 +91,8 @@ def test_apply_replaces_only_the_address(uploader, store, clones):
     after = snapshot(clones)
     link_a = next(row["nowy link"] for row in report_rows(report.report) if row["stary link"].endswith("/a.png"))
     assert after["1/Kowal.json"] == before["1/Kowal.json"].replace(b"https://i.imgur.com/a.png", link_a.encode())
-    assert after["2/Straz.json"].count(b"raw.githubusercontent.com/mikoslaf/Norundria_skins/main/skins/npc/") == 2
+    pinned = f"raw.githubusercontent.com/mikoslaf/Norundria_skins/{'0' * 39}1/skins/npc/".encode()  # commit wysyłki
+    assert after["2/Straz.json"].count(pinned) == 2
     for unchanged in ("Martwy.json", "Nasz.json", "Pusty.json", "Nietypowy.json"):
         assert after[f"2/{unchanged}"] == before[f"2/{unchanged}"]
     assert not list(clones.rglob("*.tmp"))

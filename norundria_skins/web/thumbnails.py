@@ -6,7 +6,7 @@ from pathlib import Path
 
 from PIL import Image
 
-from ..imaging import is_standard_size
+from ..imaging import MAX_SIDE, ImageError, is_standard_size
 
 SIZE = (160, 320)
 # Ten sam układ tekstury, z którego korzysta edytor w przeglądarce.
@@ -16,6 +16,8 @@ PARTS = {part["id"]: part for part in json.loads(_LAYOUT.read_text(encoding="utf
 
 def front_view(png: bytes, model: str) -> bytes:
     with Image.open(io.BytesIO(png)) as source:
+        if max(source.size) > MAX_SIDE:  # wymiary z nagłówka: obrazu „bomby” nawet nie dekodujemy
+            raise ImageError(f"Obrazek jest za duży: {source.width}×{source.height} (limit {MAX_SIDE} px).")
         image = source.convert("RGBA")
     width, height = image.size
     if not is_standard_size(width, height):

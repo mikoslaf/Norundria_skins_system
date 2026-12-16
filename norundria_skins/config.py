@@ -32,7 +32,7 @@ class Settings:
     web_port: int = 8765
     repo: str = "mikoslaf/Norundria_skins"
     branch: str = "main"
-    link_style: str = "raw"
+    link_style: str = "commit"  # przypięty do commita: podmiana pliku w repo nie zmieni skina NPC
     copy_to_clipboard: bool = True
     check_updates: bool = True
     hotkey: Hotkey | None = parse_hotkey(DEFAULT_HOTKEY)
@@ -124,7 +124,7 @@ def load_settings(base_dir: Path, environ: Mapping[str, str] | None = None) -> S
     if not re.fullmatch(r"[\w./-]+", branch):
         raise ConfigError(f"GITHUB_BRANCH: nieprawidłowa nazwa gałęzi „{branch}”.")
 
-    link_style = (values.get("LINK_STYLE") or "raw").lower()
+    link_style = (values.get("LINK_STYLE") or Settings.link_style).lower()
     if link_style not in LINK_STYLES:
         raise ConfigError(f"LINK_STYLE: wpisz raw, commit albo jsdelivr (jest „{link_style}”).")
 

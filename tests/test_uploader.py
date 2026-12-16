@@ -13,7 +13,8 @@ from norundria_skins.uploader import UnusualSize, UploadError, Uploader
 def test_new_skin(uploader, store):
     result = uploader.add(lambda: make_skin(1), name="Kowal Józek")
     assert result.skin.path.startswith("skins/npc/kowal-jozek--") and result.skin.path.endswith(".png")
-    assert result.link == f"https://raw.githubusercontent.com/mikoslaf/Norundria_skins/main/{result.skin.path}"
+    commit = "0" * 39 + "1"  # link przypięty do commita, który dodał plik (domyślny LINK_STYLE=commit)
+    assert result.link == f"https://raw.githubusercontent.com/mikoslaf/Norundria_skins/{commit}/{result.skin.path}"
     assert not result.duplicate and store.commits == 1
     assert result.skin.meta["uploaded_by"] == "Tester" and result.model == "classic"
     assert read_history(uploader.settings.data_dir)[0]["link"] == result.link
@@ -61,6 +62,7 @@ def test_file_added_by_someone_else_meanwhile(uploader, store):
 
 
 @pytest.mark.parametrize("style,fragment", [
+    ("raw", "raw.githubusercontent.com/mikoslaf/Norundria_skins/main/skins/"),
     ("commit", "raw.githubusercontent.com/mikoslaf/Norundria_skins/0000000000000000000000000000000000000001/skins/"),
     ("jsdelivr", "cdn.jsdelivr.net/gh/mikoslaf/Norundria_skins@0000000000000000000000000000000000000001/skins/"),
 ])
@@ -124,3 +126,47 @@ def test_page_link_is_accepted_only_with_a_real_skin(uploader, store, monkeypatc
     with pytest.raises(UploadError, match="nie jest plik skina"):
         uploader.add_url("https://skiny.pl/abc", confirm=lambda *_: True)
     assert len(store.files) == 1
+
+
+def test_files_that_cannot_be_skins_are_neither_downloaded_nor_shown(store, settings):
+    from norundria_skins.catalog import InvalidSkin
+
+    store.files = {"skins/npc/ok--0123456789ab.png": make_skin(1),
+                   "skins/npc/olbrzym--0123456789ac.png": b"\x89PNG" + b"\x00" * 2_000_000,  # ponad 2 MB
+                   "skins/npc/bomba--0123456789ad.png": make_skin(2, width=4096, height=1)}  # wymiary ponad limit
+    catalog = Catalog(store, settings.data_dir)
+    catalog.refresh()
+    assert sorted(skin.slug for skin in catalog.skins()) == ["bomba", "ok"]  # za dużego nawet nie ma na liście
+    catalog.load_details(catalog.skins())
+    bomb = catalog.find("0123456789ad")
+    assert not bomb.loaded and catalog.find("0123456789ab").loaded
+    with pytest.raises(InvalidSkin):
+        catalog.png(bomb)
+    catalog.load_details(catalog.skins())
+    assert store.downloads == 2  # zły plik pobrany raz, potem już tylko odrzucany
+
+
+def test_squatted_id_with_other_pixels_is_not_a_duplicate(uploader, store):
+    from norundria_skins import metadata
+
+    prepared = uploader.prepare(make_skin(1), name="prawdziwy")
+    other = uploader.prepare(make_skin(2), name="inny")
+    fake = metadata.encode_png(make_image(seed=99), {"id": prepared.skin_id, "sha256": prepared.digest})
+    store.files[f"skins/npc/podrobka--{prepared.skin_id}.png"] = fake  # metadane przepisane z oryginału
+    with pytest.raises(UploadError, match="ten sam identyfikator"):
+        uploader.upload(prepared)
+    skins = uploader.upload_many([prepared, other], "Migracja")
+    assert set(skins) == {other.skin_id}  # NPC z podróbką migracja zostawia bez zmian
+    assert store.commits == 1 and store.files[f"skins/npc/podrobka--{prepared.skin_id}.png"] == fake
+
+
+def test_too_big_repository_is_loaded_file_by_file(settings, store, uploader, monkeypatch):
+    from norundria_skins import catalog as catalog_module
+
+    uploader.upload_many([uploader.prepare(make_skin(seed), name=f"npc {seed}") for seed in range(25)], "partia")
+    monkeypatch.setattr(catalog_module, "_ZIPBALL_LIMIT", 1000)
+    fresh = Catalog(store, settings.data_dir / "nowy-komputer")
+    fresh.refresh()
+    fresh.load_details(fresh.skins())
+    assert all(skin.loaded for skin in fresh.skins())
+    assert store.zipballs == 0 and store.downloads == 25

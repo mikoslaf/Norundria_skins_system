@@ -52,6 +52,8 @@ def test_listing_and_files(client, one_skin):
     details = client.get(base).json()
     assert details["page"].startswith("https://github.com/") and details["source"]["type"] == "file"
     assert "0000000000000001" in client.get(f"{base}/link?style=commit").json()["link"]
+    assert client.get(f"{base}/link").json()["link"] == details["link"]  # bez stylu: jak w ustawieniach (commit)
+    assert "/main/skins/" in client.get(f"{base}/link?style=raw").json()["link"]
     assert client.get(f"{base}/link?style=zly").status_code == 400
     assert client.get("/api/skins/000000000000").status_code == 404
     assert client.get("/api/folders").json() == {"default": "npc", "folders": ["npc"]}
@@ -154,6 +156,11 @@ def test_editor_save_validation(client):
 def test_thumbnails_for_all_formats(size):
     image = Image.open(io.BytesIO(front_view(make_skin(1, width=size[0], height=size[1]), "classic")))
     assert image.width <= 160 and image.height <= 320
+
+
+def test_thumbnail_refuses_huge_image_before_decoding():
+    with pytest.raises(imaging.ImageError, match="za duży"):
+        front_view(make_skin(1, width=4096, height=1), "classic")
 
 
 def test_tools_check_restore_backup_and_hide(client, store, one_skin):

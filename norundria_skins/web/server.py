@@ -272,6 +272,8 @@ def create_app(app: App) -> FastAPI:
             problems.append("Ochrona repozytorium jest wyłączona! Powiadom administratora.")
         if key.startswith("UWAGA"):
             problems.append(f"Klucz: {key}")
+        app.key_scope.check(app.store.token)  # w tle: wynik pokaże się przy następnym odświeżeniu stanu
+        problems += [f"Klucz: {warning}" for warning in app.key_scope.warnings(app.store.token)]
         try:
             refresh()
         except GitHubError as exc:
@@ -320,6 +322,7 @@ def create_app(app: App) -> FastAPI:
         token = wizard.clean_token(body.token)
         if not nick:
             return error(400, "Podaj swój nick.", field="nick")
+        warnings = []
         if token:
             if not wizard.TOKEN_PATTERN.fullmatch(token):
                 return error(400, wizard.NOT_A_TOKEN, field="token")
@@ -329,11 +332,11 @@ def create_app(app: App) -> FastAPI:
                 return error(503 if exc.status is None else 400, str(exc), field="token")
             save_account(app, token, nick)
             app.store.token_expiration = checked.token_expiration
+            warnings += app.key_scope.check_now(token)  # klucz z szerszym dostępem działa, ale z ostrzeżeniem
         elif locked in ("", "nick"):
             save_account(app, nick=nick)
         else:
             return error(400, "Wklej klucz dostępu od administratora.", field="token")
-        warnings = []
         if body.shortcuts:
             problem = make_shortcuts()
             if problem:
@@ -518,10 +521,11 @@ def create_app(app: App) -> FastAPI:
                 "page": github_page(settings.repo, settings.branch, skin.path)}
 
     @api.get("/api/skins/{skin_id}/link")
-    def skin_link(skin_id: str, style: str = "raw"):
-        if style not in LINK_STYLES:
+    def skin_link(skin_id: str, style: str = ""):
+        """Link do skina; bez style taki jak w ustawieniach (LINK_STYLE), jak przy wysyłaniu."""
+        if style and style not in LINK_STYLES:
             raise UploadError("Nieznany rodzaj linku.")
-        return {"link": uploader.link(require(skin_id), style)}
+        return {"link": uploader.link(require(skin_id), style or None)}
 
     @api.get("/api/skins/{skin_id}/texture.png")
     def texture(skin_id: str):

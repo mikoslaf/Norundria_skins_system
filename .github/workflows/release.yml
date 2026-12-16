@@ -1,7 +1,14 @@
-# Po wypchnięciu tagu v* sprawdza testy i publikuje paczkę dla użytkowników w Releases.
+# Po wypchnięciu tagu v* sprawdza testy, buduje paczkę dla użytkowników i po Twojej zgodzie publikuje ją w Releases.
 # Uruchomienie ręczne (workflow_dispatch) tylko buduje paczkę do sprawdzenia, niczego nie publikuje.
 # Programy użytkowników aktualizują się z tej paczki (Narzędzia → Aktualizacja programu), więc tag musi
 # się zgadzać z __version__ w norundria_skins/__init__.py: inaczej proponowałyby aktualizację bez końca.
+#
+# Zgoda: publikacja czeka w środowisku „wydanie” (GitHub wysyła maila; w uruchomieniu workflow kliknij
+# „Review deployments” i zatwierdź). Środowisko i ochronę repo ustawia tools/setup_code_repo.py.
+# Program przyjmuje tylko wydanie opublikowane stąd (autor i paczka: github-actions[bot]), więc wydanie
+# utworzone ręcznie albo kluczem z dostępem do tego repo nie trafi do aktualizacji.
+# Testy i budowa paczki mają tylko odczyt repozytorium: kod z tagu (i jego biblioteki) nie opublikuje sam
+# wydania z pominięciem zgody. Zapis ma tylko publikacja, a ta rusza dopiero po zgodzie.
 name: Wydanie
 
 on:
@@ -10,20 +17,28 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
+
+# Akcje przypięte do commitów, nie do tagów: paczka z tego workflow trafia do samoaktualizacji programu
+# u wszystkich, więc przesunięty przez kogoś tag akcji nie może podmienić tego, co w niej ląduje.
+# Nowszą wersję akcji wpisuje się ręcznie razem z nowym SHA (gh api repos/<akcja>/git/ref/tags/<wersja>).
 
 jobs:
   zip:
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v7
-      - uses: astral-sh/setup-uv@v10.4.2
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
       - name: Wersja zgodna z tagiem
         if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          TAG: ${{ github.ref_name }}
         run: |
           $version = uv run --frozen --no-dev python -c "import norundria_skins; print(norundria_skins.__version__)"
-          if ("v$version" -ne "${{ github.ref_name }}") {
-            throw "Tag ${{ github.ref_name }} nie zgadza się z wersją programu $version (norundria_skins/__init__.py)."
+          if ("v$version" -ne $env:TAG) {
+            throw "Tag $env:TAG nie zgadza się z wersją programu $version (norundria_skins/__init__.py)."
           }
       - name: Testy
         run: uv run --frozen pytest -q
@@ -32,17 +47,30 @@ jobs:
           git archive --format=zip -o Norundria_Skins.zip HEAD
           norundria_skins start.bat galeria.bat w_tle.bat start.sh pyproject.toml uv.lock .python-version
           .env.example PORADNIK.md README.md
-      - name: Paczka do sprawdzenia (bez publikacji)
-        if: github.event_name == 'workflow_dispatch'
-        uses: actions/upload-artifact@v7.0.2
+      - name: Paczka do sprawdzenia i do publikacji
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
         with:
           name: Norundria_Skins
           path: Norundria_Skins.zip
+          if-no-files-found: error
+
+  publikacja:
+    needs: zip
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    environment: wydanie
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
+        with:
+          name: Norundria_Skins
       - name: Publikacja
-        if: startsWith(github.ref, 'refs/tags/v')
         env:
           GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
         run: >-
-          gh release create "${{ github.ref_name }}" Norundria_Skins.zip
-          --title "Norundria Skins ${{ github.ref_name }}"
+          gh release create "$TAG" Norundria_Skins.zip --verify-tag
+          --title "Norundria Skins $TAG"
           --notes "Masz już program? Zaktualizujesz go w galerii: Narzędzia → Aktualizacja programu. Nowa instalacja: pobierz Norundria_Skins.zip, rozpakuj i uruchom galeria.bat (konsola: start.bat). Instrukcja: PORADNIK.md."
