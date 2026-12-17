@@ -259,7 +259,7 @@ def test_nick_typed_in_another_window_is_picked_up(settings, store, monkeypatch)
     refused = sender.send()
     assert not refused.ok and "nick" in refused.text and not store.files
 
-    make_vault(settings.base_dir).save(Account(store.token, "Kasia"))  # nick wpisany w galerii albo :nick
+    make_vault(settings.base_dir).save(Account(store.token, "Kasia"))  # nick wpisany w galerii albo w konsoli
     assert sender.send().ok and app.uploader.settings.uploader_name == "Kasia"
 
 

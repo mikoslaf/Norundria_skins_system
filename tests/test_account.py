@@ -134,6 +134,10 @@ def test_key_and_nick_from_env_file_move_to_account_file(tmp_path):
     assert not adopt_env_account(load_settings(tmp_path, environ={}), vault)
     assert "API_KEY=imgbb123" in env.read_text(encoding="utf-8")
 
+    env.write_text("UPLOADER_NAME=Ola\n", encoding="utf-8")  # zapisanego nicku wpis w .env nie zastępuje
+    assert adopt_env_account(load_settings(tmp_path, environ={}), vault)
+    assert vault.load() == Account(GOOD, "Kasia") and "Ola" not in env.read_text(encoding="utf-8")
+
 
 def test_build_app_uses_account_file_and_environment_wins(tmp_path, monkeypatch):
     monkeypatch.setattr(account, "default_path", lambda data_dir: data_dir / "konto.bin")
@@ -223,8 +227,8 @@ def test_nick_alone_then_forgetting_the_account(tmp_path):
     assert client.get("/api/skins").json()["locked"] == "nick"
     response = client.post("/api/account", headers=CLIENT, json={"nick": "Ola"})
     assert response.status_code == 200 and response.json()["locked"] == ""
-    assert client.post("/api/account", headers=CLIENT, json={"nick": "Ola Nowa"}).json()["nick"] == "Ola Nowa"
-    assert app.vault.load() == Account("t", "Ola Nowa")
+    assert client.post("/api/account", headers=CLIENT, json={"nick": "Ola Nowa"}).json()["nick"] == "Ola"
+    assert app.vault.load() == Account("t", "Ola")  # zapisanego nicku strona nie zmienia
 
     assert client.post("/api/account/forget", headers=CLIENT).json() == {"locked": "missing"}
     assert not app.vault.path.exists() and client.get("/api/skins").status_code == 403
@@ -241,7 +245,8 @@ def test_rejected_key_locks_until_a_new_one_is_entered(tmp_path, monkeypatch):
     assert status["locked"] == "rejected" and status["message"] == LOCKS["rejected"] and status["nick"] == "Kasia"
     assert client.get("/api/skins").json()["locked"] == "rejected"
     monkeypatch.setattr(wizard, "check_token", checked_key())
-    assert client.post("/api/account", headers=CLIENT, json={"token": "t" * 30, "nick": "Kasia"}).json()["locked"] == ""
+    response = client.post("/api/account", headers=CLIENT, json={"token": "t" * 30, "nick": "Ktoś Inny"}).json()
+    assert response["locked"] == "" and response["nick"] == "Kasia"  # nowy klucz, nick zostaje
     assert store.can_write and client.get("/api/skins").status_code == 200
 
 

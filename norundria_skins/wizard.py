@@ -134,7 +134,7 @@ def clean_name(raw: str) -> str:
 
 
 NICK_INFO = ("Nick zapisuje się przy każdym dodanym skinie i jest widoczny publicznie. "
-             "W galerii skiny są pogrupowane po nickach.")
+             "W galerii skiny są pogrupowane po nickach. Wpisujesz go raz, więc sprawdź, czy jest dobrze napisany.")
 
 
 def ask_nick(ask: Ask, say: Say, current: str = "") -> str:
@@ -142,6 +142,8 @@ def ask_nick(ask: Ask, say: Say, current: str = "") -> str:
     while True:
         prompt = f"Nick (Enter = zostaw „{current}”): " if current else "Nick (np. ten z Minecrafta): "
         nick = clean_name(ask(prompt)) or current
+        if nick.startswith(":"):  # polecenie wpisane zamiast nicku: rezygnacja, a nie nick „:koniec”
+            raise EOFError
         if nick:
             return nick
         say("  × Bez nicku nie da się dodawać skinów.")

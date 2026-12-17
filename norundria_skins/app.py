@@ -81,6 +81,7 @@ class App:
     quit: Callable[[], None] | None = None
     # Czy klucz nie ma szerszego dostępu, niż trzeba. Prawdziwe sprawdzanie włącza build_app.
     key_scope: KeyScope = field(default_factory=KeyScope)
+    renamed: bool = False  # bez pliku konta (np. testy) pamiętane tylko tutaj
 
 
 def build_app(base_dir: Path) -> App:
@@ -104,8 +105,9 @@ def build_app(base_dir: Path) -> App:
 
 def adopt_env_account(settings: Settings, vault: Vault) -> bool:
     """Klucz i nick wpisane w .env (starsze wersje programu albo ręcznie) przenosi do pliku konta,
-    a w .env je czyści: wysłany komuś folder nie zdradzi już klucza. Wpis w .env jest świeższy niż plik
-    konta (ktoś go właśnie dopisał), więc wygrywa. Zwraca True, gdy coś przeniosła."""
+    a w .env je czyści: wysłany komuś folder nie zdradzi już klucza. Klucz z .env jest świeższy niż plik
+    konta (ktoś go właśnie dopisał), więc wygrywa. Nick z .env trafia do pliku konta tylko wtedy, gdy nie
+    ma w nim jeszcze nicku. Zwraca True, gdy coś przeniosła albo wyczyściła."""
     values = read_env_file(settings.env_file)
     token = values.get("GITHUB_TOKEN", "")
     legacy = values.get("API_KEY", "")
@@ -115,7 +117,7 @@ def adopt_env_account(settings: Settings, vault: Vault) -> bool:
     if not token and not nick:
         return False
     saved = vault.load()
-    vault.save(Account(token or saved.token, nick or saved.nick))
+    vault.save(Account(token or saved.token, saved.nick or nick, saved.renamed))
     for key in ("GITHUB_TOKEN", "UPLOADER_NAME") + (("API_KEY",) if token == legacy else ()):
         if values.get(key):
             set_env_value(settings.env_file, key, "")
@@ -134,7 +136,7 @@ def use_account(app: App, token: str, nick: str) -> None:
 
 
 def reload_account(app: App) -> None:
-    """Klucz i nick mogły się zmienić w innym oknie programu (strona, :klucz, :nick) albo zniknąć
+    """Klucz i nick mogły się zmienić w innym oknie programu (strona albo konsola) albo zniknąć
     (usunięte na stronie). Plik konta jest tu jedynym źródłem; odczyt jest tani."""
     if app.vault is None:
         return
@@ -145,17 +147,19 @@ def reload_account(app: App) -> None:
     use_account(app, app.pinned.token or saved.token, app.pinned.nick or saved.nick)
 
 
-def save_account(app: App, token: str | None = None, nick: str | None = None) -> None:
+def save_account(app: App, token: str | None = None, nick: str | None = None, renamed: bool = False) -> None:
     """Zapisuje klucz i nick w pliku konta (zaszyfrowane) i od razu ich używa. None zostawia to, co było.
     Klucz trafia tu zawsze po sprawdzeniu na GitHubie, więc wcześniejsze odrzucenie przestaje obowiązywać."""
     if token is not None:
         app.store.rejected_token = ""
     if app.vault is None:  # np. testy: tylko w pamięci
+        app.renamed = app.renamed or renamed
         use_account(app, app.store.token if token is None else token,
                     app.uploader.settings.uploader_name if nick is None else nick)
         return
     saved = app.vault.load()
-    fresh = Account(saved.token if token is None else token, saved.nick if nick is None else nick)
+    fresh = Account(saved.token if token is None else token, saved.nick if nick is None else nick,
+                    saved.renamed or renamed)
     app.vault.save(fresh)
     use_account(app, app.pinned.token or fresh.token, app.pinned.nick or fresh.nick)
 
@@ -164,7 +168,12 @@ def forget_account(app: App) -> None:
     """Usuwa klucz i nick z tego komputera."""
     if app.vault is not None:
         app.vault.clear()
+    app.renamed = False
     use_account(app, app.pinned.token, app.pinned.nick)
+
+
+def nick_renamed(app: App) -> bool:
+    return app.vault.load().renamed if app.vault is not None else app.renamed
 
 
 LOCKS = {

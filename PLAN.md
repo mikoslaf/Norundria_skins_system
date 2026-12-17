@@ -1,10 +1,19 @@
 # Norundria Skins — plan projektu
 
-> **Status:** Fazy 1–7, skrót klawiszowy, migracja świata, edytor HD z autozapisem, grupy osób w galerii, konto na komputerze, migracja w galerii, aktualizacja programu z galerii, naprawa klonów, przebarwianie w edytorze, zamykanie programu z galerii, zakładka „Poradnik” i zabezpieczenia z przeglądu bezpieczeństwa zbudowane; test w grze (Faza 0) i wydanie paczki czekają na właściciela · **Wersja planu:** 1.15 · **Data:** 2026-12-16
+> **Status:** Fazy 1–7, skrót klawiszowy, migracja świata, edytor HD z autozapisem, grupy osób w galerii, konto na komputerze, migracja w galerii, aktualizacja programu z galerii, naprawa klonów, przebarwianie w edytorze, zamykanie programu z galerii, zakładka „Poradnik”, zabezpieczenia z przeglądu bezpieczeństwa i nick wpisywany raz zbudowane; pierwsze wydanie (1.0.0) opublikowane; test w grze (Faza 0) czeka na właściciela · **Wersja planu:** 1.16 · **Data:** 2026-12-17
 > **Repozytorium skinów:** [mikoslaf/Norundria_skins](https://github.com/mikoslaf/Norundria_skins)
 > **Powiązane pliki:** [PORADNIK.md](PORADNIK.md) (dla użytkowników) · [.env.example](.env.example) (wzór ustawień)
 
 Ten dokument opisuje, **co** budujemy, **jak** to działa i **w jakiej kolejności** powstaje. Otwarte pytania są w [rozdziale 18](#18-decyzje-i-otwarte-pytania).
+
+## Co się zmieniło w wersji 1.16 (nick wpisywany raz)
+
+| Temat | Jak jest zbudowane |
+|---|---|
+| Nick | wpisuje się go raz: na ekranie powitalnym albo w konsoli przy pierwszym uruchomieniu. W Narzędziach nie ma już przycisku „Zmień nick”, a ekran powitalny po odrzuconym kluczu pyta tylko o klucz |
+| Serwer | `POST /api/account` przyjmuje nick tylko wtedy, gdy jeszcze go nie ma; zapisany nick zostaje bez zmian, cokolwiek przyjdzie w formularzu |
+| Stary `.env` | `UPLOADER_NAME` z `.env` trafia do pliku konta tylko wtedy, gdy nie ma w nim nicku; w `.env` i tak jest czyszczony |
+| Konsola bez nicku | link, plik albo sam Enter od razu uruchamiają pytanie o nick, a po nim wysyłkę; inne polecenia dostają podpowiedź. Odpowiedź zaczynająca się od „:” (polecenie wpisane zamiast nicku) nie zostaje nickiem |
 
 ## Co się zmieniło w wersji 1.15 (zabezpieczenia)
 
@@ -96,7 +105,7 @@ Ten dokument opisuje, **co** budujemy, **jak** to działa i **w jakiej kolejnoś
 | Temat | Jak jest zbudowane |
 |---|---|
 | Funkcja główna | strona galerii. Skrót „Norundria Skins” (`galeria.bat`) uruchamia program w tle, bez czarnego okna, i otwiera galerię w przeglądarce. Konsola zostaje bez zmian, pod osobnym skrótem „Norundria konsola” (`start.bat`) |
-| Klucz i nick na stronie | bez nich strona pokazuje ekran powitalny: klucz (sprawdzany od razu na GitHubie), nick i propozycję skrótów na pulpicie. Konsola uruchomiona jako pierwsza pyta o to samo w czarnym oknie. Zmiana i usunięcie: panel „Konto na tym komputerze” w Narzędziach (rozdział 10) |
+| Klucz i nick na stronie | bez nich strona pokazuje ekran powitalny: klucz (sprawdzany od razu na GitHubie), nick i propozycję skrótów na pulpicie. Konsola uruchomiona jako pierwsza pyta o to samo w czarnym oknie. Zmiana klucza i usunięcie konta: panel „Konto na tym komputerze” w Narzędziach (rozdział 10) |
 | Bez klucza nic nie działa | serwer odpowiada 403 na całe API poza ekranem powitalnym i szkicami. Strona pokazuje tylko ekran powitalny, konsola przyjmuje tylko polecenia do wpisania klucza i nicku (rozdział 8), a skrót klawiszowy odpowiada powiadomieniem. Nie ma już trybu tylko do oglądania. Repo jest publiczne, więc to drobne zabezpieczenie wersji do pobrania, a nie ochrona skinów (rozdział 14) |
 | Plik konta | klucz i nick nie leżą już w `.env`, tylko w `data\konto.bin`, zaszyfrowanym DPAPI konta Windows (`account.py`). Folder wysłany komuś niesie plik, którego tam nie da się odszyfrować: program go usuwa i prosi o własny klucz. Poza Windows plik leży w `~/.config/norundria-skins`, poza folderem programu |
 | Stary `.env` | klucz (`GITHUB_TOKEN` albo klucz GitHuba w `API_KEY`) i nick (`UPLOADER_NAME`) program przy starcie przenosi do pliku konta i czyści w `.env` |
@@ -110,8 +119,8 @@ Ten dokument opisuje, **co** budujemy, **jak** to działa i **w jakiej kolejnoś
 | Grupy w galerii | wiersz „Osoba” z liczbą skinów przy każdej grupie, alfabetycznie. Grupa to nick z `uploaded_by`; wielkość liter jej nie dzieli, a etykieta ma najczęstszą pisownię. Wybrana osoba jest w adresie `#/?osoba=<nick>`. Nick na karcie i „Dodane przez” na stronie skina prowadzą do grupy, a wyszukiwarka zna grupy (rozdział 10) |
 | Skiny ze świata | nowy `source.type: "world"` (5.3) i osobna grupa „nick (ze świata)”. Skiny z Mob Clonera (`migration`) zostają pod samym nickiem |
 | Skiny sprzed nicku | puste `uploaded_by` oznacza właściciela repozytorium (`mikoslaf`): przed tą wersją skiny dodawał tylko on (126 skinów z migracji klonów). Plików nie przepisujemy, bo repo jest tylko do dopisywania |
-| Nick obowiązkowy | bez nicku nie da się dodać nowego skina: konsola, strona, skrót klawiszowy i migracja odmawiają z wyjaśnieniem. Skiny już obecne w repo i ich linki działają bez nicku. Program pyta o nick przy pierwszym uruchomieniu (gdy podano klucz), przy starcie, gdy jest klucz, a nie ma nicku, i po `:klucz`. Nowe polecenie `:nick` |
-| Inne okno | proces w tle i serwer strony czytają `.env` ponownie przed wysyłką i przy sprawdzaniu stanu, więc nick wpisany `:nick` w czarnym oknie działa od razu. Strona odświeża pasek stanu po powrocie do karty (najwyżej raz na 5 s) |
+| Nick obowiązkowy | bez nicku nie da się dodać nowego skina: konsola, strona, skrót klawiszowy i migracja odmawiają z wyjaśnieniem. Skiny już obecne w repo i ich linki działają bez nicku. Program pyta o nick przy pierwszym uruchomieniu (gdy podano klucz), przy starcie, gdy jest klucz, a nie ma nicku, i po `:klucz` |
+| Inne okno | proces w tle i serwer strony czytają `.env` ponownie przed wysyłką i przy sprawdzaniu stanu, więc nick wpisany w czarnym oknie działa od razu. Strona odświeża pasek stanu po powrocie do karty (najwyżej raz na 5 s) |
 
 ## Co się zmieniło w wersji 1.6 (skiny HD i autozapis w edytorze)
 
@@ -397,7 +406,7 @@ Metadane zapisujemy w bloku `iTXt` o kluczu `norundria` jako JSON w UTF-8. Zwyk�
   - `editor`: skin sklonowany i zmieniony, wtedy `parent` zawiera id oryginału;
   - `migration`: skin z pliku klonu NPC, wtedy dodatkowe pole `npc_file` zawiera nazwę pliku;
   - `world`: skin NPC postawionego w świecie (9.1), także z polem `npc_file`. W galerii ma osobną grupę „nick (ze świata)”.
-- `uploaded_by` to nick z pliku konta (wpisany na stronie albo poleceniem `:nick`, do 40 znaków). Jest widoczny publicznie, a galeria grupuje po nim skiny. Od wersji 1.7 jest obowiązkowy przy dodawaniu. Puste pole mają tylko skiny sprzed tej wersji: galeria przypisuje je właścicielowi repozytorium (pierwsza część `GITHUB_REPO`, czyli `mikoslaf`). Tak samo traktuje PNG bez metadanych, które mógł wrzucić tylko ktoś z prawem zapisu w repo.
+- `uploaded_by` to nick z pliku konta (wpisany raz, na ekranie powitalnym albo w konsoli, do 40 znaków). Jest widoczny publicznie, a galeria grupuje po nim skiny. Od wersji 1.7 jest obowiązkowy przy dodawaniu. Puste pole mają tylko skiny sprzed tej wersji: galeria przypisuje je właścicielowi repozytorium (pierwsza część `GITHUB_REPO`, czyli `mikoslaf`). Tak samo traktuje PNG bez metadanych, które mógł wrzucić tylko ktoś z prawem zapisu w repo.
 - **Dlaczego nie osobny plik JSON?** Jeden plik to jedno zapytanie (~1,1 s) zamiast kilku. Do tego metadane nigdy nie odłączą się od obrazu.
 
 ### 5.4 Formaty
@@ -682,14 +691,13 @@ Link do zamiany: https://i.imgur.com/xyz.png
 | `:sprawdz` | integralność repo i stan ochrony |
 | `:kopia` | kopia zapasowa |
 | `:klucz` | wpisanie lub zmiana klucza: sprawdzany od razu, zapisywany zaszyfrowany w pliku konta; bez nicku od razu pyta też o nick |
-| `:nick [nick]` | wpisanie lub zmiana nicku (zapis w pliku konta, działa od razu także na stronie i przy skrócie) |
 | `:historia` | ostatnie wysłane skiny i ich linki |
 | `:skroty` | skróty na pulpicie |
 | `:ustawienia` | otwiera `.env` w Notatniku |
 | `:pomoc` | lista poleceń |
 | `:koniec` | koniec pracy |
 
-- **Bez klucza albo nicku** konsola przyjmuje tylko `:klucz`, `:nick`, `:g`, `:pomoc`, `:ustawienia`, `:skroty` i `:koniec`. Na resztę odpowiada np. „× Żeby korzystać z programu, wpisz klucz dostępu od administratora. Użyj polecenia :klucz albo zrób to w galerii (:g).” Uruchomiona jako pierwsza, przed galerią, od razu pyta o klucz i nick. Klucz wpisany w tym czasie na stronie odblokowuje konsolę przy następnym poleceniu.
+- **Bez klucza albo nicku** konsola przyjmuje tylko `:klucz`, `:g`, `:pomoc`, `:ustawienia`, `:skroty` i `:koniec`; bez samego nicku link, plik albo Enter od razu uruchamiają pytanie o nick. Na resztę odpowiada np. „× Żeby korzystać z programu, wpisz klucz dostępu od administratora. Użyj polecenia :klucz albo zrób to w galerii (:g).” Uruchomiona jako pierwsza, przed galerią, od razu pyta o klucz i nick. Klucz wpisany w tym czasie na stronie odblokowuje konsolę przy następnym poleceniu.
 - **Komunikaty błędów** piszemy prostym językiem, np. „Ten link nie prowadzi do obrazka (serwer zwrócił stronę HTML)” albo „Klucz przestał działać: wygasł albo administrator go cofnął”.
 - **Polskie znaki:** `start.bat` ustawia w konsoli UTF-8 (`chcp 65001`, `PYTHONUTF8=1`).
 
@@ -802,7 +810,7 @@ Panel „Naprawa klonów” naprawia klony, po których postawieniu NPC znika (t
   - dane: nazwa, folder, wymiary, model, data, „Dodane przez” (link do grupy w galerii), źródło, „sklonowany z …”;
   - przyciski: Kopiuj link · Kopiuj link stały (styl `commit`) · Pobierz PNG · Klonuj i edytuj · Otwórz na GitHubie.
 - **Dodaj:** link albo plik → podgląd 3D → nazwa i folder → Wyślij → link po około 2 s.
-- **Narzędzia:** panel „Konto na tym komputerze” (nick i stan klucza z datą wygaśnięcia; przyciski „Zmień nick”, „Zmień klucz”, „Utwórz skróty na pulpicie”, gdy ich brak, i „Usuń klucz z tego komputera”, który po potwierdzeniu usuwa klucz razem z nickiem), sprawdzanie integralności, kopia zapasowa, aktualizacja programu (wersja, sprawdzenie na GitHubie i przycisk „Zaktualizuj do wersji X”, rozdział 13), migracja NPC (9.2), historia wysyłek po 50 wpisów na stronie (najnowsze na pierwszej; przyciski stron nad i pod tabelą; numer strony zostaje po przerysowaniu Narzędzi; po migracji odświeża się sama).
+- **Narzędzia:** panel „Konto na tym komputerze” (nick i stan klucza z datą wygaśnięcia; przyciski „Zmień klucz”, „Utwórz skróty na pulpicie”, gdy ich brak, i „Usuń klucz z tego komputera”, który po potwierdzeniu usuwa klucz razem z nickiem), sprawdzanie integralności, kopia zapasowa, aktualizacja programu (wersja, sprawdzenie na GitHubie i przycisk „Zaktualizuj do wersji X”, rozdział 13), migracja NPC (9.2), historia wysyłek po 50 wpisów na stronie (najnowsze na pierwszej; przyciski stron nad i pod tabelą; numer strony zostaje po przerysowaniu Narzędzi; po migracji odświeża się sama).
 - **Pasek stanu:** wyłączona ochrona repo, brakujące skiny, zbliżające się wygaśnięcie klucza, nowa wersja programu (przycisk „Zaktualizuj” prowadzi do panelu w Narzędziach, a na ekranie powitalnym „Pobierz” do strony wydania). Stan odświeża się po powrocie do karty, więc klucz albo nick wpisany (albo usunięty) w czarnym oknie od razu zmienia stronę. Brak klucza albo nicku to nie ostrzeżenie, tylko ekran powitalny.
 
 **Technika:**
@@ -819,7 +827,7 @@ Panel „Naprawa klonów” naprawia klony, po których postawieniu NPC znika (t
 | GET | `/` i `/static/…` | aplikacja |
 | GET | `/api/ping` | czy to ten program (do wykrycia, że już działa), `version` i `locked`; po aktualizacji strona czeka tu na nową wersję |
 | GET | `/api/status` | `locked` (powód blokady albo pusty napis), `storage` (gdzie leży klucz), `offer_shortcuts`, `can_quit` (czy działa przycisk „Zamknij program”); zablokowany: tylko wersja, komunikat, nick i ostrzeżenia, bez zapytań do GitHuba; odblokowany: także repo, stan klucza (bez samego klucza), liczba brakujących skinów; najpierw czyta ponownie plik konta |
-| POST | `/api/account` | ekran powitalny i panel konta: `token` (sprawdzany na GitHubie; pusty zostawia zapisany, jeśli działa), `nick` (wymagany), `shortcuts`; zwraca nick, stan klucza i `locked`, nigdy klucza |
+| POST | `/api/account` | ekran powitalny i panel konta: `token` (sprawdzany na GitHubie; pusty zostawia zapisany, jeśli działa), `nick` (wymagany i przyjmowany tylko, gdy jeszcze go nie ma), `shortcuts`; zwraca nick, stan klucza i `locked`, nigdy klucza |
 | POST | `/api/account/forget` | usunięcie klucza i nicku z tego komputera |
 | POST | `/api/quit` | „Zamknij program”: kończy cały program po 1 s (`App.quit`); 409 w trakcie migracji, naprawy klonów albo aktualizacji i gdy programu nie da się zamknąć z galerii; działa też bez klucza |
 | GET | `/api/folders` | foldery i domyślny folder z `.env` |
@@ -944,9 +952,9 @@ Pełny, skomentowany wzór jest w [.env.example](.env.example). Program przy sta
 | `HOTKEY` | `ctrl+alt+v` | globalny skrót „wyślij skin ze schowka”; `brak` wyłącza |
 | `DATA_DIR` | `data` | folder na cache, historię, raporty i kopie |
 
-**Klucza i nicku nie ma w `.env`** (od wersji 1.8). Leżą w pliku konta (rozdział 14), a wpisuje się je na stronie albo w konsoli. Nick trafia do metadanych skina (`uploaded_by`) i jest widoczny publicznie; spacje są skracane, do 40 znaków. Do testów klucz i nick można podać zmiennymi środowiskowymi `NORUNDRIA_GITHUB_TOKEN` i `NORUNDRIA_UPLOADER_NAME`: wygrywają z plikiem konta i nigdy do niego nie trafiają.
+**Klucza i nicku nie ma w `.env`** (od wersji 1.8). Leżą w pliku konta (rozdział 14), a wpisuje się je na stronie albo w konsoli. Nick trafia do metadanych skina (`uploaded_by`) i jest widoczny publicznie; spacje są skracane, do 40 znaków. Do testów klucz można podać zmienną środowiskową `NORUNDRIA_GITHUB_TOKEN`: wygrywa z plikiem konta i nigdy do niego nie trafia.
 
-**Zgodność ze starym plikiem `.env`:** `GITHUB_TOKEN` i `UPLOADER_NAME` ze starszej wersji (albo wpisane ręcznie) program przy starcie przenosi do pliku konta i czyści w `.env`. Tak samo klucz GitHuba (`github_pat_…`) w dawnej zmiennej `API_KEY`. Jeśli `API_KEY` zawiera stary klucz imgbb, program wypisze, że jest nieużywany i można go usunąć.
+**Zgodność ze starym plikiem `.env`:** `GITHUB_TOKEN` i `UPLOADER_NAME` ze starszej wersji (albo wpisane ręcznie) program przy starcie przenosi do pliku konta i czyści w `.env`; nick tylko wtedy, gdy w pliku konta jeszcze go nie ma. Tak samo klucz GitHuba (`github_pat_…`) w dawnej zmiennej `API_KEY`. Jeśli `API_KEY` zawiera stary klucz imgbb, program wypisze, że jest nieużywany i można go usunąć.
 
 ---
 
@@ -1016,7 +1024,7 @@ Przy kolejnych uruchomieniach konsola jest gotowa po około sekundzie. Nie ma me
   - kolory frakcji w Pythonie: oczyszczanie nazw i kolorów, zapis i odczyt przez API, odrzucone zapytania (422, spoza strony 403), blokada bez klucza, uszkodzony plik, błąd zapisu na dysku bez pliku tymczasowego;
   - szkice na dysku: dokładne piksele (także kolory przezroczystych), odrzucanie starszej kopii, uszkodzone pliki, API z ochroną zapytań, przypomnienie w konsoli;
   - HD: limit 2 000 000 B (szum 1024×1024 odrzucony z wyjaśnieniem), wysyłka skina 512×512 (smukły), uśredniona miniatura;
-  - nick i grupy: bez nicku nowy skin jest odrzucany (także partią w migracji), a znany przechodzi; osoba i grupa skina (puste pole → właściciel repo, świat → „(ze świata)”, bez metadanych → brak grupy); API z polami `uploader` i `group`; odmowa bez nicku, nick wpisany w innym oknie (strona i skrót); `:nick`, pytanie przy starcie i po `:klucz`;
+  - nick i grupy: bez nicku nowy skin jest odrzucany (także partią w migracji), a znany przechodzi; osoba i grupa skina (puste pole → właściciel repo, świat → „(ze świata)”, bez metadanych → brak grupy); API z polami `uploader` i `group`; odmowa bez nicku, nick wpisany w innym oknie (strona i skrót); pytanie o nick przy starcie, po `:klucz` i przy linku wklejonym bez nicku;
   - konto: plik konta (zapis, odczyt, prawdziwe DPAPI w Windows, plik z innego komputera albo uszkodzony usuwany z wyjaśnieniem), miejsce poza Windows, przeniesienie klucza i nicku ze starego `.env`, zmienne środowiskowe przed plikiem, blokada API poza ekranem powitalnym i szkicami, błędy przy wpisywaniu (format, odrzucony klucz, brak internetu, pusty nick) bez zapisu, klucz odrzucony w trakcie wysyłki, zablokowana konsola, klucz wpisany w jednym oknie działający w drugim, skróty, start w tle z otwarciem galerii; klucz nigdy nie wraca w odpowiedzi API.
 - **W przeglądarce** (Edge bez okna, sterowany przez DevTools; skrypt poza repo): autozapis na dysku i w IndexedDB, zamknięty i znów uruchomiony program, pytanie przy zamykaniu karty, przeniesienie szkicu z `localStorage`, HD 256 i 1024 aż do wysyłki; grupy osób: chipy i liczniki, „Kasia” i „kasia” w jednej grupie, adres `#/?osoba=` (także z `&` i `ë`), „Dodane przez”, zapamiętany filtr; konto: ekran powitalny (błędy, „Pokaż”, skróty), zaszyfrowany plik bez jawnego klucza i nicku, odpowiedzi bez klucza, panel „Konto” (zmiana nicku i klucza, „Anuluj”, usunięcie), klucz odrzucony przy wysyłce, podrzucony plik „z innego komputera”, ekran „Jeszcze tylko nick”, klucz wpisany w konsoli odblokowujący stronę.
 - **Przebarwianie w Edge** (skrypt poza repo, kopia czerwonego skina z pamięci podręcznej, udawany GitHub): K, klik w kolor, przyciemnienie, nowy kolor dokładnie na klikniętym odcieniu, zapis zablokowany przy podglądzie, dymek przy zmianie narzędzia, Enter, Ctrl+Z i Ctrl+Y, pędzel (zmiana tylko w pomalowanym miejscu), najechanie i klik w grupę, „Zakres” (0/50/100: 65/13/10 grup), „Tułów i ręce” (nogi bez zmian), Esc, Shift+klik (odznaczanie), klik w zaznaczony (kotwica), klik i Shift+klik na pasku, Shift przy pędzlu (zmazywanie), pipeta pod Ctrl i Alt (ikonka obok kursora z kolorem spod kursora, malowanie pobranym kolorem, także w przebarwianiu), suwaki, „Wyzeruj”, „Koloryzuj”, ostrzeżenie przy czerni i bieli, kolory frakcji (zapis, ta sama nazwa, usunięcie z pytaniem, po odświeżeniu), zapis nowego skina i HD 256 (klik → podgląd ~0,2 s).
@@ -1085,7 +1093,7 @@ Przy kolejnych uruchomieniach konsola jest gotowa po około sekundzie. Nie ma me
 | **Dodatek: migracja świata** | `nbt.py`, `world.py`, `:migruj` z folderem świata | NPC postawione w świecie dostają linki z GitHuba, reszta plików bez zmian | ✔ kopia świata Test: 2 NPC zmienione, reszta bajt w bajt |
 | **Dodatek: skrót klawiszowy** | `HOTKEY`, odczyt schowka, ikonka przy zegarze, tryb w tle, autostart | skopiowany adres obrazka + skrót = link w schowku, bez czarnego okna | ✔ prawdziwe naciśnięcie klawiszy: link po 1,8–2,0 s (gałąź testowa) |
 | **Dodatek: HD i autozapis** | rozdzielczość i pędzel w edytorze, szkice na dysku i w przeglądarce, limit 2 000 000 B, miniatury HD | praca przetrwa zamknięcie karty i programu oraz wyłączenie komputera; skin HD trafia do repo | ✔ w Edge (1024×1024 płynnie); skin HD w grze na serwerze czeka na Ciebie |
-| **Dodatek: grupy osób** | nick obowiązkowy, `:nick`, grupy w galerii, `source.type: "world"` | każdy może przeglądać tylko skiny jednej osoby; skiny ze świata osobno; dawne skiny pod `mikoslaf` | ✔ testy i Edge |
+| **Dodatek: grupy osób** | nick obowiązkowy, grupy w galerii, `source.type: "world"` | każdy może przeglądać tylko skiny jednej osoby; skiny ze świata osobno; dawne skiny pod `mikoslaf` | ✔ testy i Edge |
 | **Dodatek: konto na komputerze** | ekran powitalny, plik konta (DPAPI), blokada bez klucza, galeria w tle bez czarnego okna, nowe skróty | bez klucza nic nie działa; folder wysłany komuś nie zdradza klucza; galeria otwiera się jednym dwuklikiem | ✔ testy i Edge; próba z prawdziwym kluczem czeka na Ciebie |
 | **Dodatek: migracja w galerii** | panel „Migracja NPC”, `web/migration.py`, `js/migrate.js`, historia po stronach | migracja świata i klonów bez konsoli, z wyborem folderu i postępem | ✔ testy i Edge; prawdziwe okno wyboru folderu czeka na Ciebie |
 | **Dodatek: aktualizacja z galerii** | panel „Aktualizacja programu”, `updates.py`, `selfupdate.py`, `js/update.js`, ponowne uruchomienie w `start.bat` i w tle | nowa wersja z GitHuba jednym kliknięciem, bez ręcznego pobierania i rozpakowywania | ✔ testy, kopia programu (w tle i w konsoli) i Edge; zadziała od pierwszego wydania, które ją zawiera |
@@ -1146,7 +1154,7 @@ Przy kolejnych uruchomieniach konsola jest gotowa po około sekundzie. Nie ma me
 | Repozytoria | kod w `Norundria_skins_system` (założone), skiny w `Norundria_skins`; `CustomNpcFixer` bez zmian |
 | Testy | bez repo testowego, na gałęziach `test-*` |
 | Migracja NPC w świecie | tak: pliki regionów i `.dat`, od wersji 1.5 (dawne pytanie Q3) |
-| Nick | obowiązkowy; bez niego program nie działa (ekran powitalny albo `:nick`) |
+| Nick | obowiązkowy i wpisywany raz; bez niego program nie działa (ekran powitalny albo pytanie w konsoli) |
 | Funkcja główna | strona galerii; konsola zostaje, pod osobnym skrótem (wersja 1.8) |
 | Klucz i nick | wpisywane na stronie, a w konsoli, gdy to ona ruszy pierwsza; zapisane razem w `data\konto.bin`, zaszyfrowanym DPAPI; plik z innego komputera albo konta program sam usuwa. Nie cookies ani `localStorage`: klucz jest potrzebny też konsoli i skrótowi klawiszowemu, a nie tylko przeglądarce (zamyka dawne pytanie Q2 o klucz w `.env`) |
 | Bez klucza | program nie działa wcale (strona, konsola, skrót); nie ma trybu tylko do oglądania |
