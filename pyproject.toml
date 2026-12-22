@@ -1,6 +1,6 @@
 [project]
 name = "norundria-skins"
-version = "1.0.1"
+version = "1.1.0"
 description = "Trwałe linki do skinów NPC (CustomNPC) przechowywanych na GitHubie"
 readme = "README.md"
 requires-python = ">=3.12"
