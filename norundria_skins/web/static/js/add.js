@@ -1,14 +1,18 @@
 // Dodawanie skina z linku albo pliku, z podglądem 3D przed wysłaniem.
 import { get, postForm, postJson, sendWithConfirm } from "./api.js";
+import { loadMobModels } from "./mob-models.js";
 import { copyAndTell, h, sizeLabel, webUrl } from "./ui.js";
 import { viewerPanel } from "./viewer.js";
 
 const nameFromFile = (fileName) => fileName.replace(/\.[^.]+$/, "");
+const MOB = "mob:"; // wartość listy „Model” dla moba: mob:minecraft:pig
 
 export async function addView(root, pending, status) {
-  const { folders, default: defaultFolder } = await get("/api/folders");
+  const [{ folders, default: defaultFolder }, mobs] = await Promise.all([get("/api/folders"),
+    loadMobModels().catch(() => null)]);
   const viewer = viewerPanel();
   let selected = null; // { url } albo { file }
+  let previewed = null; // { data, model, entity } z serwera: obrazek i to, co program w nim rozpoznał
 
   const info = h("p", { class: "muted" }, "Wklej link albo wybierz plik, żeby zobaczyć podgląd.");
   const result = h("div");
@@ -16,18 +20,35 @@ export async function addView(root, pending, status) {
   const fileInput = h("input", { type: "file", accept: "image/png,image/webp,image/jpeg,image/gif,image/bmp" });
   const nameInput = h("input", { maxLength: 60, placeholder: "np. Kowal Józek" });
   const folderInput = h("input", { value: defaultFolder, list: "folder-list" });
-  const modelSelect = h("select", {},
-    h("option", { value: "" }, "Wykryj automatycznie"), h("option", { value: "classic" }, "Klasyczny (Steve)"),
-    h("option", { value: "slim" }, "Smukły (Alex)"));
+  const detected = h("p", { class: "muted", hidden: true });
+  const modelSelect = h("select", { onchange: () => showPreview() },
+    h("option", { value: "" }, "Wykryj automatycznie"),
+    h("optgroup", { label: "Gracz" }, h("option", { value: "classic" }, "Klasyczny (Steve)"),
+      h("option", { value: "slim" }, "Smukły (Alex)")),
+    mobs && h("optgroup", { label: "Mob (model w CustomNPC)" }, mobs.entities().map(({ entity, name }) =>
+      h("option", { value: MOB + entity, title: entity }, name))));
   const sendButton = h("button", { type: "submit", class: "primary", disabled: true }, "Wyślij");
 
   const fail = (error) => result.replaceChildren(h("p", { class: "error" }, error.message));
 
-  function ready(source, model, description) {
+  /** Podgląd z modelem z listy, a przy „Wykryj automatycznie” z tym, który rozpoznał program. */
+  function showPreview() {
+    if (!previewed) return;
+    const choice = modelSelect.value;
+    const entity = choice.startsWith(MOB) ? choice.slice(MOB.length) : choice ? "" : previewed.entity;
+    viewer.load(previewed.data, choice && !choice.startsWith(MOB) ? choice : previewed.model, entity);
+    detected.hidden = Boolean(choice);
+    detected.textContent = previewed.entity
+      ? `Program rozpoznał skin moba: ${mobs?.entityName(previewed.entity) || previewed.entity}. Jeśli to pomyłka, wybierz model z listy.`
+      : "Program rozpoznał skin gracza.";
+  }
+
+  function ready(source, preview, description) {
     selected = source;
+    previewed = preview;
     info.textContent = description;
     sendButton.disabled = !status.can_write;
-    viewer.load(model.data, model.model);
+    showPreview();
   }
 
   async function previewUrl() {
@@ -46,21 +67,22 @@ export async function addView(root, pending, status) {
     }
   }
 
-  function previewFile(file) {
+  async function previewFile(file) {
     if (!file) return;
     result.replaceChildren();
-    const reader = new FileReader();
-    reader.onload = () => {
-      const image = new Image();
-      image.onload = () => {
-        urlInput.value = "";
-        if (!nameInput.value) nameInput.value = nameFromFile(file.name);
-        ready({ file }, { data: reader.result, model: "unknown" }, `${file.name} · ${sizeLabel(image.width, image.height)}`);
-      };
-      image.onerror = () => fail(new Error("To nie jest obrazek, który przeglądarka potrafi otworzyć."));
-      image.src = reader.result;
-    };
-    reader.readAsDataURL(file);
+    info.textContent = "Wczytuję…";
+    sendButton.disabled = true;
+    try {
+      const form = new FormData();
+      form.append("file", file);
+      const data = await postForm("/api/preview/file", form); // program sprawdza, czy to skin gracza, czy moba
+      urlInput.value = "";
+      if (!nameInput.value) nameInput.value = nameFromFile(file.name);
+      ready({ file }, data, `${file.name} · ${sizeLabel(data.width, data.height)}`);
+    } catch (error) {
+      info.textContent = "";
+      fail(error);
+    }
   }
 
   async function send(event) {
@@ -68,7 +90,11 @@ export async function addView(root, pending, status) {
     if (!selected) return;
     sendButton.disabled = true;
     result.replaceChildren(h("p", { class: "muted" }, "Wysyłam…"));
-    const common = { name: nameInput.value.trim(), folder: folderInput.value.trim(), model: modelSelect.value };
+    const choice = modelSelect.value;
+    // Bez entity (undefined znika z JSON-a i formularza) program sam rozpozna model; „player” to skin gracza.
+    const common = { name: nameInput.value.trim(), folder: folderInput.value.trim(),
+      model: choice.startsWith(MOB) ? "" : choice,
+      entity: choice.startsWith(MOB) ? choice.slice(MOB.length) : choice ? "player" : undefined };
     try {
       const sent = await sendWithConfirm((allowUnusual) => {
         if (selected.url) return postJson("/api/import/url", { ...common, url: selected.url, allow_unusual: allowUnusual });
@@ -109,6 +135,7 @@ export async function addView(root, pending, status) {
         h("label", { class: "field" }, h("span", {}, "Folder"), folderInput),
         h("datalist", { id: "folder-list" }, folders.map((folder) => h("option", { value: folder }))),
         h("label", { class: "field" }, h("span", {}, "Model"), modelSelect),
+        detected,
         sendButton,
         result)));
 

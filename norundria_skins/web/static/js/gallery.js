@@ -1,10 +1,18 @@
-// Siatka wszystkich skinów z wyszukiwarką, osobami i folderami, a nad nią niedokończone szkice z edytora.
-// Wybraną osobę widać w adresie (#/?osoba=nick), więc da się do niej podać link, np. ze strony skina.
+// Siatka wszystkich skinów z wyszukiwarką, osobami, folderami i modelami (gracz albo mob), a nad nią
+// niedokończone szkice z edytora. Wybraną osobę widać w adresie (#/?osoba=nick), więc da się do niej podać link.
 import { get } from "./api.js";
 import { listDrafts, removeDraft } from "./drafts.js";
+import { loadMobModels } from "./mob-models.js";
 import { copyAndTell, formatDate, h, personLink, sizeLabel, toast } from "./ui.js";
 
-const filters = { search: "", folder: "", person: "", sort: "newest", hidden: false };
+const filters = { search: "", folder: "", person: "", kind: "", sort: "newest", hidden: false };
+const PLAYER = "player";
+let mobIndex = null; // modele mobów (nazwy); bez nich moby pokazują się pod identyfikatorem z CustomNPC
+
+/** Rodzaj skina do filtra „Model”: gracz, model moba albo sam identyfikator modelu spoza programu. */
+const kindOf = (skin) => (!skin.entity ? PLAYER : mobIndex?.modelFor(skin.entity)?.id || skin.entity);
+const kindLabel = (kind) => (kind === PLAYER ? "gracze" : mobIndex?.models.find((model) => model.id === kind)?.name || kind);
+const mobName = (skin) => (skin.entity ? mobIndex?.entityName(skin.entity) || skin.entity : "");
 
 const personKey = (name) => name.toLocaleLowerCase("pl");
 
@@ -40,12 +48,17 @@ async function copySkin(skin, button) {
 }
 
 function card(skin, showPerson) {
+  const mob = mobName(skin);
   return h("article", { class: skin.hidden ? "card hidden-skin" : "card" },
     h("a", { class: "thumb", href: `#/skin/${skin.id}`, title: "Pokaż w 3D" },
-      h("img", { src: `/api/skins/${skin.id}/thumb.png`, alt: skin.name, loading: "lazy" })),
+      // Miniatura moba to gładki rysunek 3D; model spoza programu ma za miniaturę samą teksturę (w pikselach).
+      h("img", { src: `/api/skins/${skin.id}/thumb.png`, alt: skin.name, loading: "lazy",
+        class: mobIndex?.modelFor(skin.entity) ? "mob" : null })),
     h("div", { class: "info" },
       h("strong", { title: skin.name }, skin.name),
       h("span", { class: "muted" }, `${skin.folder || "—"} · ${sizeLabel(skin.width, skin.height)}`),
+      mob ? h("span", { class: "badge", title: `Skin moba. Model w CustomNPC: ${skin.entity}`
+        + (skin.guessed ? " (rozpoznany przez program)" : "") }, mob) : "",
       skin.group ? h("button", {
         type: "button", class: "person", title: `Pokaż tylko skiny: ${skin.group}`,
         onclick: () => showPerson(personKey(skin.group)),
@@ -78,6 +91,7 @@ export async function galleryView(root) {
   const grid = h("div", { class: "grid" });
   const people = h("div", { class: "chips" });
   const chips = h("div", { class: "chips" });
+  const kinds = h("div", { class: "chips" });
   const count = h("span", { class: "muted" });
 
   const asked = new URLSearchParams(location.hash.split("?")[1] || "").get("osoba");
@@ -106,10 +120,23 @@ export async function galleryView(root) {
     chips.replaceChildren(h("span", { class: "chips-label muted" }, "Folder"), ...["", ...folders].map((folder) =>
       chip(folder || "wszystkie", null, filters.folder === folder, () => { filters.folder = folder; render(); })));
 
+    // Modele pokazujemy dopiero, gdy w galerii jest choć jeden skin moba.
+    const counts = new Map();
+    for (const skin of skins) counts.set(kindOf(skin), (counts.get(kindOf(skin)) || 0) + 1);
+    if (!counts.has(filters.kind)) filters.kind = "";
+    const found = [...counts.keys()].filter((kind) => kind !== PLAYER)
+      .sort((a, b) => kindLabel(a).localeCompare(kindLabel(b), "pl"));
+    kinds.hidden = !found.length;
+    kinds.replaceChildren(h("span", { class: "chips-label muted" }, "Model"),
+      chip("wszystkie", null, !filters.kind, () => { filters.kind = ""; render(); }),
+      ...[PLAYER, ...found].filter((kind) => counts.has(kind)).map((kind) =>
+        chip(kindLabel(kind), counts.get(kind), filters.kind === kind, () => { filters.kind = kind; render(); })));
+
     const visible = skins
       .filter((skin) => !chosen || personKey(skin.group) === chosen.key)
       .filter((skin) => !filters.folder || skin.folder === filters.folder)
-      .filter((skin) => !needle || `${skin.name} ${skin.folder} ${skin.group}`.toLowerCase().includes(needle));
+      .filter((skin) => !filters.kind || kindOf(skin) === filters.kind)
+      .filter((skin) => !needle || `${skin.name} ${skin.folder} ${skin.group} ${mobName(skin)}`.toLowerCase().includes(needle));
     if (filters.sort === "name") visible.sort((a, b) => a.name.localeCompare(b.name, "pl"));
 
     count.textContent = `${visible.length} z ${skins.length}`;
@@ -139,11 +166,12 @@ export async function galleryView(root) {
     onchange: (event) => { filters.hidden = event.target.checked; load(); },
   });
 
+  mobIndex ??= await loadMobModels().catch(() => null);
   await Promise.all([load(), draftsPanel(drafts)]);
   root.replaceChildren(
     drafts,
     h("div", { class: "toolbar" }, search, sort, h("label", {}, hidden, " Pokaż ukryte"), h("span", { class: "spacer" }), count),
-    people, chips, grid);
+    people, chips, kinds, grid);
 
   const onKey = (event) => {
     if (event.key === "/" && !/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName)) {

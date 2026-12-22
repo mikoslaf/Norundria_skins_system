@@ -1,6 +1,7 @@
 // Szczegóły jednego skina z podglądem 3D.
 import { get, postJson } from "./api.js";
 import { listDrafts } from "./drafts.js";
+import { loadMobModels } from "./mob-models.js";
 import { MODEL_NAMES, copyAndTell, formatDate, h, personLink, sizeLabel, toast, webUrl } from "./ui.js";
 import { viewerPanel } from "./viewer.js";
 
@@ -11,10 +12,29 @@ const SOURCES = {
 
 export async function detailsView(root, skinId, status) {
   root.replaceChildren(h("p", { class: "muted" }, "Ładuję…"));
-  const [skin, drafts] = await Promise.all([get(`/api/skins/${skinId}`), listDrafts()]);
+  const [skin, drafts, mobs] = await Promise.all([get(`/api/skins/${skinId}`), listDrafts(),
+    loadMobModels().catch(() => null)]);
   const drafted = drafts.some((draft) => draft.id === skinId);
   const viewer = viewerPanel();
   const source = skin.source || {};
+  const texture = `/api/skins/${skin.id}/texture.png`;
+
+  // Podgląd na innym modelu, np. gdy program źle rozpoznał moba. Niczego nie zapisuje.
+  const showAs = h("select", {
+    onchange: () => {
+      const [model, entity] = showAs.value ? showAs.value.split("|") : [skin.model, skin.entity];
+      viewer.load(texture, model, entity);
+    },
+  }, h("option", { value: "" }, skin.guessed ? "tak, jak rozpoznał program" : "tak, jak zapisano"),
+  h("option", { value: "classic|" }, "gracz (klasyczny)"), h("option", { value: "slim|" }, "gracz (smukły)"),
+  mobs && h("optgroup", { label: "Moby" }, mobs.entities().map(({ entity, name }) =>
+    h("option", { value: `unknown|${entity}` }, name))));
+  const mobModel = skin.entity
+    ? [h("span", {}, `mob: ${mobs?.entityName(skin.entity) || skin.entity}`),
+      h("span", { class: "muted" }, " · w CustomNPC model ", h("code", {}, skin.entity),
+        // Skin sprzed skinów mobów: model zgadł program po pikselach, w pliku go nie ma.
+        skin.guessed ? " · rozpoznany przez program (sprawdź „Pokaż na modelu” pod podglądem)" : "")]
+    : MODEL_NAMES[skin.model] || skin.model;
 
   const permanent = async (event) => {
     const button = event.currentTarget;
@@ -39,7 +59,7 @@ export async function detailsView(root, skinId, status) {
   const rows = [
     ["Folder", skin.folder || "—"],
     ["Wymiary", sizeLabel(skin.width, skin.height)],
-    ["Model", MODEL_NAMES[skin.model] || skin.model],
+    ["Model", mobModel],
     ["Dodano", formatDate(skin.created_at) || "—"],
     ["Dodane przez", skin.group
       ? h("a", { href: personLink(skin.group), title: "Pokaż w galerii wszystkie skiny z tej grupy" }, skin.group)
@@ -53,7 +73,8 @@ export async function detailsView(root, skinId, status) {
   root.replaceChildren(
     h("h1", {}, skin.name),
     h("div", { class: "columns" },
-      h("div", { class: "panel" }, viewer.element),
+      h("div", { class: "panel" }, viewer.element,
+        h("label", { class: "show-as muted" }, "Pokaż na modelu: ", showAs)),
       h("div", {},
         h("div", { class: "row" }, h("input", { readOnly: true, value: skin.link, onfocus: (event) => event.target.select() })),
         h("div", { class: "actions" },
@@ -69,6 +90,6 @@ export async function detailsView(root, skinId, status) {
         skin.hidden && h("p", { class: "muted" }, "Ten skin jest ukryty w galerii. Jego link nadal działa."),
         h("dl", {}, rows.map(([label, value]) => [h("dt", {}, label), h("dd", {}, value)])))));
 
-  viewer.load(`/api/skins/${skin.id}/texture.png`, skin.model);
+  viewer.load(texture, skin.model, skin.entity);
   return () => viewer.dispose();
 }

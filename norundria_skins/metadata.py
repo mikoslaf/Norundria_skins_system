@@ -52,11 +52,10 @@ def read_metadata(png: bytes) -> dict:
     if not isinstance(data, dict):
         return {}
     source = data.get("source") if isinstance(data.get("source"), dict) else {}
-    return {
+    clean = {
         "name": _text(data.get("name"), 60),
         "sha256": _text(data.get("sha256"), 64),
         "model": data.get("model") if data.get("model") in MODELS else "unknown",
-        "entity": clean_entity(data.get("entity")),
         "created_at": _text(data.get("created_at"), 30),
         "uploaded_by": _text(data.get("uploaded_by"), 40),
         "source": {
@@ -65,3 +64,6 @@ def read_metadata(png: bytes) -> dict:
             "parent": _text(source.get("parent"), 12) or None,
         },
     }
+    if "entity" in data:  # pusty napis: skin gracza. Bez pola (skin sprzed skinów mobów) model zgaduje Catalog.
+        clean["entity"] = clean_entity(data.get("entity"))
+    return clean

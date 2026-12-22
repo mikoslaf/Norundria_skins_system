@@ -1,11 +1,13 @@
 """Lista skinów z repozytorium i lokalny cache plików.
 
-Cache trzyma pliki pod sumą git ich treści, więc nigdy nie trzeba go unieważniać.
+Cache trzyma pliki pod sumą git ich treści, więc nigdy nie trzeba go unieważniać. Obok leżą zgadnięte
+modele skinów sprzed skinów mobów (moby.json), bo ich metadanych nie da się już uzupełnić.
 Pliki w repozytorium mógł dodać każdy z kluczem, więc program nie pobiera i nie pokazuje takich,
 które nie mogą być skinem: za dużych albo o wymiarach ponad MAX_SIDE (obrona przed „bombą” w pamięci).
 """
 
 import hashlib
+import json
 import tempfile
 import threading
 import time
@@ -14,9 +16,11 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from . import imaging, mobs
 from .github_store import GitHubError
 from .imaging import MAX_SIDE, MAX_SKIN_BYTES
 from .metadata import png_size, read_metadata
+from .mobs import clean_entity
 from .naming import HIDDEN_PREFIX, parse_skin_path
 
 _PENDING_SECONDS = 600  # tyle pamiętamy świeżo dodany plik, którego drzewo GitHuba jeszcze nie pokazuje
@@ -25,6 +29,7 @@ _ZIPBALL_LIMIT = 200_000_000  # bajtów: wielokrotność całego repo skinów; w
 INVALID_SKIN = "Ten plik nie może być skinem (za duży albo ma za duże wymiary), więc program go nie pokazuje."
 WORLD = "world"  # source.type skinów z NPC postawionych w świecie (:migruj z folderem świata)
 WORLD_SUFFIX = "(ze świata)"
+GUESSES = "moby.json"
 
 
 def repo_owner(repo: str) -> str:
@@ -58,6 +63,17 @@ class Skin:
     width: int = 0
     height: int = 0
     loaded: bool = False
+    guess: str = ""  # model moba rozpoznany z pikseli, gdy metadane go nie mówią
+
+    @property
+    def entity(self) -> str:
+        """Model moba w CustomNPC albo pusty napis dla skina gracza."""
+        return self.meta["entity"] if "entity" in self.meta else self.guess
+
+    @property
+    def guessed(self) -> bool:
+        """Czy model moba zgadł program (skin dodany, zanim program znał moby)."""
+        return "entity" not in self.meta and bool(self.guess)
 
     @property
     def name(self) -> str:
@@ -90,6 +106,9 @@ class Catalog:
         self._last_refresh: float | None = None
         self._invalid: set[str] = set()  # sumy plików, które nie mogą być skinem: drugi raz ich nie pobieramy
         self._repo_bytes = 0  # rozmiar wszystkich plików na gałęzi, z drzewa GitHuba
+        self._guess_lock = threading.Lock()
+        self._guesses: dict[str, str] | None = None  # suma git → model moba albo "" (wczytane przy potrzebie)
+        self._guesses_changed = False
 
     # ---------------------------------------------------------------- lista
 
@@ -185,11 +204,54 @@ class Catalog:
             self._write_cache(skin.sha, data)
         return data
 
-    @staticmethod
-    def _fill(skin: Skin, data: bytes) -> None:
+    def _fill(self, skin: Skin, data: bytes) -> None:
         skin.meta = read_metadata(data)
         skin.width, skin.height = png_size(data) or (0, 0)
+        if "entity" not in skin.meta:
+            skin.guess = self._guess(skin.sha, data)
         skin.loaded = True
+
+    # ---------------------------------------------------------------- zgadnięte modele mobów
+
+    def _guess(self, sha: str, data: bytes) -> str:
+        """Model moba z pikseli, liczony raz na plik i wersję wykrywania (ok. 5–10 ms na skin)."""
+        with self._guess_lock:
+            if self._guesses is None:
+                self._guesses = self._read_guesses()
+            if sha in self._guesses:
+                return self._guesses[sha]
+        try:
+            image, _ = imaging.decode(data)
+            guess = mobs.detect(image)
+        except (imaging.ImageError, OSError, ValueError):
+            guess = ""
+        with self._guess_lock:
+            self._guesses[sha] = guess
+            self._guesses_changed = True
+        return guess
+
+    def _read_guesses(self) -> dict[str, str]:
+        try:
+            saved = json.loads((self.cache_dir / GUESSES).read_text(encoding="utf-8"))
+            if saved["version"] == mobs.detection_version():
+                return {sha: clean_entity(entity) for sha, entity in saved["guesses"].items()}
+        except (OSError, ValueError, KeyError, TypeError, AttributeError):  # brak pliku, zły JSON, inna wersja
+            pass
+        return {}
+
+    def _save_guesses(self) -> None:
+        with self._guess_lock:
+            if not self._guesses_changed:
+                return
+            text = json.dumps({"version": mobs.detection_version(), "guesses": self._guesses}, sort_keys=True)
+            self._guesses_changed = False
+        try:
+            self.cache_dir.mkdir(parents=True, exist_ok=True)
+            temporary = self.cache_dir / f"{GUESSES}.{threading.get_ident()}.tmp"
+            temporary.write_text(text, encoding="utf-8")
+            temporary.replace(self.cache_dir / GUESSES)
+        except OSError:
+            pass  # policzymy jeszcze raz po następnym uruchomieniu
 
     def load_details(self, skins: list[Skin]) -> None:
         """Dociąga pliki i metadane dla skinów, których jeszcze nie znamy."""
@@ -207,6 +269,7 @@ class Catalog:
         if missing:
             with ThreadPoolExecutor(max_workers=8) as pool:
                 list(pool.map(load, missing))
+            self._save_guesses()
 
     def _fill_cache_from_zipball(self, wanted: set[str]) -> None:
         """Jedno pobranie całego repo zamiast setek małych. Nazw z archiwum nie używamy jako ścieżek."""

@@ -227,7 +227,7 @@ def create_app(app: App) -> FastAPI:
         cheap = settings.link_style == "raw" or skin.commit
         return {
             "id": skin.id, "name": skin.name, "folder": skin.folder, "width": skin.width, "height": skin.height,
-            "model": skin.meta.get("model", "unknown"), "entity": skin.meta.get("entity", ""),
+            "model": skin.meta.get("model", "unknown"), "entity": skin.entity, "guessed": skin.guessed,
             "created_at": skin.meta.get("created_at", ""),
             "uploaded_by": skin.meta.get("uploaded_by", ""), "uploader": skin.person(owner),
             "group": skin.group(owner), "hidden": skin.hidden,
@@ -553,7 +553,7 @@ def create_app(app: App) -> FastAPI:
     def thumbnail(skin_id: str):
         skin = require(skin_id)
         catalog.load_details([skin])
-        model, entity = skin.meta.get("model", "unknown"), skin.meta.get("entity", "")
+        model, entity = skin.meta.get("model", "unknown"), skin.entity
         key = (skin.sha, model, entity)
         if key not in thumbs:
             png = catalog.png(skin)
@@ -573,8 +573,10 @@ def create_app(app: App) -> FastAPI:
         image, source_format = imaging.decode(raw)
         buffer = io.BytesIO()
         image.save(buffer, "PNG")
+        entity = own_entity(raw)
         return {"width": image.width, "height": image.height, "model": imaging.detect_model(image),
-                "entity": own_entity(raw) or mobs.detect(image), "format": source_format, "image_url": image_url,
+                "entity": mobs.detect(image) if entity is None else entity, "format": source_format,
+                "image_url": image_url,
                 "data": "data:image/png;base64," + base64.b64encode(buffer.getvalue()).decode()}
 
     @api.post("/api/preview")

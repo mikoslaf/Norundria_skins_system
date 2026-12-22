@@ -57,6 +57,8 @@ button.active { border-color: var(--accent); color: var(--accent); }
 .card.hidden-skin { opacity: .55; }
 .card .thumb { display: flex; justify-content: center; align-items: center; height: 210px; }
 .card img { max-height: 200px; max-width: 100%; image-rendering: pixelated; }
+.card img.mob { image-rendering: auto; } /* mob z ukosa: gładkie zmniejszanie */
+.badge { display: inline-block; margin-top: 4px; padding: 1px 8px; border: 1px solid var(--line); border-radius: 999px; font-size: 12px; color: var(--muted); }
 .card strong { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .card .info { font-size: 13px; }
 .card .person { display: block; max-width: 100%; margin-top: 2px; padding: 0; border: 0; background: none; color: var(--accent); font-size: 13px; text-align: left; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; cursor: pointer; }
@@ -66,6 +68,10 @@ button.active { border-color: var(--accent); color: var(--accent); }
 @media (max-width: 800px) { .columns { grid-template-columns: minmax(0, 1fr); } }
 .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 16px; }
 .viewer canvas { display: block; margin: 0 auto; max-width: 100%; cursor: grab; }
+.viewer .flat-texture { display: block; margin: 0 auto; width: 100%; max-width: 320px; image-rendering: pixelated; background: repeating-conic-gradient(var(--line) 0 25%, transparent 0 50%) 0 0 / 16px 16px; }
+.viewer .viewer-note { margin: 8px 0 0; font-size: 13px; text-align: center; }
+.show-as { display: flex; gap: 8px; justify-content: center; align-items: center; margin-top: 10px; font-size: 13px; }
+.show-as select { max-width: 200px; }
 .viewer .controls { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; align-items: center; margin-top: 8px; font-size: 13px; }
 .actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 16px 0; }
 dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 4px 16px; margin: 0; }

@@ -72,9 +72,10 @@ def clean_name(name: str) -> str:
     return " ".join("".join(char for char in name if char.isprintable()).split())[:60]
 
 
-def own_entity(data: bytes) -> str:
-    """Model moba zapisany w metadanych pliku z tego programu (np. skin pobrany z galerii i dodany ponownie)."""
-    return metadata.read_metadata(data).get("entity", "") if data[:8] == b"\x89PNG\r\n\x1a\n" else ""
+def own_entity(data: bytes) -> str | None:
+    """Model zapisany w metadanych pliku z tego programu (np. skin pobrany z galerii i dodany ponownie):
+    identyfikator moba, pusty napis dla skina gracza, None, gdy plik tego nie mówi (obcy albo starszy)."""
+    return metadata.read_metadata(data).get("entity") if data[:8] == b"\x89PNG\r\n\x1a\n" else None
 
 
 def strip_credentials(url: str | None) -> str | None:
@@ -120,9 +121,11 @@ class Uploader:
         except ValueError as error:
             raise UploadError(str(error)) from error
 
-        detected = entity is None
+        detected = False
         if entity is None:
-            entity = own_entity(data) or mobs.detect(image)
+            entity = own_entity(data)
+        if entity is None:
+            entity, detected = mobs.detect(image), True
         elif entity and not mobs.ENTITY_ID.fullmatch(entity):
             raise UploadError("Nieznany model moba.")
         if player := mobs.player_model(entity):  # postać-gracz z CustomNPC (np. Alex): zwykły skin gracza
@@ -156,8 +159,7 @@ class Uploader:
             "source": source,
             "tool": f"norundria-skins/{__version__}",
         }
-        if entity:
-            meta["entity"] = entity
+        meta["entity"] = entity  # także pusty: skin gracza wybrany albo rozpoznany przez program w tej wersji
         png = metadata.encode_png(image, meta)
         if len(png) > imaging.MAX_SKIN_BYTES:
             size = f"{-(-len(png) // 10_000) / 100:.2f}".replace(".", ",")  # w górę: 2 000 001 B to „2,01”

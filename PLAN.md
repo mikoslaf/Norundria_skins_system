@@ -1,10 +1,28 @@
 # Norundria Skins — plan projektu
 
-> **Status:** Fazy 1–7, skrót klawiszowy, migracja świata, edytor HD z autozapisem, grupy osób w galerii, konto na komputerze, migracja w galerii, aktualizacja programu z galerii, naprawa klonów, przebarwianie w edytorze, zamykanie programu z galerii, zakładka „Poradnik”, zabezpieczenia z przeglądu bezpieczeństwa i nick wpisywany raz zbudowane; pierwsze wydanie (1.0.0) opublikowane; test w grze (Faza 0) czeka na właściciela · **Wersja planu:** 1.16 · **Data:** 2026-12-17
+> **Status:** Fazy 1–7, skrót klawiszowy, migracja świata, edytor HD z autozapisem, grupy osób w galerii, konto na komputerze, migracja w galerii, aktualizacja programu z galerii, naprawa klonów, przebarwianie w edytorze, zamykanie programu z galerii, zakładka „Poradnik”, zabezpieczenia z przeglądu bezpieczeństwa, nick wpisywany raz i skiny mobów zbudowane; pierwsze wydanie (1.0.0) opublikowane; test w grze (Faza 0) czeka na właściciela · **Wersja planu:** 1.17 · **Data:** 2026-12-22
 > **Repozytorium skinów:** [mikoslaf/Norundria_skins](https://github.com/mikoslaf/Norundria_skins)
 > **Powiązane pliki:** [PORADNIK.md](PORADNIK.md) (dla użytkowników) · [.env.example](.env.example) (wzór ustawień)
 
 Ten dokument opisuje, **co** budujemy, **jak** to działa i **w jakiej kolejności** powstaje. Otwarte pytania są w [rozdziale 18](#18-decyzje-i-otwarte-pytania).
+
+## Co się zmieniło w wersji 1.17 (skiny mobów, wydanie programu 1.1.0)
+
+| Temat | Jak jest zbudowane |
+|---|---|
+| Cel | skiny mobów (świnia, pająk, koń…): program sam rozpoznaje model albo daje go wybrać, a galeria pokazuje skin w 3D na tym modelu. Edytor działa jak przy zwykłych skinach |
+| Test w grze | CustomNPC 1.16.5 bierze z linku tylko tekstury 1:1 i 2:1, a na modelu moba każdą prostokątną zamienia na układ gracza 64×64 (`ImageDownloadAlt.parseUserSkin` z `fix64`), więc tekstura 2:1 się rozsypuje. Ta sama tekstura rozciągnięta w pionie do kwadratu wygląda dobrze, bo uv modeli są względne. Sprawdzone w grze na 12 modelach; tekstury kwadratowe (koń, zombie, osadnik) działają bez zmian |
+| Modele | `web/static/mob-models.json`: 16 modeli (świnia, krowa, owca, wilk, koń, hoglin, pająk, zombie, topielec, szkielet, creeper, rybik, endermit, osadnik, szlam, szlam z CustomNPC) z częściami jak w grze (MCP 1.16.5: punkt obrotu, obrót, prostopadłościany z uv, lustro, powiększenie, warstwy do ukrycia), identyfikatorami z CustomNPC (np. `minecraft:cave_spider` → pająk) i polskimi nazwami. Czyta go Python (`mobs.py`: wykrywanie, miniatury) i strona (`js/mob-models.js`: 3D); test pilnuje, że obie strony budują te same bryły |
+| Zapis | pole `entity` w metadanych (5.3): model moba albo pusty napis dla gracza. Teksturę moba 2:1 program zapisuje jako kwadrat (każdy wiersz dwa razy) i ostrzega o tym; id liczy z kwadratu |
+| Wykrywanie | po zamalowanych pikselach: dla każdego modelu precyzja (ile zamalowanego leży na jego ścianach) razy pokrycie (ile jego ścian jest zamalowanych); u gracza warstwa zewnętrzna może zastąpić wewnętrzną. Mob wygrywa przy wyniku ≥ 0,75 i o co najmniej 0,1 lepszym od gracza, bo zła decyzja rozciągnęłaby skin gracza. Zombie i topielec mają układ gracza, więc trzeba je wybrać. Na teksturach z gry: wszystkie moby i gracze dobrze; z galerii 169 skinów graczy zostaje graczami, a 4 skiny mobów są rozpoznane |
+| Wybór modelu | strona „Dodaj skin”: lista „Model” (wykryj sam, gracz klasyczny lub smukły, moby) i napis, co program rozpoznał; edytor: ta sama lista w okienku „Zapisz…”. Skrót Ctrl+Alt+V i konsola rozpoznają same, bez nowych pytań; konsola pisze, jaki wyszedł model |
+| Migracja | model z pliku NPC (`NpcModelData.EntityName`, w klonach i w świecie). NPC-mob ze skinem gracza (np. rybik ze skinem barmana) zostaje skinem gracza; model z innego moda zostaje zapisany taki, jaki jest |
+| Stare skiny | ich pliki nie mają pola `entity`, a zmienić ich nie wolno, więc model zgaduje program przy wyświetlaniu (raz na plik; zapamiętane w `data/cache/moby.json` razem z wersją wykrywania). Galeria dopisuje „rozpoznany przez program” |
+| Galeria | znaczek z nazwą moba na karcie, wiersz „Model” z liczbami, szukanie po nazwie moba, miniatury mobów z ukosa (rasteryzer w Pillow, 300×240), model spoza programu jako tekstura w pikselach |
+| Podgląd 3D | three.js z paczki skinview3d: bryły z `mob-models.json`, ruch nóg, warstwy do ukrycia, uwaga o tym, co gra dokłada sama (wełna owcy, strój osadnika, oczy pająka, galareta szlamu); „Pokaż na modelu” na stronie skina (sam podgląd); model spoza programu jako płaski obrazek |
+| Edytor | dla moba bez „Maluj tylko”, Lustra i konwersji do 64×64; rozdzielczości to wielokrotności tekstury modelu; model moba w podglądzie, w szkicu i w zapisie |
+| Odłożone | poprawianie modelu skinów już w repo (Q5) i modele mobów z innych modów |
+| Testy | pytest (`tests/test_mobs.py`: modele, wykrywanie na sztucznych teksturach, zapis, metadane, migracja, miniatury, API, zgadywanie starych skinów), Node (`tests/js/mobs.test.mjs`), Edge (galeria, strona skina, dodawanie, edytor: 37 sprawdzeń) |
 
 ## Co się zmieniło w wersji 1.16 (nick wpisywany raz)
 
@@ -398,6 +416,7 @@ Metadane zapisujemy w bloku `iTXt` o kluczu `norundria` jako JSON w UTF-8. Zwyk�
 }
 ```
 
+- `entity` (od wersji programu 1.1.0): model moba w CustomNPC, czyli `NpcModelData.EntityName`, np. `minecraft:pig`; pusty napis to skin gracza. Skiny sprzed tej wersji nie mają tego pola: ich model zgaduje program przy wyświetlaniu (wersja planu 1.17). Skin moba ma `model` równe `unknown`.
 - `model` przyjmuje wartości `classic` (ręce 4 px), `slim` (3 px) albo `unknown`. Wykrywamy go automatycznie po przezroczystości pikseli, których model smukły nie używa (prawa ręka x = 50–51 i 54–55, lewa x = 42–43 i 46–47). To ta sama heurystyka, której używa skinview3d.
 - `source.type` przyjmuje wartości:
   - `url`: skin z linku;
@@ -413,6 +432,7 @@ Metadane zapisujemy w bloku `iTXt` o kluczu `norundria` jako JSON w UTF-8. Zwyk�
 
 - **Zapis:** PNG RGBA 8-bit z naszym blokiem metadanych. Inne bloki (EXIF, cudze teksty) usuwamy. WebP, JPEG, GIF i BMP konwertujemy do PNG. Przy JPEG wyświetlamy ostrzeżenie o stratnej jakości.
 - **Przyjmowane bez pytań** są wszystkie typowe skiny: szerokość W = 64, 128, 256, 512 lub 1024 i wysokość W albo W/2. To obejmuje 64×64, 64×32 i HD.
+- **Tekstury mobów 2:1** (np. świnia 64×32) zapisujemy rozciągnięte w pionie do kwadratu, bo CustomNPC na modelu moba psuje każdą prostokątną teksturę (wersja planu 1.17).
 - **Inne wymiary**, np. tekstura innego modelu, przechodzą po potwierdzeniu. Konsola pyta „Wysłać mimo to? [t/N]”, strona pokazuje okno z pytaniem.
 - **Odrzucamy:** animacje, obrazy szersze lub wyższe niż 2048 px i pliki skina (gotowy PNG) większe niż **2 000 000 bajtów**. Źródło z linku może mieć do 5 MB, bo po zamianie na PNG zwykle maleje.
 - **Dlaczego 2 000 000 bajtów?** Tyle przyjmuje CustomNPC 1.16.5 na serwerze. Sprawdziliśmy to w kodzie klasy `ImageDownloadAlt`: skin z linku jest pobierany tylko przy kodzie 200 i `Content-Type: image/png`, a poza grą jednoosobową tylko wtedy, gdy `Content-Length` nie przekracza 2 000 000. Większy plik nie pokaże się w grze, a NPC zostanie bez skina. Przekroczyć go może tylko HD o szerokości 1024 (512×512 to najwyżej ~1,05 MB nawet bez kompresji). Zmierzone: skin 64×64 powiększony do 1024×1024 ma ~26 KB, gładki gradient na całej teksturze 1024×1024 ~126 KB, a 1024×1024 losowych pikseli 4,2 MB.
@@ -1165,11 +1185,14 @@ Przy kolejnych uruchomieniach konsola jest gotowa po około sekundzie. Nie ma me
 | Przebarwianie | narzędzie w edytorze (wersja 1.12): klik w kolor zaznacza grupę odcieni, nowy kolor dostaje dokładnie kliknięty odcień, reszta przesuwa się o tyle samo; pędzel i „Maluj tylko” ograniczają miejsce; do „Zastosuj” tylko podgląd |
 | Kolory frakcji | na tym komputerze (`data/kolory_frakcji.json`), nie w repo skinów; wspólne dla wszystkich skinów w edytorze |
 | Aktualizacja programu | przyciskiem w galerii, z najnowszego wydania na GitHubie (ta sama paczka co do ręcznego pobrania); podmiana tylko zmienionych plików, z kopią, i ponowne uruchomienie programu (wersja 1.10) |
+| Skiny mobów | model rozpoznaje program albo wybiera osoba; tekstury 2:1 zapisane jako kwadrat; edytor bez osobnych narzędzi dla mobów (wersja 1.17) |
+| Moby z innych modów | na razie płaski obrazek w galerii; model zapisany taki, jaki jest |
 
 **Otwarte** (program jest zbudowany według rekomendacji; każdą można jeszcze zmienić)
 
 | # | Pytanie | Przyjęte |
 |---|---|---|
+| Q5 | Poprawianie modelu skinów, które już są w repo (np. zły wynik zgadywania)? Pliku zmienić nie wolno, ale mógłby to zrobić osobny znacznik, np. `skins/.model/<id>-<n>.json` | **później:** na razie strona skina pokazuje go na innym modelu („Pokaż na modelu”), a nowy skin z poprawionym modelem da się dodać z edytora |
 | Q4 | Domyślny styl linku: `raw` (~103 znaki) czy niezniszczalny `commit` (~139)? | **rozstrzygnięte (2026-12-16):** `commit`, bo podmiana pliku w repo nie zmienia wtedy skinów NPC. Faza 0 sprawdzi jeszcze, czy pole w CustomNPC przyjmuje 139 znaków; jeśli nie, `LINK_STYLE=raw` |
 
 ---

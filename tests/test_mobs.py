@@ -4,6 +4,8 @@ import base64
 import io
 import json
 import random
+import shutil
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -14,6 +16,7 @@ from PIL import Image
 
 from norundria_skins import imaging, metadata, migrate, mobs, world
 from norundria_skins.app import App
+from norundria_skins.catalog import Catalog
 from norundria_skins.cli import model_text
 from norundria_skins.uploader import UploadError
 from norundria_skins.web import thumbnails
@@ -150,6 +153,25 @@ def test_mob_stands_on_the_ground_and_looks_forward():
     assert snout and min(z for _, _, z in snout[0].points) > 10  # głowa jest z przodu, w stronę +z
 
 
+@pytest.mark.skipif(shutil.which("node") is None, reason="brak Node.js (potrzebny tylko do testów)")
+def test_page_and_thumbnails_build_the_same_models():
+    """Podgląd 3D na stronie (mob-models.js) i miniatury (mobs.py) czytają mob-models.json tak samo."""
+    script = ("import { readFileSync } from 'node:fs'; import { index, modelBounds } from './mob-models.js';"
+              "const data = JSON.parse(readFileSync('../mob-models.json', 'utf8'));"
+              "console.log(JSON.stringify(index(data).models.map((model) => [model.id, modelBounds(model)])));")
+    result = subprocess.run([shutil.which("node"), "--input-type=module", "-e", script], capture_output=True,
+                            text=True, encoding="utf-8", timeout=60, cwd=mobs.STATIC / "js")
+    assert result.returncode == 0, result.stderr
+    page = dict(json.loads(result.stdout))
+    assert page.keys() == MODELS.keys()
+    for model_id, model in MODELS.items():
+        points = [point for quad in mobs.world_quads(model) for point in quad.points]
+        lowest = [min(point[axis] for point in points) for axis in range(3)]
+        highest = [max(point[axis] for point in points) for axis in range(3)]
+        bounds = page[model_id]
+        assert bounds["min"] == pytest.approx(lowest) and bounds["max"] == pytest.approx(highest), model_id
+
+
 def test_hidden_parts_are_left_out_of_the_view():
     assert len(mobs.world_quads(MODELS["slime"])) == 4 * 6  # zewnętrzną galaretę rysuje gra
     assert all(not quad.translucent for quad in mobs.world_quads(MODELS["slime"]))
@@ -161,9 +183,9 @@ def test_hidden_parts_are_left_out_of_the_view():
 def test_metadata_keeps_only_a_valid_entity():
     image = make_image()
     assert metadata.read_metadata(metadata.encode_png(image, {"entity": "minecraft:cow"}))["entity"] == "minecraft:cow"
-    for wrong in ("<b>", "customnpcs:customnpc", 7):
+    for wrong in ("<b>", "customnpcs:customnpc", 7, ""):
         assert metadata.read_metadata(metadata.encode_png(image, {"entity": wrong}))["entity"] == ""
-    assert metadata.read_metadata(metadata.encode_png(image, {}))["entity"] == ""
+    assert "entity" not in metadata.read_metadata(metadata.encode_png(image, {}))  # skin sprzed skinów mobów
 
 
 def test_mob_texture_is_stretched_for_the_game(uploader):
@@ -183,7 +205,9 @@ def test_chosen_model_wins_over_detection(uploader):
     texture = encode(mob_texture("pig"))
     player = uploader.prepare(texture, entity="")
     assert player.entity == "" and (player.width, player.height) == (64, 32) and player.model == "classic"
-    assert "entity" not in json.loads(Image.open(io.BytesIO(player.png)).text["norundria"])
+    assert json.loads(Image.open(io.BytesIO(player.png)).text["norundria"])["entity"] == ""  # wybór zapisany
+    again = uploader.prepare(player.png)  # dodany ponownie z galerii: dalej skin gracza, bez zgadywania
+    assert again.entity == "" and not again.detected and again.digest == player.digest
     cow = uploader.prepare(make_skin(1), entity="minecraft:cow")
     assert cow.entity == "minecraft:cow" and not cow.detected and (cow.width, cow.height) == (64, 64)
     alex = uploader.prepare(make_skin(1), entity="customnpcs:customnpcalex")
@@ -197,6 +221,56 @@ def test_upload_result_and_console_line(uploader):
     assert result.entity == "minecraft:spider" and result.skin.meta["entity"] == "minecraft:spider"
     assert model_text(result) == "model moba Pająk (minecraft:spider), rozpoznany sam"
     assert model_text(uploader.add(lambda: make_skin(2))) == "model klasyczny"
+
+
+def old_skin(store, image: Image.Image, name: str) -> str:
+    """Skin dodany do repo, zanim program znał moby: metadane bez pola entity. Zwraca ścieżkę."""
+    path = f"skins/npc/{name}--{imaging.pixel_hash(image)[:12]}.png"
+    store.files[path] = metadata.encode_png(image, {"name": name, "model": "unknown"})
+    return path
+
+
+def test_old_skins_get_their_model_guessed_once(uploader, store, settings, monkeypatch):
+    old_skin(store, mob_texture("horse"), "kon")
+    old_skin(store, player_texture(), "gracz")
+    store.files["skins/npc/bez-metadanych--0123456789ab.png"] = encode(mob_texture("wolf", seed=3))
+    catalog = uploader.catalog
+    catalog.refresh()
+    catalog.load_details(catalog.skins())
+    found = {skin.slug: skin for skin in catalog.skins()}
+    assert (found["kon"].entity, found["kon"].guessed) == ("minecraft:horse", True)
+    assert (found["gracz"].entity, found["gracz"].guessed) == ("", False)
+    assert found["bez-metadanych"].entity == "minecraft:wolf" and found["bez-metadanych"].guessed
+    added = uploader.add(lambda: encode(mob_texture("horse", seed=1)), name="Nowy koń")
+    assert added.skin.entity == "minecraft:horse" and not added.skin.guessed  # nowy skin mówi to sam
+    saved = json.loads((catalog.cache_dir / "moby.json").read_text(encoding="utf-8"))
+    assert saved["version"] == mobs.detection_version() and sorted(saved["guesses"].values()) == [
+        "", "minecraft:horse", "minecraft:wolf"]
+
+    monkeypatch.setattr(mobs, "detect", lambda image: pytest.fail("wynik powinien być zapamiętany"))
+    store._seen = None  # następne uruchomienie programu: nowa lista z GitHuba
+    fresh = Catalog(store, settings.data_dir)
+    fresh.refresh()
+    fresh.load_details(fresh.skins())
+    assert {skin.slug: skin.entity for skin in fresh.skins()}["kon"] == "minecraft:horse"
+
+
+def test_guesses_are_counted_again_after_detection_changes(uploader, store, monkeypatch):
+    old_skin(store, mob_texture("pig"), "swinia")
+    uploader.catalog.refresh()
+    uploader.catalog.load_details(uploader.catalog.skins())
+    cache = uploader.catalog.cache_dir / "moby.json"
+    saved = json.loads(cache.read_text(encoding="utf-8"))
+    cache.write_text(json.dumps({**saved, "version": "stara"}), encoding="utf-8")
+    calls = []
+    monkeypatch.setattr(mobs, "detect", lambda image: calls.append(1) or "minecraft:cow")
+    store._seen = None
+    fresh = Catalog(store, uploader.catalog.cache_dir.parent)
+    fresh.refresh()
+    fresh.load_details(fresh.skins())
+    assert calls == [1] and fresh.skins()[0].entity == "minecraft:cow"
+    cache.write_text("{zepsuty", encoding="utf-8")
+    assert Catalog(store, uploader.catalog.cache_dir.parent)._read_guesses() == {}
 
 
 # ---------------------------------------------------------------- migracja
@@ -261,8 +335,12 @@ def test_mob_thumbnail():
     assert image.size == thumbnails.MOB_SIZE
     alpha = image.getchannel("A")
     assert alpha.getextrema() == (0, 255) and alpha.getpixel((0, 0)) == 0  # mob na przezroczystym tle
-    flat = Image.open(io.BytesIO(thumbnails.mob_view(encode(make_image()), "betteranimalsplus:nautilus")))
-    assert flat.size == (64, 64)  # model, którego program nie zna: sama tekstura
+    texture = make_image()
+    flat = Image.open(io.BytesIO(thumbnails.mob_view(encode(texture), "betteranimalsplus:nautilus")))
+    assert flat.size == (192, 192)  # model, którego program nie zna: sama tekstura, piksel na 3×3
+    assert flat.convert("RGBA").resize((64, 64), Image.Resampling.NEAREST).tobytes() == texture.tobytes()
+    big = Image.open(io.BytesIO(thumbnails.mob_view(encode(make_image(512, 256)), "betteranimalsplus:nautilus")))
+    assert big.size == (300, 150)
 
 
 CLIENT = {"X-Requested-With": "norundria"}
@@ -275,7 +353,8 @@ def client(settings, store, uploader):
                       raise_server_exceptions=False)
 
 
-def test_gallery_api_for_mob_skins(client):
+def test_gallery_api_for_mob_skins(client, store):
+    old = old_skin(store, mob_texture("spider"), "pajak")  # z repo sprzed skinów mobów
     pig = encode(mob_texture("pig"))
     preview = client.post("/api/preview/file", files={"file": ("swinia.png", pig, "image/png")}, headers=CLIENT)
     assert preview.status_code == 200 and preview.json()["entity"] == "minecraft:pig"
@@ -288,6 +367,11 @@ def test_gallery_api_for_mob_skins(client):
     assert listed[added["id"]]["entity"] == "minecraft:pig" and listed[player["id"]]["entity"] == ""
     assert (listed[added["id"]]["width"], listed[added["id"]]["height"]) == (64, 64)
     thumb = client.get(f"/api/skins/{added['id']}/thumb.png", headers=CLIENT)
+    assert Image.open(io.BytesIO(thumb.content)).size == thumbnails.MOB_SIZE
+    assert listed[added["id"]]["guessed"] is False
+    spider = next(skin for skin in listed.values() if skin["name"] == "pajak")
+    assert spider["entity"] == "minecraft:spider" and spider["guessed"] is True and old.endswith(spider["id"] + ".png")
+    thumb = client.get(f"/api/skins/{spider['id']}/thumb.png", headers=CLIENT)
     assert Image.open(io.BytesIO(thumb.content)).size == thumbnails.MOB_SIZE
     chosen = client.post("/api/import/pixels", headers=CLIENT, json={
         "width": 64, "height": 64, "name": "Krówka", "entity": "minecraft:cow",

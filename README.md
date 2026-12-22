@@ -9,6 +9,7 @@ zasada **tylko dodawanie**: niczego nie da się podmienić, a usunięte pliki s�
 ## Co potrafi
 
 - **Galeria w przeglądarce** (główna część, tylko na tym komputerze): skiny pogrupowane po osobach, podgląd 3D, dodawanie, edytor skinów (także HD), narzędzia. Otwiera się dwuklikiem, bez czarnego okna.
+- **Skiny mobów** (świnia, pająk, koń…): program sam rozpoznaje model albo daje go wybrać, galeria pokazuje skin w 3D na modelu moba, a tekstury 2:1 zapisuje jako kwadrat, bo tylko taki CustomNPC dobrze pokazuje na mobie.
 - **Przebarwianie w edytorze:** klik w kolor zaznacza go z odcieniami (albo grupę z listy), a nowy kolor zmienia całą część stroju z zachowanym cieniowaniem; pędzel i „Maluj tylko” ograniczają miejsce, a kolory frakcji pod nazwą (np. „Granat straży”) dają ten sam odcień wszystkim NPC frakcji.
 - **Migracja NPC** (w galerii: Narzędzia, w konsoli: `:migruj`): hurtowa zamiana starych linków w plikach klonów CustomNPC i u NPC postawionych w świecie, z kopią, raportem i listą zmienionych plików do wgrania na serwer.
 - **Naprawa klonów** (w galerii: Narzędzia): klony z Mob Clonera, po których postawieniu NPC znika (wraca tam, gdzie go sklonowano, przez opcję `fix_mc-2025` moda RandomPatches). Program usuwa z nich zapamiętany obrys `BoundingBox`, bajt w bajt i z kopią folderu.

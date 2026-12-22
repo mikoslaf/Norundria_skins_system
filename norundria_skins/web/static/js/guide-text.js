@@ -66,6 +66,25 @@ export const GUIDE = [
         ],
       },
       {
+        id: "moby",
+        title: "Skiny mobów: świnie, pająki, konie…",
+        body: [
+          "Program sam rozpoznaje, czy obrazek to skin gracza, czy moba, np. świni albo pająka. W galerii skin moba ma pod nazwą znaczek z nazwą moba i pokazuje się w 3D na jego modelu.",
+          { steps: [
+            "Dodaj skin moba tak jak każdy inny: przez [Dodaj skin](#/add), skrótem [[Ctrl+Alt+V]] albo w konsoli.",
+            "Na stronie [Dodaj skin](#/add) przed wysłaniem zobaczysz, co program rozpoznał. Pomylił się? Wybierz model z listy **Model**.",
+            "W grze ustaw NPC ten sam model moba i wklej link przy skinie jak zwykle.",
+          ] },
+          { list: [
+            "Tekstury mobów są często dwa razy szersze niż wyższe. Program zapisuje je jako kwadrat (każdy wiersz dwa razy), bo CustomNPC psuje prostokątne tekstury mobów. W grze wygląda to tak samo.",
+            "Niektóre rzeczy gra dokłada sama: wełnę owcy, strój osadnika, świecące oczy pająka, zieloną galaretę szlamu. Podgląd mówi o tym pod spodem.",
+            "Zombie, posucha i topielca program bierze za skin gracza, bo mają ten sam układ tekstury. Wybierz dla nich model z listy.",
+            "Skiny dodane przed tą wersją program rozpoznaje sam przy wyświetlaniu. **Pokaż na modelu** pod podglądem pokaże skin na innym modelu, gdy program się pomylił.",
+          ] },
+          { note: "Moba z innego moda galeria pokazuje jako płaski obrazek, bo program nie zna jego modelu." },
+        ],
+      },
+      {
         id: "podglad",
         title: "Podgląd skina w 3D",
         body: [
@@ -100,6 +119,7 @@ export const GUIDE = [
             ["[[Ctrl+Z]] / [[Ctrl+Y]]", "cofa albo powtarza zmianę"],
           ] },
           "Kółko myszy przybliża teksturę, a spacja z przeciąganiem myszy ją przesuwa.",
+          "Skin moba edytujesz tak samo, tylko bez **Maluj tylko** i **Lustra**, bo te są dla części ciała gracza.",
           { note: "Praca zapisuje się sama co chwilę. Gdy zamkniesz kartę albo program, nic nie przepadnie: w galerii zobaczysz ramkę **Niedokończone szkice** z przyciskiem **Dokończ**." },
         ],
       },
@@ -211,6 +231,7 @@ export const GUIDE = [
         "Zamknij okno. Skin może pojawić się po kilku sekundach.",
       ] },
       "Skiny HD wklejasz tak samo. Postać w grze ma ten sam rozmiar, tylko więcej szczegółów.",
+      "Skin moba (np. świni) też wklejasz tak samo, ale NPC musi mieć w wyglądzie ten sam model moba. Jaki, widać na znaczku pod nazwą skina w galerii.",
       "Link kończy się na `.png`. Jeśli pole w grze ucina jego końcówkę, poproś administratora o ustawienie krótszych linków (`LINK_STYLE=raw`).",
     ],
   },
@@ -229,6 +250,7 @@ export const GUIDE = [
         ["Wysłany skin ma błąd", "skina nie da się usunąć. Popraw go w edytorze i zapisz jako nowy, a pomyłkę schowaj przyciskiem **Ukryj w galerii**"],
         ["Skiny są pod złym nickiem", "zostaną w tej grupie: dodanych skinów nie da się zmienić"],
         ["NPC postawiony z klonu znika", "użyj **Naprawy klonów** w [Narzędziach](#/tools) i postaw NPC jeszcze raz"],
+        ["Skin moba w grze wygląda na „rozsypany”", "sprawdź, czy NPC ma ten sam model moba co znaczek pod skinem w galerii. Skin bez znaczka dodaj jeszcze raz z modelem moba wybranym z listy **Model**"],
         ["Nie widać powiadomień", "Windows wycisza je np. w grze na pełnym ekranie. Link i tak jest w schowku"],
       ] },
       { note: "Nie wiesz, co dalej? Zrób zrzut komunikatu i pokaż go administratorowi. Nigdy nie pokazuj nikomu swojego klucza." },

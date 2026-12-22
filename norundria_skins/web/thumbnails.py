@@ -119,10 +119,14 @@ def _scene(model_id: str) -> tuple[list[tuple], tuple[float, float, float, float
 
 
 def mob_view(png: bytes, entity: str) -> bytes:
-    """Mob z ukosa, oświetlony jak w grze. Model, którego program nie zna: sama tekstura."""
+    """Mob z ukosa, oświetlony jak w grze. Model, którego program nie zna: sama tekstura, w pikselach
+    powiększona do rozmiaru miniatur mobów (całe razy) albo zmniejszona, gdy jest większa."""
     image = _open(png)
     model = mobs.model_for(entity)
     if model is None:
+        times = min(MOB_SIZE[0] // image.width, MOB_SIZE[1] // image.height)
+        if times > 1:
+            image = image.resize((image.width * times, image.height * times), Image.Resampling.NEAREST)
         image.thumbnail(MOB_SIZE, Image.Resampling.NEAREST)
         return _png(image)
     faces, (left, top, right, bottom) = _scene(model.id)

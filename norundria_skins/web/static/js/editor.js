@@ -2,9 +2,11 @@
 // Oryginał w repozytorium nigdy się nie zmienia — zapis zawsze tworzy nowy plik.
 // Szkic zapisuje się sam na dysku i w przeglądarce (drafts.js), więc praca przetrwa awarię.
 // Przebarwianie (zmiana całej grupy kolorów z zachowaniem cieniowania) jest w recolor-tool.js.
+// Skin moba edytuje się tak samo, tylko bez narzędzi części ciała gracza (Maluj tylko, Lustro, konwersja).
 import { get, postJson } from "./api.js";
 import { DraftSaver, loadDraft } from "./drafts.js";
 import { FactionStore, factionView } from "./factions.js";
+import { loadMobModels } from "./mob-models.js";
 import {
   History, PixelBuffer, Stroke, alphaOf, brush, brushCorner, fill, fromBase64, fromHex, line, palette, rescale,
   toBase64, toHex, toModern,
@@ -19,6 +21,8 @@ import { viewerPanel } from "./viewer.js";
 const TOOLS = [["pencil", "Ołówek", "b"], ["eraser", "Gumka", "e"], ["fill", "Wiadro", "g"], ["picker", "Pipeta", "i"],
   ["recolor", "Przebarwianie", "k"]];
 const COLOURS_KEY = "norundria:kolory";
+const MOB = "mob:"; // wartość listy „Model” dla moba: mob:minecraft:pig
+const NO_PARTS = { parts: [] }; // tekstura moba: bez podziału na części ciała gracza
 const MAX_ZOOM = 64;
 // Pipeta przy kursorze (Unicode nie ma takiej emotki): czubek w stronę kursora, w rurce kolor spod kursora.
 const PIPETTE_ICON = '<svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true">'
@@ -38,17 +42,20 @@ function stored(key) {
 
 export async function editorView(root, skinId, status) {
   root.replaceChildren(h("p", { class: "muted" }, "Ładuję…"));
-  const [skin, raw, folderInfo, table, draft, factions] = await Promise.all([
+  const [skin, raw, folderInfo, table, draft, factions, mobs] = await Promise.all([
     get(`/api/skins/${skinId}`), get(`/api/skins/${skinId}/pixels`), get("/api/folders"),
-    get("/static/skin-layout.json"), loadDraft(skinId), FactionStore.load()]);
+    get("/static/skin-layout.json"), loadDraft(skinId), FactionStore.load(), loadMobModels().catch(() => null)]);
 
   const original = new PixelBuffer(raw.width, raw.height, fromBase64(raw.data));
   const originalModel = skin.model === "slim" ? "slim" : "classic";
+  const originalEntity = skin.entity || "";
   const defaultName = `${skin.name} (kopia)`.slice(0, 60);
 
   let buffer = draft ? new PixelBuffer(draft.width, draft.height, draft.data) : original.clone();
   let model = draft?.model === "slim" ? "slim" : draft?.model === "classic" ? "classic" : originalModel;
-  let layout = buildLayout(table, buffer.width, buffer.height, model);
+  let entity = draft ? draft.entity ?? originalEntity : originalEntity; // model moba w CustomNPC, pusty: gracz
+  const makeLayout = () => buildLayout(entity ? NO_PARTS : table, buffer.width, buffer.height, model);
+  let layout = makeLayout();
   const history = new History();
   const selection = { part: "", face: "", layer: "" };
   let tool = "pencil";
@@ -113,7 +120,11 @@ export async function editorView(root, skinId, status) {
   const nameInput = h("input", { maxLength: 60, required: true, value: draft?.name ?? defaultName, oninput: () => saver.touch() });
   const folderInput = h("input", { value: draft?.folder ?? (skin.folder || folderInfo.default), list: "editor-folders", oninput: () => saver.touch() });
   const modelSelect = h("select", { onchange: () => setModel(modelSelect.value) },
-    h("option", { value: "classic" }, "Klasyczny (Steve)"), h("option", { value: "slim" }, "Smukły (Alex)"));
+    h("optgroup", { label: "Gracz" }, h("option", { value: "classic" }, "Klasyczny (Steve)"),
+      h("option", { value: "slim" }, "Smukły (Alex)")),
+    mobs && h("optgroup", { label: "Mob (model w CustomNPC)" }, mobs.entities().map(({ entity: id, name }) =>
+      h("option", { value: MOB + id, title: id }, name))),
+    entity && !mobs?.modelFor(entity) && h("option", { value: MOB + entity }, entity)); // model spoza programu
   const sizeSelect = h("select", { title: "Większa rozdzielczość to drobniejsze szczegóły", onchange: () => resize(Number(sizeSelect.value)) });
   const saveButton = h("button", { type: "submit", class: "primary", disabled: !status.can_write }, "Zapisz jako nowy skin");
   const openSaveButton = h("button", {
@@ -152,8 +163,8 @@ export async function editorView(root, skinId, status) {
 
   const saver = new DraftSaver({
     id: skin.id,
-    snapshot: (at) => (buffer.equals(original) && model === originalModel ? null : {
-      id: skin.id, width: buffer.width, height: buffer.height, model, name: nameInput.value,
+    snapshot: (at) => (buffer.equals(original) && model === originalModel && entity === originalEntity ? null : {
+      id: skin.id, width: buffer.width, height: buffer.height, model, entity, name: nameInput.value,
       folder: folderInput.value, at, data: buffer.bytes.slice(),
     }),
     report: showDraftState,
@@ -248,7 +259,7 @@ export async function editorView(root, skinId, status) {
       context.strokeStyle = color;
       context.stroke();
     };
-    const scale = scaleOf(buffer.width, buffer.height);
+    const scale = pixelScale();
     if (gridBox.checked && zoom >= 8) grid(1, "rgba(255, 255, 255, .09)");
     if (gridBox.checked && scale > 1 && zoom * scale >= 8) grid(scale, "rgba(255, 255, 255, .2)"); // piksele skina 64×64
     for (const region of layout.regions) {
@@ -286,7 +297,7 @@ export async function editorView(root, skinId, status) {
   function refreshPreview() {
     previewTimer ??= setTimeout(() => {
       previewTimer = null;
-      viewer.load(recolor.previewTexture() || texture, model);
+      viewer.load(recolor.previewTexture() || texture, model, entity);
     }, 100);
   }
 
@@ -340,10 +351,24 @@ export async function editorView(root, skinId, status) {
     } catch { /* brak miejsca: ostatnie kolory nie są ważne */ }
   }
 
+  /** Rozdzielczości tekstury moba: wielokrotności szerokości tekstury jego modelu (np. 64, 128, …, 1024). */
+  function mobSizes() {
+    const base = mobs?.modelFor(entity)?.texture[0];
+    const sides = base ? [1, 2, 4, 8, 16].map((times) => base * times).filter((side) => side <= 1024) : [];
+    return sides.includes(buffer.width) ? sides.map((side) => [side, (side * buffer.height) / buffer.width]) : [];
+  }
+
+  /** Ile pikseli tekstury to jeden piksel zwykłej tekstury: skina 64×64 albo tekstury modelu moba. */
+  function pixelScale() {
+    if (!entity) return scaleOf(buffer.width, buffer.height);
+    const sizes = mobSizes();
+    return sizes.length ? buffer.width / sizes[0][0] : 1;
+  }
+
   /** Dopasowuje przyciski do wymiarów i modelu bieżącego obrazu. */
   function syncLayout() {
-    layout = buildLayout(table, buffer.width, buffer.height, model);
-    const standard = isStandard(buffer.width, buffer.height);
+    layout = makeLayout();
+    const standard = !entity && isStandard(buffer.width, buffer.height); // części ciała: tylko skin gracza
     const legacy = standard && buffer.width !== buffer.height;
     for (const option of partSelect.options) {
       const parts = option.value.split(",");
@@ -354,28 +379,31 @@ export async function editorView(root, skinId, status) {
     if (!standard) {
       mirrored = false;
       mirrorButton.classList.remove("active");
+      for (const select of [partSelect, faceSelect, layerSelect]) selection[select.dataset.select] = select.value = "";
     }
-    modelSelect.value = legacy ? "classic" : model;
-    modelSelect.disabled = legacy;
+    modelSelect.value = entity ? MOB + entity : legacy ? "classic" : model;
+    modelSelect.querySelector('option[value="slim"]').disabled = legacy; // 64×32 to zawsze model klasyczny
     convertButton.hidden = !legacy;
     convertButton.textContent = `Konwertuj do ${sizeLabel(buffer.width, buffer.width)}`;
 
-    const sizes = standardSizes(buffer.width, buffer.height);
+    const sizes = entity ? mobSizes() : standardSizes(buffer.width, buffer.height);
     sizeSelect.replaceChildren(...(sizes.length ? sizes : [[buffer.width, buffer.height]]).map(([across, down]) =>
-      h("option", { value: across }, across === 64 ? `${across}×${down} (zwykły)` : sizeLabel(across, down))));
+      h("option", { value: across }, across === (sizes[0]?.[0] ?? 64) ? `${across}×${down} (zwykły)` : sizeLabel(across, down))));
     sizeSelect.value = String(buffer.width);
     sizeSelect.disabled = !sizes.length;
 
-    const scale = scaleOf(buffer.width, buffer.height);
+    const scale = pixelScale();
     const brushes = [];
     for (let size = 1; size <= scale; size *= 2) brushes.push(size);
     brushSelect.replaceChildren(...brushes.map((size) => h("option", { value: size }, `${size} px`)));
-    brushSelect.title = `Grubość ołówka i gumki (klawisze [ i ]). ${scale} px to jeden piksel zwykłego skina 64×64.`;
+    brushSelect.title = `Grubość ołówka i gumki (klawisze [ i ]). ${scale} px to jeden piksel `
+      + (entity && sizes.length ? `zwykłej tekstury tego moba (${sizeLabel(...sizes[0])}).` : "zwykłego skina 64×64.");
     setBrush(Math.min(brushSize, scale));
     brushLabel.hidden = scale === 1;
 
     sizeInfo.textContent = `Wymiary: ${sizeLabel(buffer.width, buffer.height)}.`
-      + (standard ? "" : " Nietypowe wymiary: bez podziału na części i bez podglądu 3D.");
+      + (entity ? ` Skin moba (${mobs?.entityName(entity) || entity}): bez podziału na części ciała i bez lustra.`
+        : standard ? "" : " Nietypowe wymiary: bez podziału na części i bez podglądu 3D.");
     recolor.imageChanged(); // inny układ części (model, wymiary)
   }
 
@@ -392,11 +420,15 @@ export async function editorView(root, skinId, status) {
     saver.touch();
   }
 
+  /** next: "classic", "slim" albo "mob:<model z CustomNPC>" (z listy w zapisie albo z podglądu 3D). */
   function setModel(next) {
-    if (next === model) return;
-    model = next;
+    const nextEntity = next.startsWith(MOB) ? next.slice(MOB.length) : "";
+    const nextModel = nextEntity ? model : next;
+    if (nextModel === model && nextEntity === entity) return;
+    model = nextModel;
+    entity = nextEntity;
     syncLayout();
-    viewer.load(texture, model);
+    viewer.load(texture, model, entity);
     requestDraw();
     saver.touch();
   }
@@ -493,7 +525,7 @@ export async function editorView(root, skinId, status) {
       ? `Zmniejszono do ${sizeLabel(width, height)}: z każdego kwadratu ${factor}×${factor} został najczęstszy kolor. `
         + "Ctrl+Z cofa."
       : `Powiększono do ${sizeLabel(width, height)}. Wygląd się nie zmienił: każdy piksel to teraz kwadrat `
-        + `${factor}×${factor}, więc możesz malować drobniejsze szczegóły. Pędzel ${scaleOf(width, height)} px maluje `
+        + `${factor}×${factor}, więc możesz malować drobniejsze szczegóły. Pędzel ${pixelScale()} px maluje `
         + "jak dawniej jeden piksel.",
     false, 7);
   }
@@ -502,10 +534,11 @@ export async function editorView(root, skinId, status) {
     draftNotice?.remove();
     result.replaceChildren();
     model = originalModel;
+    entity = originalEntity;
     nameInput.value = defaultName;
     if (buffer.equals(original)) {
       syncLayout();
-      viewer.load(texture, model);
+      viewer.load(texture, model, entity);
       saver.touch();
     } else replaceImage(original.clone());
   }
@@ -669,9 +702,11 @@ export async function editorView(root, skinId, status) {
     result.replaceChildren(h("p", { class: "muted" }, "Wysyłam…"));
     try {
       const sentAt = saver.changedAt; // stan wysłany do repo
+      const choice = modelSelect.value; // model z listy, bez zgadywania: „player” to skin gracza
       const sent = await postJson("/api/import/pixels", {
         width: buffer.width, height: buffer.height, data: toBase64(buffer.bytes), name,
-        folder: folderInput.value.trim(), model: modelSelect.value, parent: skin.id,
+        folder: folderInput.value.trim(), parent: skin.id, model: choice.startsWith(MOB) ? "" : choice,
+        entity: choice.startsWith(MOB) ? choice.slice(MOB.length) : "player",
       });
       if (saver.changedAt === sentAt) { // zmiany zrobione w trakcie wysyłania zostają w szkicu
         await saver.discard(); // te piksele są już w repo, szkic nie jest potrzebny
@@ -743,7 +778,7 @@ export async function editorView(root, skinId, status) {
   setTool(tool);
   syncLayout();
   syncTexture();
-  viewer.load(texture, model);
+  viewer.load(texture, model, entity);
   recentBox.replaceChildren(...recent.map(swatch));
   paletteBox.replaceChildren(...palette(buffer).map(swatch));
   updateHistoryButtons();

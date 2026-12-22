@@ -238,6 +238,8 @@ Link kończy się na `.png`. Jeśli po wklejeniu pole w grze ucina jego końców
 
 Skiny **HD** (np. 128×128 albo 256×256) wklejasz tak samo. CustomNPC sam rozpozna ich rozdzielczość, a w grze postać ma ten sam rozmiar co ze zwykłym skinem, tylko drobniejsze szczegóły.
 
+Skin **moba** (np. świni, rozdział 10) też wklejasz tak samo, tylko NPC musi mieć w wyglądzie ten sam model moba. Jaki to model, widać w galerii na znaczku pod nazwą skina.
+
 Nazwy przycisków mogą się nieco różnić w zależności od wersji moda.
 
 ---
@@ -283,6 +285,8 @@ Migrację można bezpiecznie powtórzyć, bo linki już przeniesione są pomijan
 Program znajduje NPC w całym świecie: postawione, w spawnerach, w przedmiotach w ekwipunku graczy i w plikach CustomNPC w folderze świata (np. `customnpcs\linkednpcs`, a także `customnpcs\clones`, jeśli klony są w świecie). Klony zapisane poza folderem świata (np. `%APPDATA%\.minecraft\customnpcs\clones` w grze jednoosobowej albo `…\serwer\customnpcs\clones` na serwerze) sprawdź osobno. Galeria podpowie je po migracji świata.
 
 Skiny przeniesione ze świata mają w galerii osobną grupę z dopiskiem „ze świata”, np. **Kasia (ze świata)**, więc nie mieszają się ze skinami dodanymi ręcznie. Skiny z Mob Clonera trafiają do zwykłej grupy z Twoim nickiem.
+
+Model moba program bierze z pliku NPC: skin NPC-świni trafi do galerii jako skin świni (rozdział 10). Gdy NPC-mob ma zwykły skin gracza, skin zostaje skinem gracza.
 
 ### Serwer na hostingu
 
@@ -347,14 +351,14 @@ W galerii możesz:
 
 - **szukać** skinów po nazwie albo nicku (klawisz `/` przenosi kursor do wyszukiwarki);
 - przeglądać skiny **jednej osoby**: kliknij jej nick w wierszu **Osoba** albo pod dowolnym skinem. Liczba przy nicku mówi, ile skinów dodała ta osoba. **wszyscy** pokazuje znowu wszystkie skiny;
-- **filtrować** skiny po folderze (wiersz **Folder**);
+- **filtrować** skiny po folderze (wiersz **Folder**) i po modelu (wiersz **Model**: gracze albo np. tylko świnie; widać go, gdy w galerii są skiny mobów);
 - kliknąć **Kopiuj link** pod wybranym skinem (przycisk na chwilę zmieni się na „Skopiowano ✓”);
 - posortować skiny od najnowszych albo po nazwie;
 - kliknąć skin, żeby zobaczyć go **w 3D** (rozdział 9);
 - **wkleić link** (**Ctrl+V**) w dowolnym miejscu strony albo **przeciągnąć plik PNG** na stronę, żeby dodać nowy skin (rozdział 10);
 - w **Narzędziach** zamienić stare linki u NPC w świecie i w klonach, naprawić znikające klony (rozdział 7), przejrzeć historię wysyłek (rozdział 13) i zaktualizować program jednym przyciskiem (rozdział 14).
 
-Przy każdym skinie widać jego wymiary (**64×64**, **64×32** albo **HD**) i nick osoby, która go dodała.
+Przy każdym skinie widać jego wymiary (**64×64**, **64×32** albo **HD**) i nick osoby, która go dodała. Skin moba ma pod nazwą znaczek z nazwą moba, np. **Świnia**. Wyszukiwarka znajduje skiny także po tej nazwie.
 
 Grupy w wierszu **Osoba**:
 
@@ -380,6 +384,10 @@ Po kliknięciu skina w galerii zobaczysz postać w 3D.
 | Ukryć warstwę zewnętrzną (kaptur, kurtkę) | przełącznik **Warstwa zewnętrzna** |
 | Zmienić grubość rąk | **Klasyczny** (szersze ręce, jak Steve) albo **Smukły** (węższe o 1 piksel, jak Alex) |
 
+Skin moba pokazuje się na modelu tego moba, np. świni. Grubości rąk wtedy nie ma, a **Warstwa zewnętrzna** jest tylko przy mobach, które mają coś do ukrycia (np. szatę osadnika). Pod podglądem może być uwaga o tym, co gra dokłada sama (rozdział 10).
+
+**Pokaż na modelu** (pod podglądem) pokazuje skin na innym modelu, np. gdy program źle rozpoznał moba. To tylko podgląd: zapisany skin się nie zmienia.
+
 Pod podglądem są przyciski:
 
 - **Kopiuj link**: link „stały”, przypięty do konkretnej wersji repozytorium. Działa nawet wtedy, gdy ktoś usunie albo podmieni plik;
@@ -399,6 +407,20 @@ Obok są dane skina. **Dodane przez** to nick osoby, która go dodała. Kliknij 
 2. Sprawdź podgląd 3D.
 3. Wpisz nazwę i wybierz folder (domyślnie ten z `.env`).
 4. Kliknij **Wyślij**. Po około 2 sekundach zobaczysz nowy link z przyciskiem **Kopiuj link**.
+
+### Skiny mobów
+
+Program przyjmuje też skiny mobów, np. świni, pająka albo konia. Sam rozpoznaje, czy obrazek to skin gracza, czy moba: po tym, które części tekstury są zamalowane. Na stronie **Dodaj skin** pod listą **Model** zobaczysz, co rozpoznał, a podgląd 3D pokaże skin na tym modelu. Gdy program się pomylił, wybierz model z listy: gracz (klasyczny albo smukły) albo jeden z mobów. Skrót **Ctrl+Alt+V** i konsola rozpoznają model same, bez pytania.
+
+| Co | Jak to działa |
+|---|---|
+| Tekstura dwa razy szersza niż wyższa (np. 64×32) | Program zapisuje ją jako kwadrat (np. 64×64): każdy wiersz dwa razy. CustomNPC psuje prostokątne tekstury na modelach mobów, a taki kwadrat wygląda w grze tak samo jak oryginał. Mówi o tym ostrzeżenie po wysłaniu. |
+| Zombie, posuch, topielec | Mają układ tekstury jak gracz, więc program bierze je za skin gracza. Model wybierz z listy sam. |
+| Owca, osadnik, pająk, szlam | Gra dokłada na wierzch swoje warstwy: wełnę owcy, strój osadnika (z biomu i zawodu), świecące oczy pająka, zieloną galaretę szlamu. Podgląd 3D mówi o tym pod spodem. Szlam z całym skinem na wierzchu to model **Szlam (CustomNPC)**. |
+| Mob z innego moda | Program nie zna jego modelu, więc galeria pokazuje samą teksturę. |
+| Skiny dodane przed wersją 1.1 | Ich pliki nie mówią, do jakiego modelu są, więc program rozpoznaje to sam przy wyświetlaniu (raz na skin). Na stronie skina przy modelu jest wtedy dopisek „rozpoznany przez program”. |
+
+W grze ustaw NPC ten sam model moba i wklej link przy skinie (rozdział 6).
 
 ---
 
@@ -424,6 +446,8 @@ Edytor nie zmienia oryginału. Tworzy **kopię**, którą zapisujesz jako **nowy
 
    Kółko myszy przybliża teksturę. Spacja z przeciąganiem myszy ją przesuwa. **Dopasuj widok** przywraca całość.
 6. Gdy skończysz, kliknij **Zapisz…** nad teksturą (albo naciśnij **Ctrl+S**). W okienku wpisz **nazwę nowego skina**, sprawdź folder i model, a potem kliknij **Zapisz jako nowy skin**. Po około 2 sekundach dostaniesz nowy link. Okienko zamkniesz krzyżykiem albo klawiszem **Esc**, a praca zostaje w edytorze.
+
+Skin moba edytujesz tak samo, tylko bez narzędzi do części ciała gracza: **Maluj tylko**, **Lustro** i konwersji do 64×64. Podgląd 3D pokazuje model moba. Model nowego skina (gracz albo mob) wybierzesz w okienku **Zapisz…**, a w **Rozdzielczości** są wielokrotności zwykłej tekstury tego moba.
 
 Dodatkowe przyciski w okienku **Zapisz…**:
 
@@ -586,6 +610,8 @@ W obu sposobach Twój klucz i nick (plik `data\konto.bin`), ustawienia (plik `.e
 | Aktualizacja: „Program nie może zmieniać plików w folderze…” | Folder programu leży w miejscu, w którym Windows nie pozwala zmieniać plików (np. `Program Files`). Przenieś cały folder np. do `C:\NorundriaSkins` albo zaktualizuj program ręcznie (rozdział 14). |
 | Aktualizacja się nie udała i program nie działa | Rozpakuj nową paczkę ręcznie w ten sam folder (rozdział 14). Twoje dane w folderze `data` zostają, a poprzednie pliki programu są w `data\aktualizacja`. |
 | Mam skiny pod złym nickiem | Skinów nie da się zmienić (rozdział 12), więc zostaną w tej grupie. |
+| Skin moba w grze wygląda na „rozsypany” | Sprawdź, czy NPC ma w grze ten sam model moba co skin w galerii (znaczek pod nazwą skina). Jeśli skin nie ma znaczka, a jego tekstura jest dwa razy szersza niż wyższa, dodaj go jeszcze raz i wybierz model moba z listy **Model** (rozdział 10). Program zapisze go jako kwadrat i da nowy link. |
+| Galeria pokazuje skin na złym modelu | Program źle rozpoznał model. Na stronie skina wybierz właściwy w **Pokaż na modelu** (rozdział 9). W grze liczy się tylko model ustawiony u NPC. |
 
 ---
 
@@ -607,6 +633,7 @@ W obu sposobach Twój klucz i nick (plik `data\konto.bin`), ustawienia (plik `.e
 | **RandomPatches** | mod z poprawkami błędów gry. Jego opcja `fix_mc-2025` sprawia, że NPC postawiony z klonu znika (rozdział 7) |
 | **Warstwa zewnętrzna** | druga warstwa skina: kaptur, kurtka, rękawy, nogawki |
 | **Model klasyczny / smukły** | szerokość rąk postaci: 4 piksele (Steve) albo 3 piksele (Alex) |
+| **Model moba** | kształt NPC w CustomNPC, np. świnia albo pająk. Skin moba pasuje tylko do swojego modelu (rozdział 10) |
 | **Skin HD** | skin z większą liczbą pikseli niż 64×64, np. 128×128. W grze postać ma ten sam rozmiar, ale drobniejsze szczegóły |
 | **Szkic** | niezapisane zmiany z edytora. Program zapisuje je sam na tym komputerze (folder `data\szkice`) |
 

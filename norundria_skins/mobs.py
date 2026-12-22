@@ -4,6 +4,7 @@ W metadanych skina pole „entity” to identyfikator modelu w CustomNPC (NpcMod
 „minecraft:pig”). Brak pola albo pusty napis to zwykły skin gracza.
 """
 
+import hashlib
 import json
 import math
 import re
@@ -20,6 +21,7 @@ PAINTED = 8  # średnia przezroczystość piksela tekstury (0–255), od której
 # (tekstura 2:1 zostałaby rozciągnięta do kwadratu).
 MIN_SCORE = 0.75
 PLAYER_MARGIN = 0.1
+ALGORITHM = 1  # zwiększ po zmianie sposobu liczenia w scores(): zapamiętane wyniki policzą się od nowa
 
 
 @dataclass(frozen=True)
@@ -229,6 +231,13 @@ def scores(image: Image.Image) -> tuple[float, list[tuple[float, Model]]]:
     found = [(_score(_painted(image, model.texture), *_model_masks(model.id)), model)
              for model in models() if model.detect and fits(model, width, height)]
     return player, sorted(found, key=lambda item: -item[0])
+
+
+@cache
+def detection_version() -> str:
+    """Zmienia się razem z modelami, progami i sposobem wykrywania. Pod nią Catalog pamięta wyniki detect()."""
+    source = (STATIC / "mob-models.json").read_bytes() + f"{PAINTED}/{MIN_SCORE}/{PLAYER_MARGIN}/{ALGORITHM}".encode()
+    return hashlib.sha256(source).hexdigest()[:16]
 
 
 def detect(image: Image.Image) -> str:
