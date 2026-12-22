@@ -21,8 +21,9 @@ Ten dokument opisuje, **co** budujemy, **jak** to działa i **w jakiej kolejnoś
 | Galeria | znaczek z nazwą moba na karcie, wiersz „Model” z liczbami, szukanie po nazwie moba, miniatury mobów z ukosa (rasteryzer w Pillow, 300×240), model spoza programu jako tekstura w pikselach |
 | Podgląd 3D | three.js z paczki skinview3d: bryły z `mob-models.json`, ruch nóg, warstwy do ukrycia, uwaga o tym, co gra dokłada sama (wełna owcy, strój osadnika, oczy pająka, galareta szlamu); „Pokaż na modelu” na stronie skina (sam podgląd); model spoza programu jako płaski obrazek |
 | Edytor | dla moba bez „Maluj tylko”, Lustra i konwersji do 64×64; rozdzielczości to wielokrotności tekstury modelu; model moba w podglądzie, w szkicu i w zapisie |
+| Folder przy dodawaniu | na stronie „Dodaj skin” i w zapisie z edytora istniejące foldery są przyciskami pod polem „Folder” (`js/folder-field.js`), zawężanymi wpisywanym tekstem; folder, którego nie ma, dostaje uwagę, że powstanie przy wysłaniu. Zwykły `<datalist>` przeglądarki pokazywał tylko foldery pasujące do folderu domyślnego wpisanego z góry |
 | Odłożone | poprawianie modelu skinów już w repo (Q5) i modele mobów z innych modów |
-| Testy | pytest (`tests/test_mobs.py`: modele, wykrywanie na sztucznych teksturach, zapis, metadane, migracja, miniatury, API, zgadywanie starych skinów), Node (`tests/js/mobs.test.mjs`), Edge (galeria, strona skina, dodawanie, edytor: 37 sprawdzeń) |
+| Testy | pytest (`tests/test_mobs.py`: modele, wykrywanie na sztucznych teksturach, zapis, metadane, migracja, miniatury, API, zgadywanie starych skinów), Node (`tests/js/mobs.test.mjs`, `tests/js/folder-field.test.mjs`), Edge (galeria, strona skina, dodawanie z folderami, edytor, Poradnik: 39 sprawdzeń) |
 
 ## Co się zmieniło w wersji 1.16 (nick wpisywany raz)
 

@@ -405,7 +405,7 @@ Obok są dane skina. **Dodane przez** to nick osoby, która go dodała. Kliknij 
 
 1. Kliknij **Dodaj skin**. Możesz też po prostu wkleić link (**Ctrl+V**) albo przeciągnąć plik PNG na stronę.
 2. Sprawdź podgląd 3D.
-3. Wpisz nazwę i wybierz folder (domyślnie ten z `.env`).
+3. Wpisz nazwę i wybierz folder (domyślnie ten z `.env`). Pod polem **Folder** są foldery, które już są w repozytorium: kliknij jeden albo wpisz nazwę, a lista zawęzi się do pasujących. Gdy wpiszesz folder, którego jeszcze nie ma, program napisze, że powstanie przy wysłaniu.
 4. Kliknij **Wyślij**. Po około 2 sekundach zobaczysz nowy link z przyciskiem **Kopiuj link**.
 
 ### Skiny mobów
@@ -445,7 +445,7 @@ Edytor nie zmienia oryginału. Tworzy **kopię**, którą zapisujesz jako **nowy
    | Cofnij (Ctrl+Z) / Ponów (Ctrl+Y) | cofa albo powtarza ostatnie zmiany |
 
    Kółko myszy przybliża teksturę. Spacja z przeciąganiem myszy ją przesuwa. **Dopasuj widok** przywraca całość.
-6. Gdy skończysz, kliknij **Zapisz…** nad teksturą (albo naciśnij **Ctrl+S**). W okienku wpisz **nazwę nowego skina**, sprawdź folder i model, a potem kliknij **Zapisz jako nowy skin**. Po około 2 sekundach dostaniesz nowy link. Okienko zamkniesz krzyżykiem albo klawiszem **Esc**, a praca zostaje w edytorze.
+6. Gdy skończysz, kliknij **Zapisz…** nad teksturą (albo naciśnij **Ctrl+S**). W okienku wpisz **nazwę nowego skina**, sprawdź folder (istniejące foldery są pod polem, tak jak przy dodawaniu) i model, a potem kliknij **Zapisz jako nowy skin**. Po około 2 sekundach dostaniesz nowy link. Okienko zamkniesz krzyżykiem albo klawiszem **Esc**, a praca zostaje w edytorze.
 
 Skin moba edytujesz tak samo, tylko bez narzędzi do części ciała gracza: **Maluj tylko**, **Lustro** i konwersji do 64×64. Podgląd 3D pokazuje model moba. Model nowego skina (gracz albo mob) wybierzesz w okienku **Zapisz…**, a w **Rozdzielczości** są wielokrotności zwykłej tekstury tego moba.
 

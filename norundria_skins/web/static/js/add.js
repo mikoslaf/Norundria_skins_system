@@ -1,5 +1,6 @@
 // Dodawanie skina z linku albo pliku, z podglądem 3D przed wysłaniem.
 import { get, postForm, postJson, sendWithConfirm } from "./api.js";
+import { folderField } from "./folder-field.js";
 import { loadMobModels } from "./mob-models.js";
 import { copyAndTell, h, sizeLabel, webUrl } from "./ui.js";
 import { viewerPanel } from "./viewer.js";
@@ -19,7 +20,7 @@ export async function addView(root, pending, status) {
   const urlInput = h("input", { type: "url", placeholder: "https://…/skin.png" });
   const fileInput = h("input", { type: "file", accept: "image/png,image/webp,image/jpeg,image/gif,image/bmp" });
   const nameInput = h("input", { maxLength: 60, placeholder: "np. Kowal Józek" });
-  const folderInput = h("input", { value: defaultFolder, list: "folder-list" });
+  const folder = folderField(folders, defaultFolder);
   const detected = h("p", { class: "muted", hidden: true });
   const modelSelect = h("select", { onchange: () => showPreview() },
     h("option", { value: "" }, "Wykryj automatycznie"),
@@ -92,7 +93,7 @@ export async function addView(root, pending, status) {
     result.replaceChildren(h("p", { class: "muted" }, "Wysyłam…"));
     const choice = modelSelect.value;
     // Bez entity (undefined znika z JSON-a i formularza) program sam rozpozna model; „player” to skin gracza.
-    const common = { name: nameInput.value.trim(), folder: folderInput.value.trim(),
+    const common = { name: nameInput.value.trim(), folder: folder.input.value.trim(),
       model: choice.startsWith(MOB) ? "" : choice,
       entity: choice.startsWith(MOB) ? choice.slice(MOB.length) : choice ? "player" : undefined };
     try {
@@ -111,6 +112,7 @@ export async function addView(root, pending, status) {
           h("input", { readOnly: true, value: sent.link, onfocus: (focus) => focus.target.select() }),
           h("button", { type: "button", onclick: (event) => copyAndTell(sent.link, event.currentTarget) }, "Kopiuj link")),
         h("p", {}, h("a", { href: `#/skin/${sent.id}` }, "Zobacz ten skin"))));
+      folder.remember(sent.folder);
       await copyAndTell(sent.link);
     } catch (error) {
       fail(error);
@@ -132,8 +134,7 @@ export async function addView(root, pending, status) {
           h("div", { class: "row" }, urlInput, h("button", { type: "button", onclick: previewUrl }, "Podgląd"))),
         h("div", { class: "drop" }, h("p", {}, "…albo przeciągnij tu plik PNG, albo wybierz go z dysku:"), fileInput),
         h("label", { class: "field" }, h("span", {}, "Nazwa"), nameInput),
-        h("label", { class: "field" }, h("span", {}, "Folder"), folderInput),
-        h("datalist", { id: "folder-list" }, folders.map((folder) => h("option", { value: folder }))),
+        folder.element,
         h("label", { class: "field" }, h("span", {}, "Model"), modelSelect),
         detected,
         sendButton,

@@ -59,7 +59,7 @@ export const GUIDE = [
           { steps: [
             "Kliknij [Dodaj skin](#/add) albo po prostu wklej link klawiszami [[Ctrl+V]] lub przeciągnij plik PNG w dowolne miejsce strony.",
             "Sprawdź postać w podglądzie 3D.",
-            "Wpisz nazwę, np. „Kowal Józek”, i wybierz folder.",
+            "Wpisz nazwę, np. „Kowal Józek”, i wybierz folder: kliknij jeden z istniejących pod polem albo wpisz nowy.",
             "Kliknij **Wyślij**. Po około 2 sekundach dostaniesz link z przyciskiem **Kopiuj link**.",
           ] },
           { note: "Jeśli ktoś już dodał ten sam obrazek, dostaniesz jego istniejący link, a skin nie doda się drugi raz." },

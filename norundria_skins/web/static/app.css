@@ -80,6 +80,9 @@ dd { margin: 0; overflow-wrap: anywhere; }
 
 form .field { display: flex; flex-direction: column; gap: 4px; margin-bottom: 12px; }
 form .field > span { color: var(--muted); font-size: 13px; }
+/* Istniejące foldery pod polem „Folder” (folder-field.js). */
+.field .folder-chips { margin: 4px 0 0; }
+.field .folder-note { margin: 2px 0 0; font-size: 13px; }
 .row { display: flex; gap: 8px; }
 .row input { flex: 1; min-width: 0; }
 .drop { border: 2px dashed var(--line); border-radius: 10px; padding: 20px; text-align: center; margin-bottom: 12px; }

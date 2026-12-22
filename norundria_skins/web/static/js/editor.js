@@ -6,6 +6,7 @@
 import { get, postJson } from "./api.js";
 import { DraftSaver, loadDraft } from "./drafts.js";
 import { FactionStore, factionView } from "./factions.js";
+import { folderField } from "./folder-field.js";
 import { loadMobModels } from "./mob-models.js";
 import {
   History, PixelBuffer, Stroke, alphaOf, brush, brushCorner, fill, fromBase64, fromHex, line, palette, rescale,
@@ -118,7 +119,7 @@ export async function editorView(root, skinId, status) {
   const paletteBox = h("div", { class: "swatches" });
 
   const nameInput = h("input", { maxLength: 60, required: true, value: draft?.name ?? defaultName, oninput: () => saver.touch() });
-  const folderInput = h("input", { value: draft?.folder ?? (skin.folder || folderInfo.default), list: "editor-folders", oninput: () => saver.touch() });
+  const folder = folderField(folderInfo.folders, draft?.folder ?? (skin.folder || folderInfo.default), () => saver.touch());
   const modelSelect = h("select", { onchange: () => setModel(modelSelect.value) },
     h("optgroup", { label: "Gracz" }, h("option", { value: "classic" }, "Klasyczny (Steve)"),
       h("option", { value: "slim" }, "Smukły (Alex)")),
@@ -165,7 +166,7 @@ export async function editorView(root, skinId, status) {
     id: skin.id,
     snapshot: (at) => (buffer.equals(original) && model === originalModel && entity === originalEntity ? null : {
       id: skin.id, width: buffer.width, height: buffer.height, model, entity, name: nameInput.value,
-      folder: folderInput.value, at, data: buffer.bytes.slice(),
+      folder: folder.input.value, at, data: buffer.bytes.slice(),
     }),
     report: showDraftState,
     changedAt: draft?.at || 0,
@@ -705,7 +706,7 @@ export async function editorView(root, skinId, status) {
       const choice = modelSelect.value; // model z listy, bez zgadywania: „player” to skin gracza
       const sent = await postJson("/api/import/pixels", {
         width: buffer.width, height: buffer.height, data: toBase64(buffer.bytes), name,
-        folder: folderInput.value.trim(), parent: skin.id, model: choice.startsWith(MOB) ? "" : choice,
+        folder: folder.input.value.trim(), parent: skin.id, model: choice.startsWith(MOB) ? "" : choice,
         entity: choice.startsWith(MOB) ? choice.slice(MOB.length) : "player",
       });
       if (saver.changedAt === sentAt) { // zmiany zrobione w trakcie wysyłania zostają w szkicu
@@ -722,6 +723,7 @@ export async function editorView(root, skinId, status) {
           h("input", { readOnly: true, value: sent.link, onfocus: (focus) => focus.target.select() }),
           h("button", { type: "button", onclick: (event) => copyAndTell(sent.link, event.currentTarget) }, "Kopiuj link")),
         h("p", {}, h("a", { href: `#/skin/${sent.id}` }, "Zobacz ten skin"))));
+      folder.remember(sent.folder);
       await copyAndTell(sent.link);
     } catch (error) {
       result.replaceChildren(h("p", { class: "error" }, error.message));
@@ -740,8 +742,7 @@ export async function editorView(root, skinId, status) {
         h("button", { type: "button", class: "link close", title: "Zamknij (Esc)", "aria-label": "Zamknij", onclick: () => saveDialog.close() }, "×")),
       status.can_write ? "" : h("p", { class: "error" }, "Teraz nie można zapisać (powód na górze strony). Szkic jest bezpieczny na tym komputerze."),
       h("label", { class: "field" }, h("span", {}, "Nazwa nowego skina"), nameInput),
-      h("label", { class: "field" }, h("span", {}, "Folder"), folderInput),
-      h("datalist", { id: "editor-folders" }, folderInfo.folders.map((folder) => h("option", { value: folder }))),
+      folder.element,
       h("label", { class: "field" }, h("span", {}, "Model"), modelSelect),
       h("label", { class: "field" }, h("span", {}, "Rozdzielczość (HD: drobniejsze szczegóły)"), sizeSelect),
       h("div", { class: "actions" }, saveButton, convertButton, resetButton),
