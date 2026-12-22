@@ -106,7 +106,7 @@ def test_draft_api_round_trip(client, settings):
     assert (settings.data_dir / "szkice" / f"{ID}.png").is_file()
     [listed] = client.get("/api/drafts").json()["drafts"]
     assert listed == {"id": ID, "width": 1024, "height": 1024, "name": "Łucznik (kopia)", "folder": "",
-                      "model": "slim", "at": 10}
+                      "model": "slim", "at": 10, "entity": ""}
     loaded = client.get(f"/api/drafts/{ID}").json()
     assert base64.b64decode(loaded["data"]) == data and loaded["name"] == "Łucznik (kopia)"
     assert post_draft(client, data, width=1024, height=1024, at=5).json() == {"saved": False}

@@ -23,14 +23,14 @@ from PIL import Image
 from pydantic import BaseModel, Field
 from starlette.concurrency import run_in_threadpool
 
-from .. import __version__, account, factions, history, imaging, integrity, updates, wizard
+from .. import __version__, account, factions, history, imaging, integrity, mobs, updates, wizard
 from ..app import LOCKS, App, forget_account, key_status, lock_reason, log_error, reload_account, save_account
 from ..catalog import Skin, repo_owner
 from ..config import LINK_STYLES
 from ..drafts import Draft, DraftError, Drafts
 from ..github_store import GitHubError
 from ..naming import github_page
-from ..uploader import NO_KEY, Result, UnusualSize, UploadError
+from ..uploader import NO_KEY, Result, UnusualSize, UploadError, own_entity
 from . import migration, repair, security, thumbnails
 
 APP_ID = "norundria-skins"
@@ -61,11 +61,22 @@ class NotFound(Exception):
     pass
 
 
+# Model moba: brak pola (None) to „rozpoznaj sam”, „player” (albo pusty napis) to skin gracza,
+# a identyfikator z CustomNPC (np. „minecraft:pig”) to skin moba. Pusty napis gubi formularz z plikiem.
+ENTITY = Field(None, max_length=130)
+PLAYER = "player"
+
+
+def chosen_entity(value: str | None) -> str | None:
+    return "" if value == PLAYER else value
+
+
 class UrlImport(BaseModel):
     url: str = Field(max_length=2000)
     name: str = Field("", max_length=100)
     folder: str | None = None
     model: str | None = None
+    entity: str | None = ENTITY
     allow_unusual: bool = False
 
 
@@ -76,6 +87,7 @@ class PixelImport(BaseModel):
     name: str = Field("", max_length=100)
     folder: str | None = None
     model: str | None = None
+    entity: str | None = ENTITY
     parent: str | None = Field(None, pattern=r"^[0-9a-f]{12}$")
 
 
@@ -138,7 +150,7 @@ def create_app(app: App) -> FastAPI:
                               on_error=lambda exc: log_error(app.settings, exc))
     api.state.updater = updater
     protection = {"checked": None, "ok": True}
-    thumbs: dict[tuple[str, str], bytes] = {}
+    thumbs: dict[tuple[str, str, str], bytes] = {}
 
     def current_lock() -> str:
         reload_account(app)  # klucz albo nick mogły się zmienić w innym oknie programu (konsola)
@@ -215,7 +227,8 @@ def create_app(app: App) -> FastAPI:
         cheap = settings.link_style == "raw" or skin.commit
         return {
             "id": skin.id, "name": skin.name, "folder": skin.folder, "width": skin.width, "height": skin.height,
-            "model": skin.meta.get("model", "unknown"), "created_at": skin.meta.get("created_at", ""),
+            "model": skin.meta.get("model", "unknown"), "entity": skin.meta.get("entity", ""),
+            "created_at": skin.meta.get("created_at", ""),
             "uploaded_by": skin.meta.get("uploaded_by", ""), "uploader": skin.person(owner),
             "group": skin.group(owner), "hidden": skin.hidden,
             "link": uploader.link(skin) if cheap else None,
@@ -225,6 +238,7 @@ def create_app(app: App) -> FastAPI:
         return {
             "id": result.skin.id, "name": result.skin.name, "folder": result.skin.folder, "link": result.link,
             "duplicate": result.duplicate, "warnings": result.warnings, "seconds": round(result.seconds, 1),
+            "entity": result.entity, "detected": result.detected,
         }
 
     def make_shortcuts() -> str:
@@ -539,10 +553,11 @@ def create_app(app: App) -> FastAPI:
     def thumbnail(skin_id: str):
         skin = require(skin_id)
         catalog.load_details([skin])
-        model = skin.meta.get("model", "unknown")
-        key = (skin.sha, model)
+        model, entity = skin.meta.get("model", "unknown"), skin.meta.get("entity", "")
+        key = (skin.sha, model, entity)
         if key not in thumbs:
-            thumbs[key] = thumbnails.front_view(catalog.png(skin), model)
+            png = catalog.png(skin)
+            thumbs[key] = thumbnails.mob_view(png, entity) if entity else thumbnails.front_view(png, model)
         return Response(thumbs[key], media_type="image/png")
 
     @api.get("/api/skins/{skin_id}/pixels")
@@ -553,31 +568,44 @@ def create_app(app: App) -> FastAPI:
 
     # ---------------------------------------------------------------- dodawanie
 
-    @api.post("/api/preview")
-    def preview(body: Preview):
-        raw, image_url = imaging.fetch_image(body.url)
+    def previewed(raw: bytes, image_url: str | None = None) -> dict:
+        """Obrazek do podglądu przed wysłaniem i to, co program o nim wie (wymiary, model gracza i moba)."""
         image, source_format = imaging.decode(raw)
-        if image_url != body.url:
-            uploader.prepare(raw, page_url=body.url, source_url=image_url)  # odrzuci podgląd postaci ze strony
         buffer = io.BytesIO()
         image.save(buffer, "PNG")
         return {"width": image.width, "height": image.height, "model": imaging.detect_model(image),
-                "format": source_format, "image_url": image_url if image_url != body.url else None,
+                "entity": own_entity(raw) or mobs.detect(image), "format": source_format, "image_url": image_url,
                 "data": "data:image/png;base64," + base64.b64encode(buffer.getvalue()).decode()}
+
+    @api.post("/api/preview")
+    def preview(body: Preview):
+        raw, image_url = imaging.fetch_image(body.url)
+        if image_url != body.url:
+            uploader.prepare(raw, page_url=body.url, source_url=image_url)  # odrzuci podgląd postaci ze strony
+        return previewed(raw, image_url if image_url != body.url else None)
+
+    @api.post("/api/preview/file")
+    def preview_file(file: UploadFile):
+        data = file.file.read(imaging.MAX_DOWNLOAD_BYTES + 1)
+        if len(data) > imaging.MAX_DOWNLOAD_BYTES:
+            raise UploadError("Plik jest za duży (limit 5 MB).")
+        return previewed(data)
 
     @api.post("/api/import/url")
     def import_url(body: UrlImport):
         return imported(uploader.add_url(body.url, name=body.name, folder=body.folder, model=body.model,
-                                         allow_unusual=body.allow_unusual))
+                                         entity=chosen_entity(body.entity), allow_unusual=body.allow_unusual))
 
     @api.post("/api/import/file")
     def import_file(file: UploadFile, name: str = Form(""), folder: str | None = Form(None),
-                    model: str | None = Form(None), allow_unusual: bool = Form(False)):
+                    model: str | None = Form(None), entity: str | None = Form(None, max_length=130),
+                    allow_unusual: bool = Form(False)):
         data = file.file.read(imaging.MAX_DOWNLOAD_BYTES + 1)
         if len(data) > imaging.MAX_DOWNLOAD_BYTES:
             raise UploadError("Plik jest za duży (limit 5 MB).")
         return imported(uploader.add(lambda: data, name=name, folder=folder, model=model,
-                                     allow_unusual=allow_unusual, source_name=Path(file.filename or "").name))
+                                     entity=chosen_entity(entity), allow_unusual=allow_unusual,
+                                     source_name=Path(file.filename or "").name))
 
     @api.post("/api/import/pixels")
     def import_pixels(body: PixelImport):
@@ -592,7 +620,8 @@ def create_app(app: App) -> FastAPI:
         buffer = io.BytesIO()
         Image.frombytes("RGBA", (body.width, body.height), raw).save(buffer, "PNG")
         return imported(uploader.add(buffer.getvalue, name=body.name, folder=body.folder, model=body.model,
-                                     source_type="editor", parent=body.parent, allow_unusual=True))
+                                     entity=chosen_entity(body.entity), source_type="editor", parent=body.parent,
+                                     allow_unusual=True))
 
     # ---------------------------------------------------------------- szkice edytora (tylko na tym komputerze)
 
@@ -610,10 +639,10 @@ def create_app(app: App) -> FastAPI:
     @api.post("/api/drafts/{draft_id}")
     async def draft_save(draft_id: str, request: Request, width: int, height: int, at: int = Query(ge=0),
                          model: str = "classic", name: str = Query("", max_length=100),
-                         folder: str = Query("", max_length=100)):
+                         folder: str = Query("", max_length=100), entity: str = Query("", max_length=130)):
         """Piksele RGBA prosto w treści zapytania (autozapis skina HD ma być szybki), reszta w adresie."""
         pixels = await request.body()
-        draft = Draft(draft_id, width, height, pixels, name=name, folder=folder, model=model, at=at)
+        draft = Draft(draft_id, width, height, pixels, name=name, folder=folder, model=model, at=at, entity=entity)
         return {"saved": await run_in_threadpool(drafts.save, draft)}
 
     @api.post("/api/drafts/{draft_id}/delete")

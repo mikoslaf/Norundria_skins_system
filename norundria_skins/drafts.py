@@ -2,7 +2,7 @@
 
 Praca w edytorze przetrwa dzięki nim zamknięcie przeglądarki albo programu i nagłe wyłączenie
 komputera. Szkic to zwykły plik PNG z dokładnymi pikselami RGBA (także kolorami przezroczystych)
-i blokiem „norundria-szkic” (nazwa, folder, model, czas). W razie potrzeby otworzy go każdy
+i blokiem „norundria-szkic” (nazwa, folder, model, model moba, czas). W razie potrzeby otworzy go każdy
 program graficzny.
 """
 
@@ -15,6 +15,8 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 
 from PIL import Image, PngImagePlugin
+
+from .mobs import clean_entity
 
 KEY = "norundria-szkic"
 MAX_SIDE = 1024
@@ -36,6 +38,7 @@ class Draft:
     folder: str = ""
     model: str = "classic"
     at: int = 0  # czas zmiany w ms (zegar przeglądarki); z dwóch kopii wygrywa nowsza
+    entity: str = ""  # model moba w CustomNPC; pusty: skin gracza
 
     def info(self) -> dict:
         return {key: value for key, value in asdict(self).items() if key != "pixels"}
@@ -70,7 +73,7 @@ class Drafts:
             model = meta.get("model")
             return Draft(path.stem, width, height, data, name=_clean(meta.get("name", "")),
                          folder=_clean(meta.get("folder", "")), model=model if model in MODELS else "classic",
-                         at=int(meta.get("at", 0)))
+                         at=int(meta.get("at", 0)), entity=clean_entity(meta.get("entity")))
         except (OSError, KeyError, ValueError, TypeError, AttributeError, Image.DecompressionBombError):
             return None  # brak pliku albo plik uszkodzony
 
@@ -82,7 +85,8 @@ class Drafts:
         if len(draft.pixels) != draft.width * draft.height * 4:
             raise DraftError("Niepełne dane szkicu.")
         meta = {"name": _clean(draft.name), "folder": _clean(draft.folder),
-                "model": draft.model if draft.model in MODELS else "classic", "at": int(draft.at)}
+                "model": draft.model if draft.model in MODELS else "classic", "at": int(draft.at),
+                "entity": clean_entity(draft.entity)}
         info = PngImagePlugin.PngInfo()
         info.add_itxt(KEY, json.dumps(meta, ensure_ascii=False))
         buffer = io.BytesIO()

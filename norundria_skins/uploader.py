@@ -8,7 +8,7 @@ from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from urllib.parse import urlsplit, urlunsplit
 
-from . import __version__, history, imaging, metadata
+from . import __version__, history, imaging, metadata, mobs
 from .catalog import Catalog, InvalidSkin, Skin
 from .config import Settings
 from .github_store import FileExists
@@ -19,6 +19,8 @@ NO_NICK = ("Bez nicku nie można dodawać skinów: zapisuje się przy każdym sk
            "Podaj go na stronie galerii albo w konsoli (program sam o niego zapyta).")
 _REFRESH_AGE = 15  # sekundy: tyle ufamy liście plików; kolizję i tak wykryje GitHub
 SAME_ID = "Dwa różne obrazki dostały ten sam identyfikator. Zgłoś to administratorowi."
+STRETCHED = ("Tekstura moba {width}×{height} zapisana jako {width}×{width} (każdy wiersz dwa razy), bo CustomNPC "
+             "psuje prostokątne tekstury na modelach mobów. W grze wygląda tak samo.")
 
 
 class UploadError(Exception):
@@ -44,6 +46,8 @@ class Prepared:
     height: int
     source: str
     warnings: list[str] = field(default_factory=list)
+    entity: str = ""  # model moba w CustomNPC; pusty: skin gracza
+    detected: bool = False  # model moba rozpoznał program (nikt go nie wybrał)
 
     @property
     def skin_id(self) -> str:
@@ -60,10 +64,17 @@ class Result:
     model: str
     warnings: list[str]
     seconds: float
+    entity: str = ""
+    detected: bool = False
 
 
 def clean_name(name: str) -> str:
     return " ".join("".join(char for char in name if char.isprintable()).split())[:60]
+
+
+def own_entity(data: bytes) -> str:
+    """Model moba zapisany w metadanych pliku z tego programu (np. skin pobrany z galerii i dodany ponownie)."""
+    return metadata.read_metadata(data).get("entity", "") if data[:8] == b"\x89PNG\r\n\x1a\n" else ""
 
 
 def strip_credentials(url: str | None) -> str | None:
@@ -91,9 +102,11 @@ class Uploader:
     # ---------------------------------------------------------------- przygotowanie
 
     def prepare(self, data: bytes, *, name: str = "", folder: str | None = None, model: str | None = None,
-                source_type: str = "file", source_url: str | None = None, source_name: str = "",
-                parent: str | None = None, npc_file: str | None = None,
+                entity: str | None = None, source_type: str = "file", source_url: str | None = None,
+                source_name: str = "", parent: str | None = None, npc_file: str | None = None,
                 allow_unusual: bool = False, page_url: str | None = None) -> Prepared:
+        """entity: None, gdy program ma sam rozpoznać, czy to skin gracza, czy moba; pusty napis to skin gracza;
+        identyfikator modelu z CustomNPC (np. „minecraft:pig”) to skin moba."""
         image, source_format = imaging.decode(data)
         width, height = image.size
         standard = imaging.is_standard_size(width, height)
@@ -107,18 +120,32 @@ class Uploader:
         except ValueError as error:
             raise UploadError(str(error)) from error
 
+        detected = entity is None
+        if entity is None:
+            entity = own_entity(data) or mobs.detect(image)
+        elif entity and not mobs.ENTITY_ID.fullmatch(entity):
+            raise UploadError("Nieznany model moba.")
+        if player := mobs.player_model(entity):  # postać-gracz z CustomNPC (np. Alex): zwykły skin gracza
+            entity, model = "", model if model in ("classic", "slim") else player
+        warnings = []
+        if entity:
+            model = "unknown"  # klasyczny i smukły to tylko modele gracza
+            if image.width == 2 * image.height:
+                warnings.append(STRETCHED.format(width=image.width, height=image.height))
+                image = mobs.for_game(image)
+        elif model not in ("classic", "slim"):
+            model = imaging.detect_model(image)
+
         digest = imaging.pixel_hash(image)
         name = clean_name(name)
         source_url = strip_credentials(source_url)
         slug = slugify(name) or slug_from_source(source_url or source_name)
         name = name or slug or "skin"
-        if model not in ("classic", "slim"):
-            model = imaging.detect_model(image)
 
         source = {"type": source_type, "url": source_url, "parent": parent}
         if npc_file:
             source["npc_file"] = npc_file
-        png = metadata.encode_png(image, {
+        meta = {
             "schema": 1,
             "id": digest[:12],
             "sha256": digest,
@@ -128,14 +155,16 @@ class Uploader:
             "uploaded_by": self.settings.uploader_name,
             "source": source,
             "tool": f"norundria-skins/{__version__}",
-        })
+        }
+        if entity:
+            meta["entity"] = entity
+        png = metadata.encode_png(image, meta)
         if len(png) > imaging.MAX_SKIN_BYTES:
             size = f"{-(-len(png) // 10_000) / 100:.2f}".replace(".", ",")  # w górę: 2 000 001 B to „2,01”
             raise UploadError(f"Plik skina ma {size} MB, a CustomNPC na serwerze nie pobierze skina większego "
                               f"niż 2 MB, więc NPC zostałby bez skina. Zmniejsz rozdzielczość albo uprość obrazek "
                               f"(mniej kolorów i szumu).")
 
-        warnings = []
         if page_url:
             warnings.append(f"Link prowadził do strony, użyto obrazka z niej: {source_url}")
         if source_format == "jpeg":
@@ -143,8 +172,9 @@ class Uploader:
         elif source_format != "png":
             warnings.append(f"Źródło to {source_format.upper()}, zamieniono na PNG.")
         return Prepared(png=png, digest=digest, path=skin_path(folder, slug, digest[:12]), name=name,
-                        folder=folder, model=model, width=width, height=height,
-                        source=source_url or source_name, warnings=warnings)
+                        folder=folder, model=model, width=image.width, height=image.height,
+                        source=source_url or source_name, warnings=warnings, entity=entity,
+                        detected=detected and bool(entity))
 
     # ---------------------------------------------------------------- linki
 
@@ -178,7 +208,8 @@ class Uploader:
         history.record(self.settings.data_dir, prepared.source, link, skin.folder, prepared.name,
                        "już był w repo" if duplicate else "")
         return Result(skin=skin, link=link, duplicate=duplicate, width=prepared.width, height=prepared.height,
-                      model=prepared.model, warnings=prepared.warnings, seconds=time.monotonic() - started)
+                      model=prepared.model, warnings=prepared.warnings, seconds=time.monotonic() - started,
+                      entity=prepared.entity, detected=prepared.detected)
 
     def upload(self, prepared: Prepared, started: float | None = None) -> Result:
         started = time.monotonic() if started is None else started

@@ -9,6 +9,7 @@ import json
 from PIL import Image, PngImagePlugin
 
 from .imaging import MAX_SIDE
+from .mobs import clean_entity
 
 KEY = "norundria"
 MODELS = ("classic", "slim", "unknown")
@@ -55,6 +56,7 @@ def read_metadata(png: bytes) -> dict:
         "name": _text(data.get("name"), 60),
         "sha256": _text(data.get("sha256"), 64),
         "model": data.get("model") if data.get("model") in MODELS else "unknown",
+        "entity": clean_entity(data.get("entity")),
         "created_at": _text(data.get("created_at"), 30),
         "uploaded_by": _text(data.get("uploaded_by"), 40),
         "source": {

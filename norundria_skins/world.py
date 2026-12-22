@@ -37,6 +37,7 @@ class Found:
     label: str  # do raportu: plik, nazwa NPC, pozycja
     name: str
     url: str
+    entity: str = ""  # model z NpcModelData.EntityName; pusty: model gracza
 
 
 def is_world(folder: Path) -> bool:
@@ -166,7 +167,9 @@ def _find(path: Path, relative: str, data: bytes) -> list[Found]:
         if url:
             name = _string(compound, b"Name")
             where = f" ({position[0]} {position[1]} {position[2]})" if position else ""
-            found.append(Found(path, f"{relative}: {name or 'NPC bez nazwy'}{where}", name, url))
+            model = compound.get(b"NpcModelData")
+            entity = _string(model[1], b"EntityName") if model and model[0] == nbt.COMPOUND else ""
+            found.append(Found(path, f"{relative}: {name or 'NPC bez nazwy'}{where}", name, url, entity))
     return found
 
 

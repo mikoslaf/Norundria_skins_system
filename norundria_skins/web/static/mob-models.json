@@ -1,0 +1,290 @@
+{
+  "_doc": [
+    "Modele mobów z Minecrafta 1.16.5 (i CustomNPC), przepisane z kodu gry. Czyta je program (miniatury, wykrywanie) i strona (podgląd 3D).",
+    "Jednostki to piksele modelu (1/16 bloku), układ jak w grze: oś y w dół, przód moba w stronę -z.",
+    "Część: pivot (punkt obrotu w układzie rodzica), rotation w stopniach [x, y, z] (gra obraca w kolejności Z, Y, X), boxes, children.",
+    "Prostopadłościan: uv (lewy górny róg siatki w teksturze), from (róg), size [szerokość, wysokość, głębokość], inflate (powiększenie bez zmiany uv), mirror.",
+    "overlay: część często przezroczysta (czapka, szata osadnika, łuski rybika), więc wykrywanie modelu nie wymaga, by była zamalowana. detect: false: model z układem tekstury gracza, którego program sam nie wybiera.",
+    "swing: faza (0 albo 1) kołysania nogi w animacji chodu.",
+    "shown: false: gra rysuje tę część swoją teksturą, nie skinem, więc podgląd ją pomija.",
+    "translucent: część półprzezroczysta (galareta szlamu). scale: skala części względem rodzica (przed pivot).",
+    "texture: wymiary tekstury, dla których gra liczy uv. Teksturę 2:1 program zapisuje rozciągniętą do kwadratu (CustomNPC psuje prostokątne tekstury na modelach mobów)."
+  ],
+  "players": {
+    "customnpcs:customnpc": "classic",
+    "customnpcs:customnpcclassic": "classic",
+    "customnpcs:customnpcalex": "slim",
+    "customnpcs:customnpc64x32": "classic"
+  },
+  "models": [
+    {
+      "id": "pig", "name": "Świnia", "texture": [64, 32],
+      "entities": {"minecraft:pig": "Świnia"},
+      "parts": [
+        {"name": "head", "pivot": [0, 12, -6], "boxes": [
+          {"uv": [0, 0], "from": [-4, -4, -8], "size": [8, 8, 8]},
+          {"uv": [16, 16], "from": [-2, 0, -9], "size": [4, 3, 1]}]},
+        {"name": "body", "pivot": [0, 11, 2], "rotation": [90, 0, 0], "boxes": [
+          {"uv": [28, 8], "from": [-5, -10, -7], "size": [10, 16, 8]}]},
+        {"name": "leg", "swing": 0, "pivot": [-3, 18, 7], "boxes": [{"uv": [0, 16], "from": [-2, 0, -2], "size": [4, 6, 4]}]},
+        {"name": "leg", "swing": 1, "pivot": [3, 18, 7], "boxes": [{"uv": [0, 16], "from": [-2, 0, -2], "size": [4, 6, 4]}]},
+        {"name": "leg", "swing": 1, "pivot": [-3, 18, -5], "boxes": [{"uv": [0, 16], "from": [-2, 0, -2], "size": [4, 6, 4]}]},
+        {"name": "leg", "swing": 0, "pivot": [3, 18, -5], "boxes": [{"uv": [0, 16], "from": [-2, 0, -2], "size": [4, 6, 4]}]}
+      ]
+    },
+    {
+      "id": "cow", "name": "Krowa", "texture": [64, 32],
+      "entities": {"minecraft:cow": "Krowa", "minecraft:mooshroom": "Muuchomor"},
+      "parts": [
+        {"name": "head", "pivot": [0, 4, -8], "boxes": [
+          {"uv": [0, 0], "from": [-4, -4, -6], "size": [8, 8, 6]},
+          {"uv": [22, 0], "from": [-5, -5, -4], "size": [1, 3, 1]},
+          {"uv": [22, 0], "from": [4, -5, -4], "size": [1, 3, 1]}]},
+        {"name": "body", "pivot": [0, 5, 2], "rotation": [90, 0, 0], "boxes": [
+          {"uv": [18, 4], "from": [-6, -10, -7], "size": [12, 18, 10]},
+          {"uv": [52, 0], "from": [-2, 2, -8], "size": [4, 6, 1]}]},
+        {"name": "leg", "swing": 0, "pivot": [-4, 12, 7], "boxes": [{"uv": [0, 16], "from": [-2, 0, -2], "size": [4, 12, 4]}]},
+        {"name": "leg", "swing": 1, "pivot": [4, 12, 7], "boxes": [{"uv": [0, 16], "from": [-2, 0, -2], "size": [4, 12, 4]}]},
+        {"name": "leg", "swing": 1, "pivot": [-4, 12, -6], "boxes": [{"uv": [0, 16], "from": [-2, 0, -2], "size": [4, 12, 4]}]},
+        {"name": "leg", "swing": 0, "pivot": [4, 12, -6], "boxes": [{"uv": [0, 16], "from": [-2, 0, -2], "size": [4, 12, 4]}]}
+      ]
+    },
+    {
+      "id": "sheep", "name": "Owca", "texture": [64, 32],
+      "entities": {"minecraft:sheep": "Owca"},
+      "note": "Gra dokłada na wierzch swoją wełnę (dopóki owca nie jest ostrzyżona).",
+      "parts": [
+        {"name": "head", "pivot": [0, 6, -8], "boxes": [{"uv": [0, 0], "from": [-3, -4, -6], "size": [6, 6, 8]}]},
+        {"name": "body", "pivot": [0, 5, 2], "rotation": [90, 0, 0], "boxes": [
+          {"uv": [28, 8], "from": [-4, -10, -7], "size": [8, 16, 6]}]},
+        {"name": "leg", "swing": 0, "pivot": [-3, 12, 7], "boxes": [{"uv": [0, 16], "from": [-2, 0, -2], "size": [4, 12, 4]}]},
+        {"name": "leg", "swing": 1, "pivot": [3, 12, 7], "boxes": [{"uv": [0, 16], "from": [-2, 0, -2], "size": [4, 12, 4]}]},
+        {"name": "leg", "swing": 1, "pivot": [-3, 12, -5], "boxes": [{"uv": [0, 16], "from": [-2, 0, -2], "size": [4, 12, 4]}]},
+        {"name": "leg", "swing": 0, "pivot": [3, 12, -5], "boxes": [{"uv": [0, 16], "from": [-2, 0, -2], "size": [4, 12, 4]}]}
+      ]
+    },
+    {
+      "id": "wolf", "name": "Wilk", "texture": [64, 32],
+      "entities": {"minecraft:wolf": "Wilk"},
+      "parts": [
+        {"name": "head", "pivot": [-1, 13.5, -7], "children": [
+          {"pivot": [0, 0, 0], "boxes": [
+            {"uv": [0, 0], "from": [-2, -3, -2], "size": [6, 6, 4]},
+            {"uv": [16, 14], "from": [-2, -5, 0], "size": [2, 2, 1]},
+            {"uv": [16, 14], "from": [2, -5, 0], "size": [2, 2, 1]},
+            {"uv": [0, 10], "from": [-0.5, 0, -5], "size": [3, 3, 4]}]}]},
+        {"name": "body", "pivot": [0, 14, 2], "rotation": [90, 0, 0], "boxes": [
+          {"uv": [18, 14], "from": [-3, -2, -3], "size": [6, 9, 6]}]},
+        {"name": "mane", "pivot": [-1, 14, -3], "rotation": [90, 0, 0], "boxes": [
+          {"uv": [21, 0], "from": [-3, -3, -3], "size": [8, 6, 7]}]},
+        {"name": "leg", "swing": 0, "pivot": [-2.5, 16, 7], "boxes": [{"uv": [0, 18], "from": [0, 0, -1], "size": [2, 8, 2]}]},
+        {"name": "leg", "swing": 1, "pivot": [0.5, 16, 7], "boxes": [{"uv": [0, 18], "from": [0, 0, -1], "size": [2, 8, 2]}]},
+        {"name": "leg", "swing": 1, "pivot": [-2.5, 16, -4], "boxes": [{"uv": [0, 18], "from": [0, 0, -1], "size": [2, 8, 2]}]},
+        {"name": "leg", "swing": 0, "pivot": [0.5, 16, -4], "boxes": [{"uv": [0, 18], "from": [0, 0, -1], "size": [2, 8, 2]}]},
+        {"name": "tail", "pivot": [-1, 12, 8], "rotation": [36, 0, 0], "children": [
+          {"pivot": [0, 0, 0], "boxes": [{"uv": [9, 18], "from": [0, 0, -1], "size": [2, 8, 2]}]}]}
+      ]
+    },
+    {
+      "id": "horse", "name": "Koń", "texture": [64, 64],
+      "entities": {"minecraft:horse": "Koń", "minecraft:zombie_horse": "Koń zombie", "minecraft:skeleton_horse": "Koń szkielet"},
+      "parts": [
+        {"name": "body", "pivot": [0, 11, 5], "boxes": [
+          {"uv": [0, 32], "from": [-5, -8, -17], "size": [10, 10, 22], "inflate": 0.05}],
+          "children": [
+            {"name": "tail", "pivot": [0, -5, 2], "rotation": [30, 0, 0], "boxes": [
+              {"uv": [42, 36], "from": [-1.5, 0, 0], "size": [3, 14, 4]}]},
+            {"name": "saddle", "pivot": [0, 0, 0], "shown": false, "boxes": [
+              {"uv": [26, 0], "from": [-5, -8, -9], "size": [10, 9, 9], "inflate": 0.5, "overlay": true}]}]},
+        {"name": "head", "pivot": [0, 4, -12], "rotation": [30, 0, 0], "boxes": [
+          {"uv": [0, 35], "from": [-2.05, -6, -2], "size": [4, 12, 7]}],
+          "children": [
+            {"pivot": [0, 0, 0], "boxes": [{"uv": [0, 13], "from": [-3, -11, -2], "size": [6, 5, 7]}]},
+            {"pivot": [0, 0, 0], "boxes": [{"uv": [56, 36], "from": [-1, -11, 5.01], "size": [2, 16, 2]}]},
+            {"pivot": [0, 0, 0], "boxes": [{"uv": [0, 25], "from": [-2, -11, -7], "size": [4, 5, 5]}]},
+            {"pivot": [0, 0, 0], "boxes": [{"uv": [19, 16], "from": [0.55, -13, 4], "size": [2, 3, 1], "inflate": -0.001}]},
+            {"pivot": [0, 0, 0], "boxes": [{"uv": [19, 16], "from": [-2.55, -13, 4], "size": [2, 3, 1], "inflate": -0.001}]},
+            {"name": "bridle", "pivot": [0, 0, 0], "shown": false, "boxes": [
+              {"uv": [29, 5], "from": [2, -9, -6], "size": [1, 2, 2], "overlay": true},
+              {"uv": [29, 5], "from": [-3, -9, -6], "size": [1, 2, 2], "overlay": true},
+              {"uv": [1, 1], "from": [-3, -11, -1.9], "size": [6, 5, 6], "inflate": 0.2, "overlay": true},
+              {"uv": [19, 0], "from": [-2, -11, -4], "size": [4, 5, 2], "inflate": 0.2, "overlay": true}]},
+            {"name": "reins", "pivot": [0, 0, 0], "rotation": [-30, 0, 0], "shown": false, "boxes": [
+              {"uv": [32, 2], "from": [3.1, -6, -8], "size": [0, 3, 16], "overlay": true},
+              {"uv": [32, 2], "from": [-3.1, -6, -8], "size": [0, 3, 16], "overlay": true}]}]},
+        {"name": "leg", "swing": 0, "pivot": [4, 14, 7], "boxes": [{"uv": [48, 21], "from": [-3, -1.01, -1], "size": [4, 11, 4], "mirror": true}]},
+        {"name": "leg", "swing": 1, "pivot": [-4, 14, 7], "boxes": [{"uv": [48, 21], "from": [-1, -1.01, -1], "size": [4, 11, 4]}]},
+        {"name": "leg", "swing": 1, "pivot": [4, 14, -10], "boxes": [{"uv": [48, 21], "from": [-3, -1.01, -1.9], "size": [4, 11, 4], "mirror": true}]},
+        {"name": "leg", "swing": 0, "pivot": [-4, 14, -10], "boxes": [{"uv": [48, 21], "from": [-1, -1.01, -1.9], "size": [4, 11, 4]}]}
+      ]
+    },
+    {
+      "id": "hoglin", "name": "Hoglin", "texture": [128, 64],
+      "entities": {"minecraft:hoglin": "Hoglin", "minecraft:zoglin": "Zoglin"},
+      "parts": [
+        {"name": "body", "pivot": [0, 7, 0], "boxes": [
+          {"uv": [1, 1], "from": [-8, -7, -13], "size": [16, 14, 26]}],
+          "children": [
+            {"name": "mane", "pivot": [0, -14, -7], "boxes": [
+              {"uv": [90, 33], "from": [0, 0, -9], "size": [0, 10, 19], "inflate": 0.001}]}]},
+        {"name": "head", "pivot": [0, 2, -12], "rotation": [50, 0, 0], "boxes": [
+          {"uv": [61, 1], "from": [-7, -3, -19], "size": [14, 6, 19]}],
+          "children": [
+            {"pivot": [-6, -2, -3], "rotation": [0, 0, -40], "boxes": [{"uv": [1, 1], "from": [-6, -1, -2], "size": [6, 1, 4]}]},
+            {"pivot": [6, -2, -3], "rotation": [0, 0, 40], "boxes": [{"uv": [1, 6], "from": [0, -1, -2], "size": [6, 1, 4]}]},
+            {"pivot": [-7, 2, -12], "boxes": [{"uv": [10, 13], "from": [-1, -11, -1], "size": [2, 11, 2]}]},
+            {"pivot": [7, 2, -12], "boxes": [{"uv": [1, 13], "from": [-1, -11, -1], "size": [2, 11, 2]}]}]},
+        {"name": "leg", "swing": 0, "pivot": [-4, 10, -8.5], "boxes": [{"uv": [66, 42], "from": [-3, 0, -3], "size": [6, 14, 6]}]},
+        {"name": "leg", "swing": 1, "pivot": [4, 10, -8.5], "boxes": [{"uv": [41, 42], "from": [-3, 0, -3], "size": [6, 14, 6]}]},
+        {"name": "leg", "swing": 1, "pivot": [-5, 13, 10], "boxes": [{"uv": [21, 45], "from": [-2.5, 0, -2.5], "size": [5, 11, 5]}]},
+        {"name": "leg", "swing": 0, "pivot": [5, 13, 10], "boxes": [{"uv": [0, 45], "from": [-2.5, 0, -2.5], "size": [5, 11, 5]}]}
+      ]
+    },
+    {
+      "id": "spider", "name": "Pająk", "texture": [64, 32],
+      "entities": {"minecraft:spider": "Pająk", "minecraft:cave_spider": "Pająk jaskiniowy"},
+      "note": "Gra dokłada na wierzch swoje świecące czerwone oczy.",
+      "parts": [
+        {"name": "head", "pivot": [0, 15, -3], "boxes": [{"uv": [32, 4], "from": [-4, -4, -8], "size": [8, 8, 8]}]},
+        {"name": "neck", "pivot": [0, 15, 0], "boxes": [{"uv": [0, 0], "from": [-3, -3, -3], "size": [6, 6, 6]}]},
+        {"name": "body", "pivot": [0, 15, 9], "boxes": [{"uv": [0, 12], "from": [-5, -4, -6], "size": [10, 8, 12]}]},
+        {"name": "leg", "pivot": [-4, 15, 2], "rotation": [0, 45, -45], "boxes": [{"uv": [18, 0], "from": [-15, -1, -1], "size": [16, 2, 2]}]},
+        {"name": "leg", "pivot": [4, 15, 2], "rotation": [0, -45, 45], "boxes": [{"uv": [18, 0], "from": [-1, -1, -1], "size": [16, 2, 2]}]},
+        {"name": "leg", "pivot": [-4, 15, 1], "rotation": [0, 22.5, -33.3], "boxes": [{"uv": [18, 0], "from": [-15, -1, -1], "size": [16, 2, 2]}]},
+        {"name": "leg", "pivot": [4, 15, 1], "rotation": [0, -22.5, 33.3], "boxes": [{"uv": [18, 0], "from": [-1, -1, -1], "size": [16, 2, 2]}]},
+        {"name": "leg", "pivot": [-4, 15, 0], "rotation": [0, -22.5, -33.3], "boxes": [{"uv": [18, 0], "from": [-15, -1, -1], "size": [16, 2, 2]}]},
+        {"name": "leg", "pivot": [4, 15, 0], "rotation": [0, 22.5, 33.3], "boxes": [{"uv": [18, 0], "from": [-1, -1, -1], "size": [16, 2, 2]}]},
+        {"name": "leg", "pivot": [-4, 15, -1], "rotation": [0, -45, -45], "boxes": [{"uv": [18, 0], "from": [-15, -1, -1], "size": [16, 2, 2]}]},
+        {"name": "leg", "pivot": [4, 15, -1], "rotation": [0, 45, 45], "boxes": [{"uv": [18, 0], "from": [-1, -1, -1], "size": [16, 2, 2]}]}
+      ]
+    },
+    {
+      "id": "zombie", "name": "Zombie", "texture": [64, 64], "detect": false,
+      "entities": {"minecraft:zombie": "Zombie", "minecraft:husk": "Posuch"},
+      "note": "Ten sam układ tekstury co skin gracza, więc program nie rozpozna go sam: model trzeba wybrać.",
+      "parts": [
+        {"name": "head", "pivot": [0, 0, 0], "boxes": [{"uv": [0, 0], "from": [-4, -8, -4], "size": [8, 8, 8]}]},
+        {"name": "hat", "pivot": [0, 0, 0], "boxes": [{"uv": [32, 0], "from": [-4, -8, -4], "size": [8, 8, 8], "inflate": 0.5, "overlay": true}]},
+        {"name": "body", "pivot": [0, 0, 0], "boxes": [{"uv": [16, 16], "from": [-4, 0, -2], "size": [8, 12, 4]}]},
+        {"name": "arm", "pivot": [-5, 2, 0], "rotation": [-80, -5.73, 0], "boxes": [{"uv": [40, 16], "from": [-3, -2, -2], "size": [4, 12, 4]}]},
+        {"name": "arm", "pivot": [5, 2, 0], "rotation": [-80, 5.73, 0], "boxes": [{"uv": [40, 16], "from": [-1, -2, -2], "size": [4, 12, 4], "mirror": true}]},
+        {"name": "leg", "swing": 0, "pivot": [-1.9, 12, 0], "boxes": [{"uv": [0, 16], "from": [-2, 0, -2], "size": [4, 12, 4]}]},
+        {"name": "leg", "swing": 1, "pivot": [1.9, 12, 0], "boxes": [{"uv": [0, 16], "from": [-2, 0, -2], "size": [4, 12, 4], "mirror": true}]}
+      ]
+    },
+    {
+      "id": "drowned", "name": "Topielec", "texture": [64, 64], "detect": false,
+      "entities": {"minecraft:drowned": "Topielec"},
+      "note": "Gra dokłada na wierzch swoją warstwę z wodorostami. Układ tekstury jak u gracza, więc model trzeba wybrać.",
+      "parts": [
+        {"name": "head", "pivot": [0, 0, 0], "boxes": [{"uv": [0, 0], "from": [-4, -8, -4], "size": [8, 8, 8]}]},
+        {"name": "hat", "pivot": [0, 0, 0], "boxes": [{"uv": [32, 0], "from": [-4, -8, -4], "size": [8, 8, 8], "inflate": 0.5, "overlay": true}]},
+        {"name": "body", "pivot": [0, 0, 0], "boxes": [{"uv": [16, 16], "from": [-4, 0, -2], "size": [8, 12, 4]}]},
+        {"name": "arm", "pivot": [-5, 2, 0], "rotation": [-80, -5.73, 0], "boxes": [{"uv": [32, 48], "from": [-3, -2, -2], "size": [4, 12, 4]}]},
+        {"name": "arm", "pivot": [5, 2, 0], "rotation": [-80, 5.73, 0], "boxes": [{"uv": [40, 16], "from": [-1, -2, -2], "size": [4, 12, 4], "mirror": true}]},
+        {"name": "leg", "swing": 0, "pivot": [-1.9, 12, 0], "boxes": [{"uv": [16, 48], "from": [-2, 0, -2], "size": [4, 12, 4]}]},
+        {"name": "leg", "swing": 1, "pivot": [1.9, 12, 0], "boxes": [{"uv": [0, 16], "from": [-2, 0, -2], "size": [4, 12, 4], "mirror": true}]}
+      ]
+    },
+    {
+      "id": "skeleton", "name": "Szkielet", "texture": [64, 32],
+      "entities": {"minecraft:skeleton": "Szkielet", "minecraft:stray": "Tułacz", "minecraft:wither_skeleton": "Witherowy szkielet"},
+      "note": "Tułaczowi (minecraft:stray) gra dokłada na wierzch swoje podarte ubranie.",
+      "parts": [
+        {"name": "head", "pivot": [0, 0, 0], "boxes": [{"uv": [0, 0], "from": [-4, -8, -4], "size": [8, 8, 8]}]},
+        {"name": "hat", "pivot": [0, 0, 0], "boxes": [{"uv": [32, 0], "from": [-4, -8, -4], "size": [8, 8, 8], "inflate": 0.5, "overlay": true}]},
+        {"name": "body", "pivot": [0, 0, 0], "boxes": [{"uv": [16, 16], "from": [-4, 0, -2], "size": [8, 12, 4]}]},
+        {"name": "arm", "swing": 1, "pivot": [-5, 2, 0], "boxes": [{"uv": [40, 16], "from": [-1, -2, -1], "size": [2, 12, 2]}]},
+        {"name": "arm", "swing": 0, "pivot": [5, 2, 0], "boxes": [{"uv": [40, 16], "from": [-1, -2, -1], "size": [2, 12, 2], "mirror": true}]},
+        {"name": "leg", "swing": 0, "pivot": [-2, 12, 0], "boxes": [{"uv": [0, 16], "from": [-1, 0, -1], "size": [2, 12, 2]}]},
+        {"name": "leg", "swing": 1, "pivot": [2, 12, 0], "boxes": [{"uv": [0, 16], "from": [-1, 0, -1], "size": [2, 12, 2], "mirror": true}]}
+      ]
+    },
+    {
+      "id": "creeper", "name": "Creeper", "texture": [64, 32],
+      "entities": {"minecraft:creeper": "Creeper"},
+      "parts": [
+        {"name": "head", "pivot": [0, 6, 0], "boxes": [{"uv": [0, 0], "from": [-4, -8, -4], "size": [8, 8, 8]}]},
+        {"name": "body", "pivot": [0, 6, 0], "boxes": [{"uv": [16, 16], "from": [-4, 0, -2], "size": [8, 12, 4]}]},
+        {"name": "leg", "swing": 0, "pivot": [-2, 18, 4], "boxes": [{"uv": [0, 16], "from": [-2, 0, -2], "size": [4, 6, 4]}]},
+        {"name": "leg", "swing": 1, "pivot": [2, 18, 4], "boxes": [{"uv": [0, 16], "from": [-2, 0, -2], "size": [4, 6, 4]}]},
+        {"name": "leg", "swing": 1, "pivot": [-2, 18, -4], "boxes": [{"uv": [0, 16], "from": [-2, 0, -2], "size": [4, 6, 4]}]},
+        {"name": "leg", "swing": 0, "pivot": [2, 18, -4], "boxes": [{"uv": [0, 16], "from": [-2, 0, -2], "size": [4, 6, 4]}]}
+      ]
+    },
+    {
+      "id": "silverfish", "name": "Rybik cukrowy", "texture": [64, 32],
+      "entities": {"minecraft:silverfish": "Rybik cukrowy"},
+      "parts": [
+        {"pivot": [0, 22, -3.5], "boxes": [{"uv": [0, 0], "from": [-1.5, 0, -1], "size": [3, 2, 2]}]},
+        {"pivot": [0, 21, -1.5], "boxes": [{"uv": [0, 4], "from": [-2, 0, -1], "size": [4, 3, 2]}]},
+        {"pivot": [0, 20, 1], "boxes": [{"uv": [0, 9], "from": [-3, 0, -1.5], "size": [6, 4, 3]}]},
+        {"pivot": [0, 21, 4], "boxes": [{"uv": [0, 16], "from": [-1.5, 0, -1.5], "size": [3, 3, 3]}]},
+        {"pivot": [0, 22, 7], "boxes": [{"uv": [0, 22], "from": [-1, 0, -1.5], "size": [2, 2, 3]}]},
+        {"pivot": [0, 23, 9.5], "boxes": [{"uv": [11, 0], "from": [-1, 0, -1], "size": [2, 1, 2]}]},
+        {"pivot": [0, 23, 11.5], "boxes": [{"uv": [13, 4], "from": [-0.5, 0, -1], "size": [1, 1, 2]}]},
+        {"pivot": [0, 16, 1], "boxes": [{"uv": [20, 0], "from": [-5, 0, -1.5], "size": [10, 8, 3], "overlay": true}]},
+        {"pivot": [0, 20, 7], "boxes": [{"uv": [20, 11], "from": [-3, 0, -1.5], "size": [6, 4, 3], "overlay": true}]},
+        {"pivot": [0, 19, -1.5], "boxes": [{"uv": [20, 18], "from": [-3, 0, -1.5], "size": [6, 5, 2], "overlay": true}]}
+      ]
+    },
+    {
+      "id": "endermite", "name": "Endermit", "texture": [64, 32],
+      "entities": {"minecraft:endermite": "Endermit"},
+      "parts": [
+        {"pivot": [0, 21, -3.5], "boxes": [{"uv": [0, 0], "from": [-2, 0, -1], "size": [4, 3, 2]}]},
+        {"pivot": [0, 20, 0], "boxes": [{"uv": [0, 5], "from": [-3, 0, -2.5], "size": [6, 4, 5]}]},
+        {"pivot": [0, 21, 3], "boxes": [{"uv": [0, 14], "from": [-1.5, 0, -0.5], "size": [3, 3, 1]}]},
+        {"pivot": [0, 22, 4], "boxes": [{"uv": [0, 18], "from": [-0.5, 0, -0.5], "size": [1, 2, 1]}]}
+      ]
+    },
+    {
+      "id": "villager", "name": "Osadnik", "texture": [64, 64],
+      "entities": {"minecraft:villager": "Osadnik", "minecraft:wandering_trader": "Wędrowny handlarz"},
+      "note": "Osadnikowi gra dokłada na wierzch swój strój z biomu (np. z równin) i zawodu.",
+      "parts": [
+        {"name": "head", "pivot": [0, 0, 0], "boxes": [{"uv": [0, 0], "from": [-4, -10, -4], "size": [8, 10, 8]}],
+          "children": [
+            {"name": "hat", "pivot": [0, 0, 0], "boxes": [{"uv": [32, 0], "from": [-4, -10, -4], "size": [8, 10, 8], "inflate": 0.5, "overlay": true}],
+              "children": [
+                {"name": "brim", "pivot": [0, 0, 0], "rotation": [-90, 0, 0], "boxes": [
+                  {"uv": [30, 47], "from": [-8, -8, -6], "size": [16, 16, 1], "overlay": true}]}]},
+            {"name": "nose", "pivot": [0, -2, 0], "boxes": [{"uv": [24, 0], "from": [-1, -1, -6], "size": [2, 4, 2]}]}]},
+        {"name": "body", "pivot": [0, 0, 0], "boxes": [{"uv": [16, 20], "from": [-4, 0, -3], "size": [8, 12, 6]}],
+          "children": [
+            {"name": "robe", "pivot": [0, 0, 0], "boxes": [{"uv": [0, 38], "from": [-4, 0, -3], "size": [8, 18, 6], "inflate": 0.5, "overlay": true}]}]},
+        {"name": "arms", "pivot": [0, 3, -1], "rotation": [-42.97, 0, 0], "boxes": [
+          {"uv": [44, 22], "from": [-8, -2, -2], "size": [4, 8, 4]},
+          {"uv": [44, 22], "from": [4, -2, -2], "size": [4, 8, 4], "mirror": true},
+          {"uv": [40, 38], "from": [-4, 2, -2], "size": [8, 4, 4]}]},
+        {"name": "leg", "swing": 0, "pivot": [-2, 12, 0], "boxes": [{"uv": [0, 22], "from": [-2, 0, -2], "size": [4, 12, 4]}]},
+        {"name": "leg", "swing": 1, "pivot": [2, 12, 0], "boxes": [{"uv": [0, 22], "from": [-2, 0, -2], "size": [4, 12, 4], "mirror": true}]}
+      ]
+    },
+    {
+      "id": "slime", "name": "Szlam", "texture": [64, 32],
+      "entities": {"minecraft:slime": "Szlam"},
+      "note": "Zewnętrzną galaretę gra rysuje swoją, zwykłą zieloną. Cały skin na wierzchu pokazuje model „Szlam (CustomNPC)”.",
+      "parts": [
+        {"name": "inner", "pivot": [0, 0, 0], "boxes": [{"uv": [0, 16], "from": [-3, 17, -3], "size": [6, 6, 6]}]},
+        {"name": "eye", "pivot": [0, 0, 0], "boxes": [{"uv": [32, 0], "from": [-3.25, 18, -3.5], "size": [2, 2, 2]}]},
+        {"name": "eye", "pivot": [0, 0, 0], "boxes": [{"uv": [32, 4], "from": [1.25, 18, -3.5], "size": [2, 2, 2]}]},
+        {"name": "mouth", "pivot": [0, 0, 0], "boxes": [{"uv": [32, 8], "from": [0, 21, -3.5], "size": [1, 1, 1]}]},
+        {"name": "outer", "pivot": [0, 0, 0], "shown": false, "translucent": true, "boxes": [
+          {"uv": [0, 0], "from": [-4, 16, -4], "size": [8, 8, 8], "overlay": true}]}
+      ]
+    },
+    {
+      "id": "npcslime", "name": "Szlam (CustomNPC)", "texture": [64, 64],
+      "entities": {"customnpcs:npcslime": "Szlam (CustomNPC)"},
+      "parts": [
+        {"name": "inner", "pivot": [0, 0, 0], "boxes": [{"uv": [0, 32], "from": [-3, 17, -3], "size": [6, 6, 6]}]},
+        {"name": "eye", "pivot": [0, 0, 0], "boxes": [{"uv": [0, 0], "from": [-3.25, 18, -3.5], "size": [2, 2, 2]}]},
+        {"name": "eye", "pivot": [0, 0, 0], "boxes": [{"uv": [0, 4], "from": [1.25, 18, -3.5], "size": [2, 2, 2]}]},
+        {"name": "mouth", "pivot": [0, 0, 0], "boxes": [{"uv": [0, 8], "from": [0, 21, -3.5], "size": [1, 1, 1]}]},
+        {"name": "outer", "pivot": [0, 0, 0], "scale": 0.5, "translucent": true, "boxes": [
+          {"uv": [0, 0], "from": [-8, 32, -8], "size": [16, 16, 16]}]}
+      ]
+    }
+  ]
+}

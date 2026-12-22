@@ -12,7 +12,7 @@ from pathlib import Path
 
 import pyperclip
 
-from . import __version__, account, history, integrity, migrate, updates, wizard, world
+from . import __version__, account, history, integrity, migrate, mobs, updates, wizard, world
 from .app import LOCKS, App, key_status, lock_reason, log_error, nick_renamed, reload_account, save_account
 from .drafts import Drafts
 from .github_store import GitHubError
@@ -22,6 +22,14 @@ from .uploader import NO_KEY, NO_NICK, Result, UnusualSize, UploadError
 
 MODEL_NAMES = {"classic": "klasyczny", "slim": "smukły", "unknown": "nieznany"}
 YES = ("t", "tak", "y", "yes")
+
+
+def model_text(result: Result) -> str:
+    """„model klasyczny” albo dla moba „model moba Świnia (minecraft:pig), rozpoznany sam”."""
+    if not result.entity:
+        return f"model {MODEL_NAMES[result.model]}"
+    found = ", rozpoznany sam" if result.detected else ""
+    return f"model moba {mobs.entity_name(result.entity)} ({result.entity}){found}"
 PROMPT = "\nLink do zamiany: "
 # Bez klucza i nicku działa tylko to, co pozwala je wpisać (albo wyjść).
 UNLOCKED_COMMANDS = {"klucz", "g", "galeria", "pomoc", "help", "?", "koniec", "k", "q", "ustawienia",
@@ -296,7 +304,7 @@ class Console:
         else:
             seconds = f"{result.seconds:.1f}".replace(".", ",")
             self.say(f"  √ Wysłano w {seconds} s · „{result.skin.name}”, folder {result.skin.folder} · "
-                     f"{result.width}×{result.height}, model {MODEL_NAMES[result.model]}")
+                     f"{result.width}×{result.height}, {model_text(result)}")
         self.say("  Link skopiowany do schowka:" if self.copy(result.link) else "  Link:")
         self.say(f"  {result.link}")
 

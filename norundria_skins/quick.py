@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pyperclip
 
-from . import clipboard
+from . import clipboard, mobs
 from .app import LOCKS, App, lock_reason, log_error, reload_account
 from .github_store import GitHubError
 from .imaging import MAX_DOWNLOAD_BYTES, ImageError
@@ -113,5 +113,6 @@ class QuickSender:
             where = "Nie udało się skopiować linku. Znajdziesz go w historii (:historia)."
         skin = result.skin
         title = "Ten skin już był w repo" if result.duplicate else f"Skin wysłany ({_seconds(result.seconds)} s)"
-        return Outcome(True, title, f"„{skin.name}”, folder {skin.folder}. {where}", link=result.link,
+        mob = f", model moba: {mobs.entity_name(result.entity)}" if result.entity else ""
+        return Outcome(True, title, f"„{skin.name}”, folder {skin.folder}{mob}. {where}", link=result.link,
                        skin_id=skin.id, warnings=tuple(result.warnings))

@@ -16,12 +16,13 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
 
-from . import history, imaging, nbt, world
+from . import history, imaging, mobs, nbt, world
 from .catalog import WORLD
 from .naming import is_own_link
 from .uploader import Prepared, Uploader, UploadError
 
 SKIN_URL = re.compile(rb'"SkinUrl"\s*:\s*"((?:[^"\\\r\n]|\\.)*)"')
+ENTITY_NAME = re.compile(rb'"EntityName"\s*:\s*"((?:[^"\\\r\n]|\\.)*)"')
 REPORT_FIELDS = ("plik", "stary link", "nowy link", "status")
 
 
@@ -31,6 +32,7 @@ class Place:
     path: Path   # plik do zmiany
     label: str   # do raportu
     name: str    # nazwa NPC, z której powstaje nazwa skina
+    entity: str | None = ""  # model NPC (NpcModelData.EntityName): pusty to gracz, None: nie wiadomo
 
 
 def npc_name(path: Path) -> str:
@@ -45,6 +47,37 @@ def name_source(places: list[Place]) -> Place:
 
 def _url(raw: bytes) -> str:
     return re.sub(r"\\(.)", r"\1", raw.decode("utf-8", errors="replace")).strip()
+
+
+def _file_entity(data: bytes) -> str | None:
+    """Model NPC z pliku klonu: brak pola EntityName to model gracza; kilka różnych: nie wiadomo."""
+    found = {_url(match[1]) for match in ENTITY_NAME.finditer(data)} - {""}
+    if len(found) > 1:
+        return None
+    return found.pop() if found else ""
+
+
+def npc_entity(places: list[Place], image) -> str | None:
+    """Model skina według NPC, które go noszą. None: niech program rozpozna sam.
+
+    Skin choć jednego NPC z modelem gracza zostaje skinem gracza (tekstury 2:1 nie wolno mu rozciągać).
+    Skin, który wyraźnie jest skinem gracza, także na NPC z modelem moba zostaje skinem gracza (w galerii
+    pokaże się taki, jaki jest); nie dotyczy to zombie, bo ich tekstura ma układ skina gracza."""
+    entities = [place.entity for place in places]
+    players = [entity for entity in entities if entity is not None and (not entity or mobs.player_model(entity))]
+    if players:
+        return players[0] if len(set(players)) == 1 else ""
+    known = [entity for entity in entities if entity and mobs.ENTITY_ID.fullmatch(entity)]
+    if not known:
+        return None
+    entity = max(known, key=known.count)
+    model = mobs.model_for(entity)
+    if model and model.detect:
+        player, found = mobs.scores(image)
+        own = next((score for score, candidate in found if candidate is model), 0.0)
+        if player >= 0.9 and own < 0.6:
+            return ""
+    return entity
 
 
 @dataclass
@@ -91,8 +124,9 @@ def scan(folder: Path) -> tuple[int, dict[str, list[Place]]]:
     files = sorted(path for path in folder.rglob("*.json") if path.is_file())
     links: dict[str, list[Place]] = {}
     for path in files:
-        place = Place(path, str(path.relative_to(folder)), npc_name(path))
-        for match in SKIN_URL.finditer(path.read_bytes()):
+        data = path.read_bytes()
+        place = Place(path, str(path.relative_to(folder)), npc_name(path), _file_entity(data))
+        for match in SKIN_URL.finditer(data):
             url = _url(match[1])
             if url and place not in links.setdefault(url, []):
                 links[url].append(place)
@@ -105,7 +139,7 @@ def scan_world(folder: Path, progress: Callable[[int, int], None] | None = None
     count, found, problems = world.scan(folder, progress)
     links: dict[str, list[Place]] = {}
     for item in found:
-        links.setdefault(item.url, []).append(Place(item.path, item.label, item.name))
+        links.setdefault(item.url, []).append(Place(item.path, item.label, item.name, item.entity))
     text_count, text_links = scan(folder)
     for url, places in text_links.items():
         links.setdefault(url, []).extend(places)
@@ -137,8 +171,10 @@ def analyze(uploader: Uploader, folder: Path, progress: Callable[[int, int], Non
 
     def load(url: str) -> Prepared:
         place = name_source(plan.links[url])
-        return uploader.prepare(imaging.fetch_url(url, attempts=4), name=place.name, source_type=kind,
-                                source_url=url, npc_file=place.path.name, allow_unusual=True)
+        data = imaging.fetch_url(url, attempts=4)
+        entity = npc_entity(plan.links[url], imaging.decode(data)[0])
+        return uploader.prepare(data, name=place.name, entity=entity, source_type=kind, source_url=url,
+                                npc_file=place.path.name, allow_unusual=True)
 
     if progress and wanted:
         progress(0, len(wanted))  # początek pobierania obrazków (w galerii: nowy etap na pasku postępu)

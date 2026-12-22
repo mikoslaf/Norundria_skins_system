@@ -1,0 +1,295 @@
+"""Skiny mobów: modele, wykrywanie, zapis dla CustomNPC, metadane, wysyłka, migracja i miniatury."""
+
+import base64
+import io
+import json
+import random
+from pathlib import Path
+
+import pytest
+from conftest import encode, make_image, make_skin
+from fastapi.testclient import TestClient
+from nbt_build import B, C, L, S, data, region_file
+from PIL import Image
+
+from norundria_skins import imaging, metadata, migrate, mobs, world
+from norundria_skins.app import App
+from norundria_skins.cli import model_text
+from norundria_skins.uploader import UploadError
+from norundria_skins.web import thumbnails
+from norundria_skins.web.server import create_app
+
+MODELS = {model.id: model for model in mobs.models()}
+DETECTED = [model.id for model in mobs.models() if model.detect]
+LAYOUT = json.loads((mobs.STATIC / "skin-layout.json").read_text(encoding="utf-8"))["parts"]
+
+
+def paint(size, rects, seed=0, scale=1) -> Image.Image:
+    """Tekstura z zamalowanymi (losowo, bez przezroczystości) tylko podanymi prostokątami."""
+    generator = random.Random(seed)
+    image = Image.new("RGBA", size)
+    for u1, v1, u2, v2 in rects:
+        for y in range(int(v1), int(v2)):
+            for x in range(int(u1), int(u2)):
+                image.putpixel((x, y), (generator.randrange(256), generator.randrange(256), generator.randrange(256),
+                                        255))
+    return image.resize((size[0] * scale, size[1] * scale), Image.Resampling.NEAREST)
+
+
+def mob_texture(model_id: str, seed=0, scale=1) -> Image.Image:
+    model = MODELS[model_id]
+    return paint(model.texture, [rect for box in mobs.boxes(model) if not box.overlay
+                                 for rect in mobs.face_rects(box)], seed, scale)
+
+
+def player_texture(legacy=False, seed=0) -> Image.Image:
+    rects = [rect for part in LAYOUT if not (legacy and part["id"].startswith("left"))
+             for rect in mobs.face_rects(mobs.Box(tuple(part["inner"]), (0, 0, 0), tuple(part["box"])))]
+    return paint((64, 32) if legacy else (64, 64), rects, seed)
+
+
+# ---------------------------------------------------------------- modele
+
+def test_models_are_consistent():
+    entities = [entity for model in mobs.models() for entity in model.entities]
+    assert len(entities) == len(set(entities)) and all(mobs.ENTITY_ID.fullmatch(entity) for entity in entities)
+    for model in mobs.models():
+        width, height = model.texture
+        assert model.name and model.entities and width in (64, 128) and height in (width, width // 2)
+        for box in mobs.boxes(model):
+            for u1, v1, u2, v2 in mobs.face_rects(box):
+                assert 0 <= u1 <= u2 <= width and 0 <= v1 <= v2 <= height, (model.id, box)
+
+
+def test_customnpc_player_models_are_players():
+    assert mobs.clean_entity("minecraft:pig") == "minecraft:pig"
+    assert mobs.clean_entity("betteranimalsplus:nautilus") == "betteranimalsplus:nautilus"  # model spoza programu
+    assert mobs.clean_entity("customnpcs:customnpcalex") == "" and mobs.player_model("customnpcs:customnpcalex") == "slim"
+    for wrong in ("pig", "Minecraft:Pig", "minecraft:pig<script>", 5, None, "a" * 70 + ":b"):
+        assert mobs.clean_entity(wrong) == ""
+    assert mobs.entity_name("minecraft:cave_spider") == "Pająk jaskiniowy"
+    assert mobs.entity_name("betteranimalsplus:nautilus") == "betteranimalsplus:nautilus"
+    assert mobs.model_for("minecraft:zoglin").id == "hoglin" and mobs.model_for("") is None
+
+
+@pytest.mark.parametrize("model_id,size,fits", [
+    ("pig", (64, 32), True), ("pig", (128, 64), True), ("pig", (64, 64), True), ("pig", (128, 128), True),
+    ("pig", (32, 16), False), ("pig", (64, 48), False), ("horse", (64, 64), True), ("horse", (64, 32), False),
+    ("hoglin", (128, 64), True), ("hoglin", (256, 256), True), ("hoglin", (64, 64), False),
+])
+def test_fits(model_id, size, fits):
+    assert mobs.fits(MODELS[model_id], *size) is fits
+
+
+def test_for_game_doubles_every_row():
+    image = Image.new("RGBA", (4, 2))
+    image.paste((255, 0, 0, 255), (0, 0, 4, 1))
+    image.paste((0, 0, 255, 128), (0, 1, 4, 2))
+    square = mobs.for_game(image)
+    assert square.size == (4, 4)
+    assert [square.getpixel((0, y)) for y in range(4)] == [(255, 0, 0, 255)] * 2 + [(0, 0, 255, 128)] * 2
+    assert mobs.for_game(square) is square
+
+
+# ---------------------------------------------------------------- wykrywanie
+
+@pytest.mark.parametrize("model_id", DETECTED)
+def test_detects_every_mob_also_hd_and_stretched(model_id):
+    model = MODELS[model_id]
+    texture = mob_texture(model_id)
+    assert mobs.detect(texture) == model.entity
+    assert mobs.detect(mob_texture(model_id, seed=1, scale=2)) == model.entity
+    assert mobs.detect(mobs.for_game(texture)) == model.entity  # tak skin moba leży w repozytorium
+
+
+@pytest.mark.parametrize("image", [
+    player_texture(), player_texture(legacy=True), make_image(64, 64), make_image(64, 32), make_image(128, 128),
+    make_image(128, 64), make_image(64, 64, slim=True), Image.new("RGBA", (64, 64)), make_image(100, 50),
+], ids=["classic", "legacy", "noise", "noise-legacy", "noise-hd", "noise-hd-legacy", "slim", "empty", "odd"])
+def test_player_skins_stay_players(image):
+    assert mobs.detect(image) == ""
+
+
+def test_player_skin_painted_only_on_the_outer_layer_is_a_player():
+    inner = player_texture()
+    outer = Image.new("RGBA", (64, 64))
+    for part in LAYOUT:
+        (u, v), (ou, ov) = part["inner"], part["outer"]
+        width, height, depth = part["box"]
+        box = (u, v, u + 2 * (width + depth), v + height + depth)
+        outer.paste(inner.crop(box), (ou, ov))
+    player, _ = mobs.scores(outer)
+    assert player > 0.9 and mobs.detect(outer) == ""
+
+
+def test_zombie_texture_is_a_player_skin_until_chosen():
+    assert mobs.detect(mob_texture("zombie")) == ""  # ten sam układ co skin gracza
+
+
+# ---------------------------------------------------------------- geometria
+
+def test_quads_follow_minecraft_box_layout():
+    box = mobs.Box((0, 0), (0, 0, 0), (8, 8, 8))
+    down, up, west, north, east, south = mobs.quads(box)
+    points, uvs, normal = north  # przód: wierzchołki v0, v7, v2, v1 z gry
+    assert points == [(8, 0, 0), (0, 0, 0), (0, 8, 0), (8, 8, 0)] and normal == (0, 0, -1)
+    assert uvs == [(16, 8), (8, 8), (8, 16), (16, 16)]
+    assert up[1] == [(24, 8), (16, 8), (16, 0), (24, 0)]  # spód ma odwrócone v
+    mirrored = mobs.quads(mobs.Box((0, 0), (0, 0, 0), (8, 8, 8), mirror=True))
+    points, uvs, normal = mirrored[3]
+    assert points == [(0, 8, 0), (8, 8, 0), (8, 0, 0), (0, 0, 0)] and uvs == [(16, 16), (8, 16), (8, 8), (16, 8)]
+    assert mirrored[2][2] == (1, 0, 0)  # ściana „zachodnia” po odbiciu leży po stronie +x
+
+
+def test_mob_stands_on_the_ground_and_looks_forward():
+    quads = mobs.world_quads(MODELS["pig"])
+    assert len(quads) == 7 * 6
+    ys = [y for quad in quads for _, y, _ in quad.points]
+    assert min(ys) == pytest.approx(0) and max(ys) == pytest.approx(16)
+    snout = [quad for quad in quads if quad.uvs[1] == (17, 17)]  # przód ryjka: uv (16 + 1, 16 + 1)
+    assert snout and min(z for _, _, z in snout[0].points) > 10  # głowa jest z przodu, w stronę +z
+
+
+def test_hidden_parts_are_left_out_of_the_view():
+    assert len(mobs.world_quads(MODELS["slime"])) == 4 * 6  # zewnętrzną galaretę rysuje gra
+    assert all(not quad.translucent for quad in mobs.world_quads(MODELS["slime"]))
+    assert any(quad.translucent for quad in mobs.world_quads(MODELS["npcslime"]))
+
+
+# ---------------------------------------------------------------- metadane i wysyłka
+
+def test_metadata_keeps_only_a_valid_entity():
+    image = make_image()
+    assert metadata.read_metadata(metadata.encode_png(image, {"entity": "minecraft:cow"}))["entity"] == "minecraft:cow"
+    for wrong in ("<b>", "customnpcs:customnpc", 7):
+        assert metadata.read_metadata(metadata.encode_png(image, {"entity": wrong}))["entity"] == ""
+    assert metadata.read_metadata(metadata.encode_png(image, {}))["entity"] == ""
+
+
+def test_mob_texture_is_stretched_for_the_game(uploader):
+    texture = mob_texture("pig")
+    prepared = uploader.prepare(encode(texture), name="Świnka")
+    assert prepared.entity == "minecraft:pig" and prepared.detected and prepared.model == "unknown"
+    assert (prepared.width, prepared.height) == (64, 64)
+    assert any("każdy wiersz dwa razy" in warning for warning in prepared.warnings)
+    stored, _ = imaging.decode(prepared.png)
+    assert stored.tobytes() == mobs.for_game(texture).tobytes()
+    assert metadata.read_metadata(prepared.png)["entity"] == "minecraft:pig"
+    again = uploader.prepare(prepared.png)  # plik pobrany z galerii i dodany ponownie: ten sam skin
+    assert again.entity == "minecraft:pig" and again.digest == prepared.digest
+
+
+def test_chosen_model_wins_over_detection(uploader):
+    texture = encode(mob_texture("pig"))
+    player = uploader.prepare(texture, entity="")
+    assert player.entity == "" and (player.width, player.height) == (64, 32) and player.model == "classic"
+    assert "entity" not in json.loads(Image.open(io.BytesIO(player.png)).text["norundria"])
+    cow = uploader.prepare(make_skin(1), entity="minecraft:cow")
+    assert cow.entity == "minecraft:cow" and not cow.detected and (cow.width, cow.height) == (64, 64)
+    alex = uploader.prepare(make_skin(1), entity="customnpcs:customnpcalex")
+    assert alex.entity == "" and alex.model == "slim"
+    with pytest.raises(UploadError, match="Nieznany model"):
+        uploader.prepare(make_skin(1), entity="świnia")
+
+
+def test_upload_result_and_console_line(uploader):
+    result = uploader.add(lambda: encode(mob_texture("spider")), name="Pajęczyca")
+    assert result.entity == "minecraft:spider" and result.skin.meta["entity"] == "minecraft:spider"
+    assert model_text(result) == "model moba Pająk (minecraft:spider), rozpoznany sam"
+    assert model_text(uploader.add(lambda: make_skin(2))) == "model klasyczny"
+
+
+# ---------------------------------------------------------------- migracja
+
+def clone(url: str, entity: str | None = None) -> bytes:
+    model = f'    "NpcModelData": {{\r\n        "EntityName": "{entity}"\r\n    }},\r\n' if entity else ""
+    return f'{{\r\n    "Name": "NPC",\r\n    "SkinUrl": "{url}",\r\n{model}    "Size": 5\r\n}}\r\n'.encode()
+
+
+def test_entity_of_a_clone_file():
+    assert migrate._file_entity(clone("x", "minecraft:pig")) == "minecraft:pig"
+    assert migrate._file_entity(clone("x")) == ""
+    assert migrate._file_entity(clone("x", "minecraft:pig") + clone("y", "minecraft:cow")) is None
+
+
+def place(entity):
+    return migrate.Place(Path("a.json"), "a.json", "NPC", entity)
+
+
+def test_entity_of_a_skin_from_its_npcs():
+    pig, player_skin = mob_texture("pig"), player_texture()
+    assert migrate.npc_entity([place("minecraft:pig"), place("minecraft:pig")], pig) == "minecraft:pig"
+    assert migrate.npc_entity([place("minecraft:pig"), place("")], pig) == ""  # NPC-gracz: bez rozciągania
+    assert migrate.npc_entity([place("customnpcs:customnpcalex")], player_skin) == "customnpcs:customnpcalex"
+    assert migrate.npc_entity([place(None)], pig) is None
+    assert migrate.npc_entity([place("minecraft:silverfish")], player_skin) == ""  # skin gracza na rybiku
+    assert migrate.npc_entity([place("minecraft:zombie")], player_skin) == "minecraft:zombie"
+    assert migrate.npc_entity([place("betteranimalsplus:nautilus")], player_skin) == "betteranimalsplus:nautilus"
+
+
+def test_migration_keeps_the_npc_model(uploader, tmp_path, monkeypatch):
+    links = {"https://i.imgur.com/swinia.png": encode(mob_texture("pig")),
+             "https://i.imgur.com/krowa.png": encode(mob_texture("cow"))}
+    monkeypatch.setattr(imaging, "fetch_url", lambda url, **_: links[url])
+    folder = tmp_path / "clones" / "1"
+    folder.mkdir(parents=True)
+    (folder / "Świnia.json").write_bytes(clone("https://i.imgur.com/swinia.png", "minecraft:pig"))
+    (folder / "Krowa gracz.json").write_bytes(clone("https://i.imgur.com/krowa.png"))  # model gracza
+    plan = migrate.analyze(uploader, tmp_path / "clones")
+    pig, cow = plan.ready["https://i.imgur.com/swinia.png"], plan.ready["https://i.imgur.com/krowa.png"]
+    assert pig.entity == "minecraft:pig" and not pig.detected and (pig.width, pig.height) == (64, 64)
+    assert cow.entity == "" and (cow.width, cow.height) == (64, 32)
+
+
+def test_world_npc_model(tmp_path):
+    npc = C(id=S("customnpcs:customnpc"), Name=S("Prosiak"), SkinUrl=S("https://i.imgur.com/p.png"), UsingSkinUrl=B(2),
+            NpcModelData=C(EntityName=S("minecraft:pig")))
+    plain = C(id=S("customnpcs:customnpc"), Name=S("Kowal"), SkinUrl=S("https://i.imgur.com/k.png"))
+    chunk = data(C(Level=C(Entities=L(npc, plain))))
+    region, _ = region_file({0: chunk})
+    (tmp_path / "region").mkdir()
+    (tmp_path / "region" / "r.0.0.mca").write_bytes(region)
+    _, found, problems = world.scan(tmp_path)
+    assert not problems and {item.name: item.entity for item in found} == {"Prosiak": "minecraft:pig", "Kowal": ""}
+
+
+# ---------------------------------------------------------------- miniatury i strona
+
+def test_mob_thumbnail():
+    png = thumbnails.mob_view(encode(mobs.for_game(mob_texture("wolf"))), "minecraft:wolf")
+    image = Image.open(io.BytesIO(png))
+    assert image.size == thumbnails.MOB_SIZE
+    alpha = image.getchannel("A")
+    assert alpha.getextrema() == (0, 255) and alpha.getpixel((0, 0)) == 0  # mob na przezroczystym tle
+    flat = Image.open(io.BytesIO(thumbnails.mob_view(encode(make_image()), "betteranimalsplus:nautilus")))
+    assert flat.size == (64, 64)  # model, którego program nie zna: sama tekstura
+
+
+CLIENT = {"X-Requested-With": "norundria"}
+
+
+@pytest.fixture
+def client(settings, store, uploader):
+    app = App(settings, store, uploader.catalog, uploader)
+    return TestClient(create_app(app), base_url=f"http://localhost:{settings.web_port}",
+                      raise_server_exceptions=False)
+
+
+def test_gallery_api_for_mob_skins(client):
+    pig = encode(mob_texture("pig"))
+    preview = client.post("/api/preview/file", files={"file": ("swinia.png", pig, "image/png")}, headers=CLIENT)
+    assert preview.status_code == 200 and preview.json()["entity"] == "minecraft:pig"
+    added = client.post("/api/import/file", files={"file": ("swinia.png", pig, "image/png")}, headers=CLIENT).json()
+    assert added["entity"] == "minecraft:pig" and added["detected"] is True
+    player = client.post("/api/import/file", files={"file": ("gracz.png", pig, "image/png")},
+                         data={"entity": "player"}, headers=CLIENT).json()  # pusty napis formularz gubi
+    assert player["entity"] == "" and player["id"] != added["id"]
+    listed = {skin["id"]: skin for skin in client.get("/api/skins", headers=CLIENT).json()["skins"]}
+    assert listed[added["id"]]["entity"] == "minecraft:pig" and listed[player["id"]]["entity"] == ""
+    assert (listed[added["id"]]["width"], listed[added["id"]]["height"]) == (64, 64)
+    thumb = client.get(f"/api/skins/{added['id']}/thumb.png", headers=CLIENT)
+    assert Image.open(io.BytesIO(thumb.content)).size == thumbnails.MOB_SIZE
+    chosen = client.post("/api/import/pixels", headers=CLIENT, json={
+        "width": 64, "height": 64, "name": "Krówka", "entity": "minecraft:cow",
+        "data": base64.b64encode(make_image(seed=5).tobytes()).decode()}).json()
+    assert chosen["entity"] == "minecraft:cow" and chosen["detected"] is False
