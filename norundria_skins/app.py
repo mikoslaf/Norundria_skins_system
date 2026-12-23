@@ -229,7 +229,7 @@ def log_error(settings: Settings, error: BaseException) -> None:
         text = text.replace(settings.token, "***")
     text = re.sub(r"\b(github_pat_|ghp_|gho_)[A-Za-z0-9_]+", r"\1***", text)  # także klucz zmieniony w trakcie
     text = re.sub(r"(/webhooks/\d+/)[\w-]+", r"\1***", text)  # adres webhooka Discorda działa jak hasło
-    text = re.sub(r"\bAIza[\w-]+", "AIza***", text)  # klucz Google
+    text = re.sub(r"\b(AIza|AQ\.|sk-ant-)[\w.-]+", r"\1***", text)  # klucze AI: Google i Anthropic
     try:
         settings.data_dir.mkdir(parents=True, exist_ok=True)
         with (settings.data_dir / "errors.log").open("a", encoding="utf-8") as handle:

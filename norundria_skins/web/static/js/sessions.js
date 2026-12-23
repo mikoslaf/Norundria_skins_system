@@ -99,7 +99,7 @@ export async function sessionsView(root) {
     hint.replaceChildren("Program czyta logi gry i sam układa z nich raport: uczestników, NPC, nagrody i zapis rozmowy. ",
       ...(settings.ai ? ["Opis akcji napisze AI."] : ["Opis akcji może napisać AI: ",
         h("button", { type: "button", class: "link inline", onclick: () => settingsWindow({ only: "ai" }) }, "włącz pisanie z AI"),
-        " (darmowy klucz Google)."]));
+        " (wystarczy darmowy klucz Google)."]));
     // Najnowsza sesja bez raportu to najpewniej ta, po którą ktoś tu przyszedł.
     const next = data.sessions.find((row) => row.state === "new" && row.mine && !row.hidden)?.id;
     const older = data.total - data.sessions.length;

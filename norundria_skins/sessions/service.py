@@ -9,13 +9,15 @@ po sesji), a na Discorda tylko raport wysłany przyciskiem.
 import hashlib
 import threading
 from collections.abc import Callable, Iterable, Mapping
-from dataclasses import dataclass, replace
+from dataclasses import asdict, dataclass, replace
 from datetime import datetime, timedelta
 from pathlib import Path
 
 from .. import games
 from . import ai, detect, discord, report
+from .claude import Claude
 from .detect import MIN_LINES, NPC, PAUSE, PLAYER, Accounts, Cast, Names, Person, Session, anchor
+from .gemini import Gemini
 from .logs import STORY, Logs
 from .store import Preferences, Report, Store
 
@@ -24,6 +26,7 @@ CLOSED = timedelta(minutes=5)  # tyle po zamknięciu gry sesję można uznać za
 FRESH_LINES = 10  # tyle nowych linii po napisaniu opisu warto zauważyć
 NEAR = timedelta(hours=3)  # tak blisko siebie do połączenia nadaje się nawet krótka rozmowa
 FAR = timedelta(days=14)
+WRITERS = {ai.GOOGLE: Gemini, ai.ANTHROPIC: Claude}  # firma → klasa, która pyta jej modele: (klucz, model)
 NO_KEY = "Najpierw włącz pisanie z AI w ustawieniach albo użyj „Kopiuj polecenie”."
 WRITING = "AI pisze już opis innej sesji. Poczekaj chwilę, aż skończy."
 UNEXPECTED = "Nieoczekiwany błąd. Szczegóły w pliku data/errors.log."
@@ -57,6 +60,8 @@ class Job:
     started: datetime
     state: str = "working"  # working, done, failed
     error: str = ""
+    model: str = ""  # nazwa modelu, który właśnie pisze
+    why: str = ""  # dlaczego nie ten wybrany
 
 
 @dataclass(frozen=True)
@@ -119,12 +124,12 @@ ADDED = "+"  # tak zaczynają się klucze osób dopisanych ręcznie
 class Sessions:
     def __init__(self, data_dir: Path, folders: Callable[[], Iterable[Path]] = log_folders, store: Store | None = None,
                  on_error: Callable[[BaseException], None] = lambda error: None,
-                 gemini: Callable[[str], ai.Gemini] = ai.Gemini, clock: Callable[[], datetime] = datetime.now):
+                 writers: Mapping[str, Callable] = WRITERS, clock: Callable[[], datetime] = datetime.now):
         self.store = store or Store(data_dir)
         self.logs = Logs(folders)
         self._recent = Logs(folders, newer_than=RECENT + timedelta(days=1))
         self._on_error = on_error
-        self._gemini = gemini
+        self._writers = writers
         self._clock = clock
         self._lock = threading.RLock()  # zmiany raportów i granic; długie czekanie na AI jest poza nim
         self._reader: threading.Thread | None = None
@@ -307,6 +312,7 @@ class Sessions:
                 "removed": removed, "rewards": draft.rewards, "rewards_edited": saved.rewards is not None,
                 "unknown": [guess for guess in guesses if detect.key(guess["name"]) not in present],
                 "title_told": bool(draft.told) and not saved.title, "title_ideas": self._title_ideas(saved, draft.told),
+                "author": {what: str(saved.written.get(what, "")) for what in ("model", "why")},
                 "can_restore": bool(saved.previous),
                 "fresh_lines": fresh if fresh >= FRESH_LINES and saved.summary else 0,
                 "parts": report.split(text), "length": report.length(text),
@@ -346,7 +352,7 @@ class Sessions:
                 "summary": saved.summary, "notes": saved.notes, "suggested": [],
                 "players": people(view.get("players", [])), "npcs": people(view.get("npcs", [])), "removed": [],
                 "rewards": view.get("rewards", []), "rewards_edited": False, "unknown": [], "title_told": False,
-                "title_ideas": [], "can_restore": False, "fresh_lines": 0,
+                "title_ideas": [], "author": {"model": "", "why": ""}, "can_restore": False, "fresh_lines": 0,
                 "parts": report.split(text), "length": report.length(text), "neighbours": [], "story": [],
                 "done": {"at": saved.done.get("at", ""), "how": saved.done.get("how", ""),
                          "changed": saved.done.get("text") != _digest(text)} if saved.done else None}
@@ -545,21 +551,26 @@ class Sessions:
     def _start_writing(self, session: str) -> threading.Thread:
         with self._lock:
             preferences = self.store.preferences()
-            if not preferences.key:
+            model = ai.chosen(preferences.model, preferences.keys)
+            if model is None:
                 raise SessionError(NO_KEY)
             if self._job and self._job.state == "working":
                 raise Busy(WRITING)
             index, draft = self._open(session)
             material = self._material(index, draft, preferences)
-            job = self._job = Job(draft.session.id, self._clock())
-            thread = threading.Thread(target=self._write, args=(job, preferences.key, material, draft.session.lines),
+            job = self._job = Job(draft.session.id, self._clock(), model=model.name)
+            key = preferences.keys[model.provider]
+            thread = threading.Thread(target=self._write, args=(job, model, key, material, draft.session.lines),
                                       daemon=True, name="sesje-opis")
             thread.start()
             return thread
 
-    def _write(self, job: Job, key: str, material: ai.Material, lines: int) -> None:
+    def _write(self, job: Job, model: ai.Model, key: str, material: ai.Material, lines: int) -> None:
+        def now(name: str, why: str) -> None:
+            job.model, job.why = name, why
+
         try:
-            self._apply(job.session, self._gemini(key).write(material), lines)
+            self._apply(job.session, self._writers[model.provider](key, model).write(material, now), lines)
             job.state = "done"
         except (ai.AIError, SessionError) as error:
             job.error, job.state = str(error), "failed"
@@ -570,6 +581,7 @@ class Sessions:
     def job(self) -> dict | None:
         job = self._job
         return job and {"session": job.session, "state": job.state, "error": job.error,
+                        "author": {"model": job.model, "why": job.why},
                         "seconds": max(0, round((self._clock() - job.started).total_seconds()))}
 
     def answer(self, session: str, text: str) -> dict:
@@ -586,20 +598,20 @@ class Sessions:
             self._changed(index, draft, replace(
                 old, summary=description.summary,
                 suggested=[row for row in description.rewards if detect.key(row) not in known],
-                written={"at": _iso(self._clock()), "title": description.title or old.idea, "lines": lines},
-                previous={"title": old.idea, "summary": old.summary} if old.summary else old.previous))
+                written={"at": _iso(self._clock()), "lines": lines, "title": description.title or old.idea,
+                         "model": description.model, "why": description.why},
+                previous=_written(old) if old.summary else old.previous))
 
     def restore(self, session: str) -> dict:
-        """Zamienia opis i tytuł od AI z poprzednimi. Druga zamiana wraca do nowych."""
+        """Zamienia opis od AI, razem z jego tytułem i autorem, z poprzednim. Druga zamiana wraca do nowego."""
         with self._lock:
             index, draft = self._open(session)
             old = draft.report
             if not old.previous:
                 raise SessionError("Nie ma poprzedniego opisu.")
-            self._changed(index, draft, replace(
-                old, summary=str(old.previous.get("summary", "")),
-                written={**old.written, "title": str(old.previous.get("title", ""))},
-                previous={"title": old.idea, "summary": old.summary}))
+            back = {what: str(old.previous.get(what, "")) for what in _written(old)}
+            self._changed(index, draft, replace(old, summary=back.pop("summary"), written={**old.written, **back},
+                                                previous=_written(old)))
         return self.detail(session)
 
     # ---------------------------------------------------------------- gotowy raport
@@ -650,21 +662,26 @@ class Sessions:
     # ---------------------------------------------------------------- ustawienia
 
     def settings(self) -> dict:
-        """Ustawienia dla strony. Klucz AI i adres webhooka nigdy tam nie wracają."""
+        """Ustawienia dla strony. Klucze AI i adres webhooka nigdy tam nie wracają."""
         preferences = self.store.preferences()
-        return {"ai": bool(preferences.key), "webhook": bool(preferences.webhook),
+        model = ai.chosen(preferences.model, preferences.keys)
+        return {"ai": model is not None, "model": model.id if model else "",
+                "models": [asdict(one) for one in ai.MODELS], "keys": sorted(preferences.keys),
+                "webhook": bool(preferences.webhook),
                 "webhook_name": preferences.webhook_name, "notify": preferences.notify, "auto": preferences.auto,
                 "style": preferences.style, "nicks": ", ".join(preferences.nicks)}
 
-    def change_settings(self, key: str | None = None, webhook: str | None = None, notify: bool | None = None,
-                        auto: bool | None = None, style: str | None = None, nicks: str | None = None) -> dict:
+    def change_settings(self, keys: Mapping[str, str] | None = None, model: str | None = None,
+                        webhook: str | None = None, notify: bool | None = None, auto: bool | None = None,
+                        style: str | None = None, nicks: str | None = None) -> dict:
         """None zostawia ustawienie bez zmian, pusty klucz albo webhook je usuwa. Nowe najpierw sprawdzamy."""
         changes: dict = {}
-        if key is not None:
-            key = "".join(key.split())
+        fresh = {firm: "".join(key.split()) for firm, key in (keys or {}).items()}
+        for firm, key in fresh.items():
             if key:
-                self._gemini(key).check()
-            changes |= {"key": key} | ({} if key else {"auto": False})
+                self._writers[firm](key, ai.chosen("", [firm])).check()
+        if model is not None:
+            changes["model"] = model
         if webhook is not None:
             address = discord.normalize(webhook) if webhook.strip() else ""
             changes |= {"webhook": address, "webhook_name": discord.check(address) if address else ""}
@@ -677,7 +694,15 @@ class Sessions:
         if nicks is not None:
             changes["nicks"] = tuple(dict.fromkeys(nicks.replace(",", " ").split()))[:20]
         with self._lock:
-            self.store.save_preferences(replace(self.store.preferences(), **changes))
+            old = self.store.preferences()
+            changes["keys"] = {firm: key for firm, key in {**old.keys, **fresh}.items() if key}
+            if model is not None and not any(one.id == model and one.provider in changes["keys"] for one in ai.MODELS):
+                raise SessionError("Najpierw dodaj klucz do tego modelu.")
+            if added := set(changes["keys"]) - set(old.keys):
+                changes["model"] = ai.chosen("", added).id  # kto dodaje klucz, chce z niego korzystać
+            if not changes["keys"]:
+                changes["auto"] = False
+            self.store.save_preferences(replace(old, **changes))
         return self.settings()
 
     # ---------------------------------------------------------------- koniec sesji (praca w tle)
@@ -710,7 +735,7 @@ class Sessions:
                 return None
             return Notice(session.id, "Sesja trwała dalej",
                           f"Trwała {when}, a opis powstał wcześniej. Kliknij, żeby go uzupełnić.")
-        if preferences.auto and preferences.key and self._written(session.id):
+        if preferences.auto and preferences.keys and self._written(session.id):
             return Notice(session.id, "Szkic raportu z sesji jest gotowy",
                           f"Sesja {when}. Kliknij, żeby go przeczytać, poprawić i skopiować.")
         return Notice(session.id, "Sesja skończona", f"Trwała {when}. Kliknij, żeby zrobić z niej raport.")
@@ -724,6 +749,11 @@ class Sessions:
             return False
         job = self._job
         return job is not None and job.session == session and job.state == "done"
+
+
+def _written(saved: Report) -> dict:
+    """Opis razem z tytułem od AI i autorem: tyle trzeba, żeby potem do niego wrócić."""
+    return {"summary": saved.summary} | {what: str(saved.written.get(what, "")) for what in ("title", "model", "why")}
 
 
 def _merged(left: _Draft, right: _Draft) -> Report:

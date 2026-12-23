@@ -25,40 +25,41 @@ WEBHOOK = "https://discord.com/api/webhooks/123456789012345678/" + "tajny-Token_
 POINTS = [f"Dodałeś 3 punktów graczowi {nick}!" for nick in ("Kasia_K", "Tomek99")]
 
 
-class FakeGemini:
+class FakeAI:
     """AI bez internetu. hold: opis powstaje dopiero po zgodzie testu."""
 
     answers: list = []
     materials: list = []
-    keys: list = []
+    asked: list = []  # (klucz, model) każdego zapytania
     hold: threading.Event | None = None
 
-    def __init__(self, key):
-        self.key = key
+    def __init__(self, key, model):
+        self.key, self.model = key, model
 
     def check(self):
         if self.key == "zły":
             raise ai.AIError("Google nie przyjmuje tego klucza.")
-        return "Model"
 
-    def write(self, material):
-        FakeGemini.materials.append(material)
-        FakeGemini.keys.append(self.key)
-        if FakeGemini.hold:
-            FakeGemini.hold.wait(5)
-        answer = FakeGemini.answers.pop(0)
+    def write(self, material, now):
+        FakeAI.materials.append(material)
+        FakeAI.asked.append((self.key, self.model.id))
+        now(self.model.name, "")
+        if FakeAI.hold:
+            FakeAI.hold.wait(5)
+        answer = FakeAI.answers.pop(0)
         if isinstance(answer, Exception):
             raise answer
         return answer
 
 
 @pytest.fixture(autouse=True)
-def clean_gemini():
-    FakeGemini.answers, FakeGemini.materials, FakeGemini.keys, FakeGemini.hold = [], [], [], None
+def clean_ai():
+    FakeAI.answers, FakeAI.materials, FakeAI.asked, FakeAI.hold = [], [], [], None
 
 
-def described(title="Napad na bramę", summary="Drużyna obroniła bramę.", rewards=()) -> ai.Description:
-    return ai.Description(title, summary, rewards, "model")
+def described(title="Napad na bramę", summary="Drużyna obroniła bramę.", rewards=(), model="Gemini Helium",
+              why="") -> ai.Description:
+    return ai.Description(title, summary, rewards, model, why)
 
 
 class Clock:
@@ -81,7 +82,7 @@ def session_log(start: str, lines: int = 60, team=TEAM) -> Log:
 def make(tmp_path, now="2026-05-20 12:00") -> Sessions:
     data = tmp_path / "data"
     found = Sessions(data, lambda: [tmp_path / "logs"], Store(data, SealedFile(data / "sesje.bin", fake_seal, fake_unseal)),
-                     gemini=FakeGemini, clock=Clock(now))
+                     writers=dict.fromkeys(service.WRITERS, FakeAI), clock=Clock(now))
     found.logs.refresh()
     return found
 
@@ -219,7 +220,7 @@ def test_title_from_the_game_is_more_important_than_the_one_from_ai(tmp_path, lo
     log = session_log("2026-05-08 20:00").chat(*POINTS)
     log.write(logs, "latest.log")
     found = with_key(make(tmp_path))
-    FakeGemini.answers = [described("Walka o bramę")]
+    FakeAI.answers = [described("Walka o bramę")]
     found.write(NAME), wait(found)
     assert found.detail(NAME)["title"] == "Walka o bramę"
     log.chat(TITLED).write(logs, "latest.log")  # narrator podał tytuł, gdy szkic był już gotowy
@@ -338,7 +339,7 @@ def test_report_stays_when_the_logs_are_gone(tmp_path, logs, sessions):
 # ---------------------------------------------------------------- opis od AI
 
 def with_key(found: Sessions) -> Sessions:
-    found.change_settings(key=" klucz ")
+    found.change_settings(keys={"google": " klucz "})
     return found
 
 
@@ -346,37 +347,42 @@ def test_writing_one_session(sessions):
     with pytest.raises(SessionError, match="włącz pisanie"):
         sessions.write(NAME)
     with_key(sessions)
-    FakeGemini.answers = [described(rewards=("Mira zgubiła łuk", "3 punkty dla każdego"))]
-    FakeGemini.hold = threading.Event()
+    FakeAI.answers = [described(rewards=("Mira zgubiła łuk", "3 punkty dla każdego"))]
+    FakeAI.hold = threading.Event()
     assert sessions.write(NAME)["state"] == "working"
     assert sessions.write(NAME)["session"] == NAME  # drugie kliknięcie, np. w innej karcie, nie zaczyna od nowa
+    assert sessions.job()["author"] == {"model": "Gemini Helium", "why": ""}
     with pytest.raises(Busy, match="innej sesji"):  # naraz powstaje jeden opis
         sessions.write("20260501-200020")
-    FakeGemini.hold.set()
+    FakeAI.hold.set()
     assert wait(sessions)["state"] == "done"
 
     page = sessions.detail(NAME)
     assert (page["title"], page["summary"]) == ("Napad na bramę", "Drużyna obroniła bramę.")
     assert page["suggested"] == ["Mira zgubiła łuk"] and not page["can_restore"]  # bez tego, co już jest na liście
-    material, = FakeGemini.materials
+    material, = FakeAI.materials
     assert material.date == "08.05.2026" and list(material.players) == ["Baldrik Miedziobrody", "Mira"]
-    assert material.transcript.startswith("Baldrik Miedziobrody: Kwestia numer 0.") and FakeGemini.keys == ["klucz"]
+    assert material.transcript.startswith("Baldrik Miedziobrody: Kwestia numer 0.")
+    assert FakeAI.asked == [("klucz", "gemini-helium")] and page["author"] == {"model": "Gemini Helium", "why": ""}
     assert sessions.detail("20260501-200020")["summary"] == ""  # inne sesje zostają nietknięte
     assert sessions.change(NAME, suggested=[])["suggested"] == []
 
 
 def test_writing_again_can_be_undone(sessions):
     with_key(sessions)
-    FakeGemini.answers = [described(), described("Nowy tytuł", "Nowy opis.")]
+    other = {"model": "Gemini 3.6 Flash", "why": "Gemini Helium był przeciążony"}
+    FakeAI.answers = [described(), described("Nowy tytuł", "Nowy opis.", **other)]
     sessions.write(NAME), wait(sessions)
     sessions.change(NAME, title="Mój tytuł", notes="Więcej o Mirze")
     sessions.write(NAME), wait(sessions)
     page = sessions.detail(NAME)
     assert (page["title"], page["summary"]) == ("Mój tytuł", "Nowy opis.")
     assert page["title_ideas"] == [{"from": "ai", "title": "Nowy tytuł"}]
-    assert FakeGemini.materials[1].notes == "Więcej o Mirze" and page["can_restore"]
-    assert sessions.restore(NAME)["summary"] == "Drużyna obroniła bramę."
-    assert sessions.restore(NAME)["summary"] == "Nowy opis."
+    assert FakeAI.materials[1].notes == "Więcej o Mirze" and page["can_restore"] and page["author"] == other
+    page = sessions.restore(NAME)
+    assert page["summary"] == "Drużyna obroniła bramę." and page["author"] == {"model": "Gemini Helium", "why": ""}
+    page = sessions.restore(NAME)
+    assert page["summary"] == "Nowy opis." and page["author"] == other
     assert sessions.change(NAME, title="")["title"] == "Nowy tytuł"
     page = sessions.restore(NAME)
     assert (page["title"], page["summary"]) == ("Napad na bramę", "Drużyna obroniła bramę.")
@@ -389,7 +395,7 @@ def test_failed_writing_changes_nothing(sessions):
     sessions.change(NAME, summary="Mój opis.")
     errors = []
     sessions._on_error = errors.append
-    FakeGemini.answers = [ai.AIError("Limit."), RuntimeError("awaria")]
+    FakeAI.answers = [ai.AIError("Limit."), RuntimeError("awaria")]
     sessions.write(NAME)
     assert wait(sessions)["error"] == "Limit." and errors == []
     sessions.write(NAME)
@@ -427,7 +433,7 @@ def test_session_that_went_on_after_the_description(tmp_path, logs):
     log = session_log("2026-05-08 20:00").chat(*POINTS)
     log.write(logs, "latest.log")
     found = with_key(make(tmp_path, "2026-05-08 20:30"))
-    FakeGemini.answers = [described()]
+    FakeAI.answers = [described()]
     found.write(NAME), wait(found)
     assert found.detail(NAME)["fresh_lines"] == 0
     log.talk(TEAM, 15).write(logs, "latest.log")
@@ -482,19 +488,56 @@ def test_report_corrected_while_it_was_being_sent(sessions, monkeypatch):
 def test_secrets_are_checked_sealed_and_never_shown(tmp_path, sessions, monkeypatch):
     monkeypatch.setattr(discord, "check", lambda address: "Raporty")
     with pytest.raises(ai.AIError):
-        sessions.change_settings(key="zły")
+        sessions.change_settings(keys={"google": "zły"})
     with pytest.raises(discord.DiscordError):
         sessions.change_settings(webhook="https://example.com")
     assert not (tmp_path / "data" / "sesje.bin").exists()
-    shown = sessions.change_settings(key="bardzo-tajny-klucz", webhook=WEBHOOK, auto=True, notify=False, style=" Krótko. ",
-                                     nicks="Stare_Konto, Drugie  Trzecie")
-    assert shown == {"ai": True, "webhook": True, "webhook_name": "Raporty", "notify": False, "auto": True,
-                     "style": "Krótko.", "nicks": "Stare_Konto, Drugie, Trzecie"}
+    shown = sessions.change_settings(keys={"google": "bardzo-tajny-klucz"}, webhook=WEBHOOK, auto=True, notify=False,
+                                     style=" Krótko. ", nicks="Stare_Konto, Drugie  Trzecie")
+    assert shown.pop("models")[0] == {"id": "gemini-helium", "provider": "google", "name": "Gemini Helium",
+                                      "note": "zalecany"}
+    assert shown == {"ai": True, "model": "gemini-helium", "keys": ["google"], "webhook": True,
+                     "webhook_name": "Raporty", "notify": False, "auto": True, "style": "Krótko.",
+                     "nicks": "Stare_Konto, Drugie, Trzecie"}
     page = json.dumps([sessions.settings(), sessions.overview(), sessions.detail(NAME)])
     assert "tajny" not in page
     for path in (tmp_path / "data").rglob("*"):
         assert path.is_dir() or b"tajny" not in path.read_bytes()
-    assert sessions.change_settings(key="") | {"nicks": ""} == shown | {"ai": False, "auto": False, "nicks": ""}
+    without = {"ai": False, "model": "", "keys": [], "auto": False}
+    assert sessions.change_settings(keys={"google": ""}).items() >= (shown | without).items()
+
+
+def test_model_is_chosen_from_those_with_a_key(sessions):
+    def now() -> tuple:
+        shown = sessions.settings()
+        return shown["model"], shown["keys"], shown["auto"]
+
+    with_key(sessions).change_settings(auto=True)
+    with pytest.raises(SessionError, match="dodaj klucz"):
+        sessions.change_settings(model="claude-opus-5-6")
+    sessions.change_settings(model="gemini-3.5-flash-lite")
+    assert now() == ("gemini-3.5-flash-lite", ["google"], True)
+    sessions.change_settings(keys={"anthropic": "sk-ant-klucz"})  # dodany klucz od razu się przydaje
+    assert now() == ("claude-opus-5-6", ["anthropic", "google"], True)
+    sessions.change_settings(model="claude-haiku-5-5")
+    FakeAI.answers = [described(model="Claude Haiku 5.5")]
+    sessions.write(NAME), wait(sessions)
+    assert FakeAI.asked == [("sk-ant-klucz", "claude-haiku-5-5")]
+    sessions.change_settings(keys={"anthropic": ""})  # zostaje Google
+    assert now() == ("gemini-helium", ["google"], True)
+    sessions.change_settings(keys={"google": ""})
+    assert now() == ("", [], False)
+
+
+@pytest.mark.parametrize("saved, keys", [
+    ({"key": "klucz", "style": "Krótko."}, ["google"]), ({"key": "", "style": "Krótko."}, []),
+    ({"keys": ["popsute"], "model": 7, "style": "Krótko."}, []), ({"keys": {"google": None}, "style": "Krótko."}, [])])
+def test_settings_saved_by_an_older_version(sessions, saved, keys):
+    sessions.store.secrets.save(saved)
+    shown = sessions.settings()
+    assert shown["keys"] == keys and shown["style"] == "Krótko."
+    sessions.change_settings(notify=False)
+    assert sessions.settings()["keys"] == keys
 
 
 def test_nicks_from_another_computer_count_as_the_narrator(tmp_path, logs):
@@ -576,19 +619,19 @@ def test_notice_reads_only_recent_files(tmp_path, logs):
 def test_draft_written_by_itself_only_when_asked_for(tmp_path, logs):
     session_log("2026-05-08 20:00").chat(*POINTS).write(logs, "2026-05-08-1.log.gz")
     found = with_key(make(tmp_path, "2026-05-08 23:00"))
-    assert found.finished().title == "Sesja skończona" and FakeGemini.materials == []  # sam klucz to za mało
+    assert found.finished().title == "Sesja skończona" and FakeAI.materials == []  # sam klucz to za mało
 
     session_log("2026-05-09 20:00").chat(*POINTS).write(logs, "2026-05-09-1.log.gz")
     found._clock.now = moment("2026-05-09 23:00")
     found.change_settings(auto=True)
-    FakeGemini.answers = [described()]
+    FakeAI.answers = [described()]
     notice = found.finished()
-    assert notice.title == "Szkic raportu z sesji jest gotowy" and len(FakeGemini.materials) == 1
+    assert notice.title == "Szkic raportu z sesji jest gotowy" and len(FakeAI.materials) == 1
     assert found.detail(notice.session)["summary"] and not found.detail(notice.session)["done"]  # wysyła dopiero człowiek
 
     session_log("2026-05-10 20:00").chat(*POINTS).write(logs, "2026-05-10-1.log.gz")
     found._clock.now = moment("2026-05-10 23:00")
-    FakeGemini.answers = [ai.AIError("Limit.")]
+    FakeAI.answers = [ai.AIError("Limit.")]
     assert found.finished().title == "Sesja skończona"  # nie wyszło: zwykłe powiadomienie
 
 
@@ -609,9 +652,10 @@ def test_whole_way_through_the_page(app, monkeypatch):
     web = browser(app)
     assert web.get("/api/status").json()["sessions"] is True
     name = web.get("/api/sessions").json()["sessions"][1]["id"]
-    assert web.post("/api/sessions/settings", json={"key": "klucz"}).json()["ai"] is True
+    assert web.post("/api/sessions/settings", json={"keys": {"google": "klucz"}}).json()["ai"] is True
+    assert web.post("/api/sessions/settings", json={"model": "gemini-3.6-flash"}).json()["model"] == "gemini-3.6-flash"
     assert web.get("/api/sessions/settings").json()["ai"] is True
-    FakeGemini.answers = [described()]
+    FakeAI.answers = [described()]
     assert web.post(f"/api/sessions/{name}/write", json={}).json()["job"]["session"] == name
     wait(app.sessions)
     assert web.get("/api/sessions/job").json()["job"]["state"] == "done"
@@ -631,7 +675,9 @@ def test_whole_way_through_the_page(app, monkeypatch):
 
     for answer, status in ((web.get("/api/sessions/20200101-000000"), 404), (web.get("/api/sessions/bzdura"), 404),
                            (web.post(f"/api/sessions/{name}/send"), 400),
-                           (web.post("/api/sessions/settings", json={"key": "zły"}), 400),
+                           (web.post("/api/sessions/settings", json={"keys": {"google": "zły"}}), 400),
+                           (web.post("/api/sessions/settings", json={"keys": {"inna": "klucz"}}), 422),
+                           (web.post("/api/sessions/settings", json={"model": "claude-opus-5-6"}), 400),
                            (web.post("/api/sessions/settings", json={"webhook": "x"}), 400),
                            (web.post(f"/api/sessions/{name}/cut", json={"at": "wczoraj", "keep": "after"}), 422)):
         assert answer.status_code == status
@@ -669,16 +715,19 @@ def test_forgetting_the_account_forgets_ai_and_discord(app, tmp_path, monkeypatc
     monkeypatch.setattr(discord, "check", lambda address: "Raporty")
     app.vault = make_vault(tmp_path)
     app.vault.save(Account("github_pat_x", "Kasia"))
-    app.sessions.change_settings(key="klucz", webhook=WEBHOOK, auto=True, style="Krótko.")
+    app.sessions.change_settings(keys={"google": "klucz", "anthropic": "sk-ant-klucz"}, webhook=WEBHOOK, auto=True,
+                                 style="Krótko.")
     forget_account(app)
-    assert app.sessions.settings() == {"ai": False, "webhook": False, "webhook_name": "", "notify": True, "auto": False,
-                                       "style": "Krótko.", "nicks": ""}
+    left = app.sessions.settings()
+    assert (left["ai"], left["keys"], left["webhook"], left["webhook_name"], left["auto"]) == (False, [], False, "", False)
+    assert left["style"] == "Krótko." and left["notify"]
 
 
 def test_error_log_hides_secrets(app):
-    log_error(app.settings, RuntimeError(f"{WEBHOOK} i AIzaSyTajnyKlucz_123-abc"))
+    keys = "AIzaSyTajnyKlucz_123-abc, AQ.Ab8tajny_Klucz-1 oraz sk-ant-api03-tajny_Klucz-AA"
+    log_error(replace(app.settings, token="klucz-do-skinów"), RuntimeError(f"{WEBHOOK} i {keys}"))
     text = (app.settings.data_dir / "errors.log").read_text(encoding="utf-8")
-    assert "tajny" not in text.lower() and "webhooks/123456789012345678/***" in text
+    assert "tajny" not in text.lower() and "webhooks/123456789012345678/*** i AIza***, AQ.*** oraz sk-ant-***" in text
 
 
 def test_tray_opens_the_report(app, monkeypatch):

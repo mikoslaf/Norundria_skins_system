@@ -1,6 +1,6 @@
 # Norundria Skins — plan projektu
 
-> **Status:** Fazy 1–7, skrót klawiszowy, migracja świata, edytor HD z autozapisem, grupy osób w galerii, konto na komputerze, migracja w galerii, aktualizacja programu z galerii, naprawa klonów, przebarwianie w edytorze, zamykanie programu z galerii, zakładka „Poradnik”, zabezpieczenia z przeglądu bezpieczeństwa, nick wpisywany raz, skiny mobów i raporty z sesji RP zbudowane; pierwsze wydanie (1.0.0) opublikowane; test w grze (Faza 0) i pierwszy opis od prawdziwego AI czekają na właściciela · **Wersja planu:** 1.18 · **Data:** 2026-12-23
+> **Status:** Fazy 1–7, skrót klawiszowy, migracja świata, edytor HD z autozapisem, grupy osób w galerii, konto na komputerze, migracja w galerii, aktualizacja programu z galerii, naprawa klonów, przebarwianie w edytorze, zamykanie programu z galerii, zakładka „Poradnik”, zabezpieczenia z przeglądu bezpieczeństwa, nick wpisywany raz, skiny mobów i raporty z sesji RP zbudowane; pierwsze wydanie (1.0.0) opublikowane; test w grze (Faza 0) i pierwszy opis od prawdziwego Claude czekają na właściciela · **Wersja planu:** 1.18 · **Data:** 2026-12-23
 > **Repozytorium skinów:** [mikoslaf/Norundria_skins](https://github.com/mikoslaf/Norundria_skins)
 > **Powiązane pliki:** [PORADNIK.md](PORADNIK.md) (dla użytkowników) · [.env.example](.env.example) (wzór ustawień)
 
@@ -21,13 +21,16 @@ Ten dokument opisuje, **co** budujemy, **jak** to działa i **w jakiej kolejnoś
 | Tytuł | puste pole znaczy „automatycznie”: tytuł podany w grze, a gdy go nie ma, ten od AI. Wpisany ręcznie jest ważniejszy, a pozostałe są pod polem do kliknięcia. Z gry pochodzi z `[OOC]` w postaci „Tytuł: …” (liczy się ostatni, tylko z kont narratora), z komendy „punkty dodaj nick ilość opis” wpisanej na czacie bez ukośnika i z opisu po „Dodałeś N punktów graczowi X!” (najczęstszy). Samych komend klient gry nie zapisuje w żadnym pliku, a serwer dziś tego opisu nie pokazuje, więc tytuł z `/punkty dodaj` pojawi się dopiero po dopisaniu go do tego komunikatu |
 | Raport | układ używany dotąd na serwerze: data i tytuł, Uczestnicy, Zaangażowane NPC, Nagrody/straty, Opis akcji; dzielony między akapitami na wiadomości do 2000 znaków. Każde pole można zmienić, autozapis po 0,6 s |
 | Na dysku | `data/sesje/`: `raporty/<początek sesji>.json` (tylko zmiany względem logów i ostatni wygląd raportu, więc zostaje, gdy logi znikną), `postacie.json`, `granice.json`, `powiadomienia.json`. Kopii czatu tam nie ma |
-| Opis od AI | Gemini 3.8 Flash (Interactions API, `store: false`, odpowiedź według schematu JSON: tytuł, opis, brakujące nagrody), a gdyby model zniknął, `gemini-flash-latest`. Klucz własny, z Google AI Studio. Długość opisu zależy od długości sesji i miejsca w wiadomości. Nagrody od AI są tylko propozycją do kliknięcia, a poprzedni opis można przywrócić |
+| Modele AI | do wyboru w ustawieniach i przy raporcie, z własnym kluczem do każdej firmy; lista jest w `sessions/ai.py`. **Google** (`gemini.py`, Interactions API, `store: false`): tylko modele z darmowym limitem, domyślnie Gemini Helium, oprócz niego 3.8 Flash, 3.6 Flash i 3.5 Flash-Lite. **Anthropic** (`claude.py`, oficjalna biblioteka `anthropic`, ładowana dopiero przy użyciu, bo trwa to kilka sekund): Claude Opus 5.6, Sonnet 5.6 i Haiku 5.5, ok. 0,20 $, 0,10 $ i 0,01 $ za opis (cennik z 2026-12-23, 25 tys. tokenów zapisu i 4,5 tys. odpowiedzi z namysłem) |
+| Gdy model nie może pisać | darmowe modele Google bywają przeciążone, a dzienny limit mają osobny, więc program pyta kolejne darmowe: do trzech rund, nowa próba najpóźniej po 200 s. Na płatny model nie przechodzi nigdy sam. Przy Claude zapytanie ponawia biblioteka, a gdy filtr Anthropic odmówi (Opus i Sonnet), odpowiada zastępca wybrany przez Anthropic (`fallbacks`). Kto napisał opis i dlaczego nie wybrany model, widać obok przycisków |
+| Opis od AI | odpowiedź w układzie JSON: tytuł, opis, brakujące nagrody. Długość opisu zależy od długości sesji i miejsca w wiadomości: 300–900 znaków przy krótkiej, potem 1/12 zapisu, najwyżej 3000. Nagrody od AI są tylko propozycją do kliknięcia, a poprzedni opis można przywrócić |
 | Bez klucza | „Kopiuj polecenie” daje ten sam tekst do wklejenia w dowolnym czacie z AI, a pole obok przyjmuje odpowiedź (układ „Tytuł: / Opis: / Nagrody:” albo sam opis) |
 | Koniec sesji | wątek w tle co 60 s sprawdza ostatnie dni logów. Powiadomienie przychodzi 5 minut po zamknięciu gry albo 45 minut po ostatniej linii, raz na sesję, a kliknięcie otwiera raport. „Po każdej sesji sam napisz szkic” (domyślnie wyłączone) pisze opis od razu |
 | Discord | „Kopiuj raport” (po częściach, gdy raport jest długi) albo opcjonalny webhook: adres sprawdzany przy zapisie, bez wzmianek (`allowed_mentions`), przerwana wysyłka wysyła potem tylko resztę. Bez kliknięcia nic nie wychodzi |
 | Strona | `js/sessions.js` (lista), `js/session-report.js` (po lewej szkic, po prawej rozmowa albo podgląd), `js/session-log.js` (rozmowa i jej granice), `js/session-settings.js` (okienko ustawień), `js/session-text.js` (daty i teksty, bez DOM). Po autozapisie i powrocie do karty strona odświeża się sama, ale czeka na koniec trwającego kliknięcia (`afterClick` w `js/ui.js`) i nie rusza pola, w którym ktoś pisze |
-| Nieprzetestowane | odpowiedź prawdziwego Gemini i prawdziwy webhook: nie było klucza ani adresu. Sprawdzone są układ zapytania według dokumentacji Google i prawdziwe odmowy obu serwerów |
-| Testy | pytest (`tests/test_session_logs.py`, `_report.py`, `_ai.py`, `_service.py` na zmyślonych logach z `tests/fake_logs.py`), Node (`tests/js/sessions.test.mjs`), Edge (rozdział 15) i czytanie prawdziwych logów właściciela |
+| Sprawdzone naprawdę | 2026-12-23, kluczem i webhookiem właściciela, na zmyślonych sesjach: Gemini Helium pisze opis ok. 23 s zarówno z 5 tys., jak i z 39 tys. znaków zapisu (przy dłuższej zachował wszystkie 12 wątków z imionami i terminami), a zdania z czatu udające polecenia pomija; webhook przyjął dwie wiadomości po kolei i bez wzmianek (obie usunięte) |
+| Nieprzetestowane | opis od prawdziwego Claude: nie było klucza. Sprawdzone są prawdziwa biblioteka z podstawionym serwerem i prawdziwa odmowa przy zmyślonym kluczu |
+| Testy | pytest (`tests/test_session_logs.py`, `_report.py`, `_ai.py`, `_claude.py`, `_service.py` na zmyślonych logach z `tests/fake_logs.py`), Node (`tests/js/sessions.test.mjs`), Edge (rozdział 15) i czytanie prawdziwych logów właściciela |
 
 ## Co się zmieniło w wersji 1.17 (skiny mobów, wydanie programu 1.1.0)
 
@@ -633,7 +636,9 @@ Norundria_skins_system/
 │   │   ├── logs.py                     # logi gry → jedna oś czasu, tylko fabuła i fakty
 │   │   ├── detect.py                   # granice sesji, kto prowadził, gracze i NPC
 │   │   ├── report.py                   # zapis rozmowy, nagrody, tekst na Discorda, podział na wiadomości
-│   │   ├── ai.py                       # polecenie dla AI, Gemini, czytanie odpowiedzi
+│   │   ├── ai.py                       # modele do wyboru, polecenie dla AI, czytanie odpowiedzi
+│   │   ├── gemini.py                   # darmowe modele Google
+│   │   ├── claude.py                   # płatne modele Anthropic
 │   │   ├── discord.py                  # opcjonalny webhook
 │   │   ├── store.py                    # data/sesje i zaszyfrowane data/sesje.bin
 │   │   └── service.py                  # to, z czego korzysta strona i praca w tle
@@ -915,8 +920,8 @@ Panel „Naprawa klonów” naprawia klony, po których postawieniu NPC znika (t
 | GET | `/api/colours` | kolory frakcji edytora: `colours` (`name`, `hex` w postaci `#rrggbb`); brak albo uszkodzony plik daje pustą listę |
 | POST | `/api/colours` | cała lista kolorów frakcji (`colours`, najwyżej 60) zastępuje zapisaną; nazwy oczyszczone i skrócone do 40 znaków, powtórzona nazwa zostaje raz; zwraca zapisaną listę; 400 przy błędzie zapisu na dysku |
 | GET | `/api/sessions?everything=&limit=` | sesje z logów, najnowsze pierwsze (`sessions`, `total`, `lost`: raporty bez logów, `accounts`); w trakcie pierwszego czytania tylko `reading` z postępem. Wszystkie trasy sesji dają 404, gdy zakładka jest wyłączona |
-| GET, POST | `/api/sessions/settings` | ustawienia sesji; klucz AI i webhook tylko do zapisu (sprawdzane, nigdy nie wracają) |
-| GET | `/api/sessions/job` | pisanie opisu w tle: `session`, `state` (`working`, `done`, `failed`), `error`, `seconds` |
+| GET, POST | `/api/sessions/settings` | ustawienia sesji: `models` do wyboru, wybrany `model` i firmy, do których jest klucz (`keys`); same klucze AI i webhook tylko do zapisu (sprawdzane, nigdy nie wracają) |
+| GET | `/api/sessions/job` | pisanie opisu w tle: `session`, `state` (`working`, `done`, `failed`), `error`, `seconds`, `author` (`model` i `why`: dlaczego nie wybrany) |
 | GET, POST | `/api/sessions/{id}` | raport z zapisem rozmowy (`story`), osobami, nagrodami i gotowym tekstem w częściach (`parts`); autozapis pól `title`, `summary`, `notes`, `rewards`, `suggested` |
 | POST | `/api/sessions/{id}/person` · `/person/add` · `/hide` | zmiana imienia, strony i ukrycie osoby; dopisanie osoby; ukrycie całej sesji na liście |
 | POST | `/api/sessions/{id}/cut` · `/join` | podział w chwili `at` (`keep`: `after` albo `before`) i połączenie z sesją `other`; zwraca `id` sesji, przy której został raport |
@@ -1049,7 +1054,7 @@ Przy kolejnych uruchomieniach konsola jest gotowa po około sekundzie. Nie ma me
 - **Aktualizacja:** jednym przyciskiem w galerii (Narzędzia → Aktualizacja programu; szczegóły w tabeli wersji 1.10 na początku dokumentu). Program pobiera paczkę z najnowszego wydania, sprawdza ją, podmienia tylko zmienione pliki (stare trafiają do `data/aktualizacja/poprzednia-<wersja>`, a przy błędzie wszystko wraca) i uruchamia się ponownie: w tle sam, a w konsoli w tym samym oknie. Ręcznie nadal można rozpakować nową paczkę w ten sam folder. `.env` i `data/` (z plikiem konta) nie są w paczce, więc w obu sposobach zostają, a klucz działa dalej.
 - **`start.bat` podmieniany w trakcie działania:** cmd czyta plik `.bat` kawałkami, w miarę wykonywania. Dlatego wszystko, co następuje po uruchomieniu programu, stoi w tej samej linii (`… && exit /b 0 || goto :po_programie`), a etykiety `:uruchom` i `:po_programie` muszą zostać w każdej nowej wersji pliku. Program dostaje od `start.bat` i `start.sh` ukrytą flagę `--petla` i tylko z nią konsola po aktualizacji kończy się kodem 75 („uruchom ponownie”). Uruchomiona inaczej (np. `uv run python -m norundria_skins`) prosi na stronie, żeby uruchomić ją ponownie samemu.
 - **Później (Faza 8):** pojedynczy plik `.exe` (PyInstaller).
-- **Biblioteki:** `requests`, `Pillow`, `pyperclip`, `fastapi`, `uvicorn`, `python-multipart`. Python ≥ 3.12; `uv` przypina 3.13.
+- **Biblioteki:** `requests`, `Pillow`, `pyperclip`, `fastapi`, `uvicorn`, `python-multipart`, `anthropic` (tylko opisy sesji od Claude). Python ≥ 3.12; `uv` przypina 3.13.
 
 ---
 
@@ -1071,11 +1076,12 @@ Przy kolejnych uruchomieniach konsola jest gotowa po około sekundzie. Nie ma me
 - **Strażnik:** jego kod jest w pliku workflow, chronionym przed kluczami użytkowników (W2, W4).
 - **Aktualizacja programu:** paczka tylko z wydań repo kodu (`https://github.com/<repo kodu>/releases/download/…`), z kontrolą rozmiaru i sumy SHA-256 podanych przez GitHub. Program paczkę tylko rozpakowuje (ścieżki wyłącznie w swoim folderze, bez dowiązań, bez `.env`, `data/`, `.venv/` i `.git/`) i niczego z niej nie uruchamia przed ponownym startem. Suma z GitHuba chroni przed uszkodzonym pobraniem. Program bierze tylko wydanie opublikowane przez workflow (`github-actions[bot]`), a publikacja czeka na zgodę właściciela (rozdział 13), więc sam klucz z zapisem w repo kodu nie wystarczy, żeby podsunąć paczkę. Nie chroni to przed kimś, kto przejmie konto właściciela: wtedy wydanie jest tak samo groźne jak paczka pobrana ręcznie. Sprawdzanie wersji nie wysyła na GitHuba niczego poza zwykłym zapytaniem (bez klucza i nicku).
 - **Raporty z sesji:**
-  - klucz AI, adres webhooka i ustawienia sesji leżą w `data\sesje.bin`, zaszyfrowanym tak samo jak plik konta (poza Windows `~/.config/norundria-skins/sesje.json`). Nie wracają na stronę ani do komunikatów, a dziennik błędów je maskuje. „Usuń klucz z tego komputera” usuwa też te dwa;
-  - logi gry są tylko czytane. Do Google idzie zapis jednej sesji, dla której ktoś kliknął „Napisz opis z AI” (albo włączył szkic po każdej sesji): imiona postaci zamiast nicków, bez prywatnych wiadomości i OOC;
+  - klucze AI, adres webhooka i ustawienia sesji leżą w `data\sesje.bin`, zaszyfrowanym tak samo jak plik konta (poza Windows `~/.config/norundria-skins/sesje.json`). Nie wracają na stronę ani do komunikatów, a dziennik błędów je maskuje. „Usuń klucz z tego komputera” usuwa też klucze AI i webhook;
+  - logi gry są tylko czytane. Do firmy wybranego modelu (Google albo Anthropic) idzie zapis jednej sesji, dla której ktoś kliknął „Napisz opis z AI” (albo włączył szkic po każdej sesji): imiona postaci zamiast nicków, bez prywatnych wiadomości i OOC;
   - tekst z czatu nie steruje programem: do AI idzie jako materiał, a nie polecenie, odpowiedź jest tylko tekstem w polu do poprawienia, strona wstawia wszystko jako tekst (bez HTML), a wiadomość na Discordzie nikogo nie oznacza;
   - webhook przyjmuje tylko adresy Discorda, a identyfikator sesji z adresu strony musi być datą, więc nie wskaże innego pliku;
-  - regulamin Gemini API (sprawdzony 2026-12-23): dane osób z Europejskiego Obszaru Gospodarczego nie służą do ulepszania produktów także przy darmowym limicie, API jest od 18 lat, a program udostępniany innym w EOG wymaga płatnego planu.
+  - regulamin Gemini API (sprawdzony 2026-12-23): dane osób z Europejskiego Obszaru Gospodarczego nie służą do ulepszania produktów także przy darmowym limicie, API jest od 18 lat, a program udostępniany innym w EOG wymaga płatnego planu;
+  - zasady API Anthropic (sprawdzone 2026-12-23): teksty nie służą do uczenia modeli i są usuwane w ciągu 30 dni (oznaczone jako naruszenie zasad: do 2 lat). Claude Opus 5.6 działa tylko na kontach, które mają to przechowywanie przez 30 dni, czyli na wszystkich zwykłych.
 - **Prywatność:** do publicznego repo trafiają tylko obraz, nazwa, nick, link źródłowy i nazwa pliku NPC. Nie trafiają tam adresy IP, e-maile ani nazwy kont systemowych.
 
 ---
@@ -1104,9 +1110,9 @@ Przy kolejnych uruchomieniach konsola jest gotowa po około sekundzie. Nie ma me
   - logi: kodowania cp1250 i UTF-8, polskie i angielskie miesiące, plik dopisywany i odkładany przez grę w trakcie czytania, ucięte archiwum, dwie gry naraz, trzy układy dziennika walki;
   - sesja: przerwy, awaria gry, północ, dwie sesje jednego wieczoru, podział i połączenie ręczne, gracz z kilkoma postaciami i drugi narrator, maski (także z widocznym nickiem), nieznany język, poprawki imion;
   - raport: nagrody, podział na wiadomości, raport bez logów, zmiana granic po napisaniu opisu, autozapis;
-  - AI i Discord bez internetu (udawane serwery): odmowy, limity, ponawianie, zły klucz, model, którego już nie ma, dziwne odpowiedzi, przerwana wysyłka; klucz i webhook nie pojawiają się w odpowiedziach API ani w dzienniku;
-  - w Edge (skrypt poza repo, zmyślone logi, udawane AI i Discord): raport od listy do skopiowania, edycja osób, granice i łączenie, ustawienia, trwająca sesja, raport bez logów, Poradnik z włączoną i wyłączoną zakładką, kliknięcia i pisanie w chwili, gdy strona się odświeża, szerokości od 420 do 1920 px;
-  - prawdziwe logi właściciela (bez wypisywania treści): 104 sesje, najdłuższy raport 42 ms, bez błędów; prawdziwe odmowy Google i Discorda przy zmyślonym kluczu i adresie.
+  - AI i Discord bez internetu (udawane serwery, a przy Claude prawdziwa biblioteka): odmowy, limity, ponawianie, przechodzenie między darmowymi modelami, zastępca Claude, zły klucz, model, którego już nie ma, dziwne odpowiedzi, przerwana wysyłka, ustawienia zapisane przez starszą wersję; klucz i webhook nie pojawiają się w odpowiedziach API ani w dzienniku;
+  - w Edge (skrypt poza repo, zmyślone logi, udawane AI i Discord): raport od listy do skopiowania, edycja osób, granice i łączenie, ustawienia, klucze dwóch firm i wybór modelu, trwająca sesja, raport bez logów, Poradnik z włączoną i wyłączoną zakładką, kliknięcia i pisanie w chwili, gdy strona się odświeża, szerokości od 420 do 1920 px;
+  - prawdziwe logi właściciela (bez wypisywania treści): 104 sesje, najdłuższy raport 42 ms, bez błędów; prawdziwe odmowy Google, Anthropic i Discorda przy zmyślonym kluczu i adresie; prawdziwe opisy od Gemini i wiadomości przez webhook (opis wersji 1.18 na początku planu).
 - **Migracja:**
   - przygotowane pliki klonów w formacie NBT-tekst: próba na sucho niczego nie zmienia;
   - kopia powstaje przed zmianami;
@@ -1178,7 +1184,7 @@ Przy kolejnych uruchomieniach konsola jest gotowa po około sekundzie. Nie ma me
 | **Dodatek: przebarwianie** | narzędzie „Przebarwianie” (K), `js/recolor.js`, `js/recolor-tool.js`, zestawy części w „Maluj tylko”, kolory frakcji (`factions.py`, `js/factions.js`, `/api/colours`) | czerwone ubranie zmienia się na niebieskie z cieniowaniem, twarz i reszta bez zmian; ten sam odcień frakcji u wielu NPC | ✔ testy i Edge (na kopii skina z pamięci podręcznej) |
 | **Dodatek: zamykanie z galerii** | przycisk „Zamknij program” na pasku, `/api/quit`, `App.quit` w tle i w konsoli | cały program wyłącza się z galerii; trwająca wysyłka i szkic nie przepadają | ✔ testy i Edge |
 | **Dodatek: poradnik w galerii** | zakładka „Poradnik”, `js/guide.js`, `js/guide-text.js` | krótka instrukcja strony i konsoli w samym programie, tematy rozwijane | ✔ testy i Edge |
-| **Dodatek: raporty z sesji** | zakładka „Sesje”, `sessions/`, `games.py`, `web/session_routes.py`, `js/session*.js` | po sesji powiadomienie, gotowy szkic do poprawienia i raport skopiowany na Discorda | ✔ testy, Edge i prawdziwe logi; pierwszy opis od prawdziwego AI i webhook czekają na Ciebie |
+| **Dodatek: raporty z sesji** | zakładka „Sesje”, `sessions/`, `games.py`, `web/session_routes.py`, `js/session*.js` | po sesji powiadomienie, gotowy szkic do poprawienia i raport skopiowany na Discorda | ✔ testy, Edge, prawdziwe logi, Gemini i webhook; opis od prawdziwego Claude czeka na Twój klucz |
 | **8. Opcje** | tryb pancerny, `.exe`, malowanie po modelu 3D, pędzel w 64×64 | według potrzeb | — |
 
 - **MVP to Fazy 0–3.** Wersja 1.0 to Fazy 0–7.
@@ -1211,7 +1217,7 @@ Przy kolejnych uruchomieniach konsola jest gotowa po około sekundzie. Nie ma me
 | Opcja `fix_mc-2025` w RandomPatches zostaje włączona | każdy nowy klon znowu znika po postawieniu | panel mówi o tym przy wyniku, a naprawę można bezpiecznie powtarzać; na stałe: `fix_mc-2025 = false` w grze i na serwerze (decyzja administratora, wraca wtedy drobny błąd gry MC-2025) |
 | Wydanie z błędem (zła wersja, brak plików) | aktualizacja psuje program | workflow odrzuca tag niezgodny z `__version__`; program odrzuca paczkę bez programu albo z inną wersją, zanim cokolwiek zmieni |
 | Serwer zmieni układ linii czatu albo walki | w raporcie brakuje osób, nagród albo walki | program czyta tylko wspólne części linii; brak widać od razu obok rozmowy, a każde pole da się wpisać ręcznie. Wzorce są w jednym miejscu, na początku `sessions/logs.py` |
-| Google zmieni model, limit albo regulamin | opis się nie napisze | drugi model w zapasie, komunikat mówiący, co zrobić, i „Kopiuj polecenie”, które działa z każdym czatem |
+| Google albo Anthropic zmieni modele, limity lub regulamin | opis się nie napisze | kilka darmowych modeli w zapasie, druga firma do wyboru, komunikat mówiący, co zrobić, i „Kopiuj polecenie”, które działa z każdym czatem. Lista modeli jest w jednym miejscu, na początku `sessions/ai.py` |
 | AI coś zmyśli albo przekręci | nieprawda w raporcie | polecenie zabrania dopisywania, rozmowa stoi obok opisu, nagrody od AI wymagają kliknięcia, a raport wychodzi dopiero po kliknięciu |
 | Nowy komputer, reinstalacja Windows albo inne konto | zapisany klucz się nie odczyta | program usuwa plik, wyjaśnia dlaczego i prosi o klucz; ten sam klucz od administratora można wpisać ponownie |
 
@@ -1250,7 +1256,8 @@ Przy kolejnych uruchomieniach konsola jest gotowa po około sekundzie. Nie ma me
 | Moby z innych modów | na razie płaski obrazek w galerii; model zapisany taki, jaki jest |
 | Raporty z sesji | w tym programie, a nie w osobnym; na razie tylko dla właściciela i tylko z sesji, które prowadzi; jeden raport na raz (wersja 1.18) |
 | Wysyłanie raportu | kopiowanie na zwykły kanał; webhook opcjonalny, gdyby kiedyś powstał |
-| Szkic pisany sam po sesji | domyślnie wyłączony, bo wysyła zapis sesji do Google bez kliknięcia |
+| Model AI do opisów | wybierany przez prowadzącego; od Google tylko darmowe, domyślnie Gemini Helium; Claude płatny, z własnym kluczem |
+| Szkic pisany sam po sesji | domyślnie wyłączony, bo wysyła zapis sesji do AI bez kliknięcia, a z modelem Claude każdy taki szkic kosztuje |
 
 **Otwarte** (program jest zbudowany według rekomendacji; każdą można jeszcze zmienić)
 

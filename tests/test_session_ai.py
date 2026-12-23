@@ -6,13 +6,16 @@ import pytest
 import requests
 
 from norundria_skins.sessions import ai, discord
-from norundria_skins.sessions.ai import AIError, Gemini, Material, read_answer
+from norundria_skins.sessions.ai import AIError, Material, read_answer
 from norundria_skins.sessions.discord import DiscordError
+from norundria_skins.sessions.gemini import URL, Gemini
 
 MATERIAL = Material("22.12.2026", ["Baldrik", "Mira"], ["Kapitan Borys"], ["3 punkty dla każdego"],
                     "Baldrik: Witajcie.\nNarracja: Zapada zmrok.", 1200, style="Krótkie zdania.", notes="Podkreśl list.")
 ANSWER = {"tytul": "Napad na bramę.", "opis": "Pierwszy akapit.\n\nDrugi.", "nagrody": ["- Mira zgubiła miecz", "brak"]}
 WEBHOOK = "https://discord.com/api/webhooks/123456789012345678/" + "tajny-Token_" * 5
+FREE = [model for model in ai.MODELS if model.provider == ai.GOOGLE]
+HELIUM, FLASH, OLDER, LITE = FREE
 
 
 class Web:
@@ -55,7 +58,8 @@ def test_command_for_any_chat_with_ai():
 
 
 @pytest.mark.parametrize("story, room, wanted", [
-    (1000, 1800, 700), (18_000, 1950, 1500), (30_000, 1800, 1500), (30_000, 1000, 2500), (90_000, 1500, 3000)])
+    (1000, 1800, 300), (2800, 1800, 700), (5000, 1800, 900), (18_000, 1950, 1500),
+    (30_000, 1800, 1500), (30_000, 1000, 2500), (90_000, 1500, 3000)])
 def test_length_follows_the_session_and_the_room_in_one_message(story, room, wanted):
     assert ai.wanted_length("x" * story, room) == wanted
 
@@ -80,69 +84,124 @@ def test_answer_without_headings_is_the_description():
             read_answer(empty)
 
 
-# ---------------------------------------------------------------- Gemini
+# ---------------------------------------------------------------- modele i Gemini
+
+def test_model_needs_its_key():
+    assert [model.name for model in (HELIUM, FLASH, OLDER, LITE)] == [
+        "Gemini Helium", "Gemini 3.8 Flash", "Gemini 3.6 Flash", "Gemini 3.5 Flash-Lite"]
+    assert ai.chosen("", []) is None and ai.chosen(HELIUM.id, ["anthropic"]).name == "Claude Opus 5.6"
+    assert ai.chosen(LITE.id, ["google", "anthropic"]) == LITE
+    assert ai.chosen("model, którego już nie ma", ["google"]) == HELIUM
+
+
+def asked(web: Web) -> list[str]:
+    return [options["json"]["model"] for _, _, options in web.calls]
+
 
 def test_request_and_answer():
-    web = Web(reply())
-    found = Gemini("klucz", web).write(MATERIAL)
-    assert (found.title, found.summary, found.rewards, found.model) == (
-        "Napad na bramę", "Pierwszy akapit.\n\nDrugi.", ("Mira zgubiła miecz",), ai.MODEL)
+    web, writing = Web(reply()), []
+    found = Gemini("klucz", LITE, web).write(MATERIAL, lambda *who: writing.append(who))
+    assert (found.title, found.summary, found.rewards, found.model, found.why) == (
+        "Napad na bramę", "Pierwszy akapit.\n\nDrugi.", ("Mira zgubiła miecz",), "Gemini 3.5 Flash-Lite", "")
+    assert writing == [("Gemini 3.5 Flash-Lite", "")] and asked(web) == ["gemini-3.5-flash-lite"]
     method, address, options = web.calls[0]
-    assert (method, address) == ("POST", f"{ai.URL}/interactions") and "klucz" not in address
+    assert (method, address) == ("POST", f"{URL}/interactions") and "klucz" not in address
     assert options["headers"]["x-goog-api-key"] == "klucz" and options["json"]["store"] is False
     assert "Baldrik: Witajcie." in options["json"]["input"] and "kronikarzem" in options["json"]["system_instruction"]
     assert options["json"]["response_format"]["schema"]["required"] == ["tytul", "opis", "nagrody"]
 
 
-def test_busy_server_and_minute_limit_are_waited_out():
-    waits = []
-    web = Web(failure(503, "service_unavailable"), failure(429, "rate_limit_exceeded"), reply())
-    assert Gemini("klucz", web, waits.append).write(MATERIAL).title and waits == [3, 10]
+NOT_FREE = failure(429, "too_many_requests", "Quota exceeded, limit: 0 input tokens per minute on Free Tier")
+DAILY = (429, {"error": {"code": 429, "status": "RESOURCE_EXHAUSTED", "message": "Quota.",
+                         "details": [{"quotaId": "GenerateRequestsPerDayPerProjectPerModel-FreeTier"}]}})
 
-    web = Web(*[failure(503, "service_unavailable")] * 4)
-    with pytest.raises(AIError, match="przeciążony"):
-        Gemini("klucz", web, waits.append).write(MATERIAL)
-    assert len(web.calls) == 4
+
+@pytest.mark.parametrize("answer, why", [
+    (failure(503, "service_unavailable"), "był przeciążony"),
+    (failure(429, "rate_limit_exceeded"), "był przeciążony"),
+    ((500, b"<html>"), "był przeciążony"),
+    (requests.ReadTimeout("długo"), "nie odpowiedział"),
+    (reply(status="incomplete"), "nie dokończył odpowiedzi"),
+    (reply({**ANSWER, "opis": " "}), "nie dokończył odpowiedzi"),
+    (reply('{"tytul": "Napad'), "nie dokończył odpowiedzi"),
+    ((200, b"<html>"), "nie dokończył odpowiedzi"),
+    (DAILY, "miał wykorzystany dzienny limit"),
+    (failure(429, "quota_exceeded"), "miał wykorzystany dzienny limit"),
+    (NOT_FREE, "nie jest już darmowy"),
+    (failure(404, "model_not_found"), "nie jest już dostępny"),
+])
+def test_next_free_model_writes_instead(answer, why):
+    web, writing = Web(answer, reply()), []
+    found = Gemini("klucz", FLASH, web, lambda seconds: None).write(MATERIAL, lambda *who: writing.append(who))
+    assert (found.title, found.model, found.why) == ("Napad na bramę", "Gemini Helium", f"Gemini 3.8 Flash {why}")
+    assert writing == [("Gemini 3.8 Flash", ""), ("Gemini Helium", f"Gemini 3.8 Flash {why}")]
+
+
+def test_busy_models_are_asked_again_after_a_while():
+    busy, waits = failure(503, "service_unavailable"), []
+    web = Web(busy, DAILY, busy, NOT_FREE, busy, reply())
+    found = Gemini("klucz", HELIUM, web, waits.append).write(MATERIAL)
+    assert waits == [5] and (found.model, found.why) == ("Gemini 3.6 Flash", "Gemini Helium był przeciążony")
+    assert asked(web) == [model.id for model in (*FREE, HELIUM, OLDER)]  # tylko te, które były przeciążone
+
+    web = Web(busy, busy, busy, busy, reply())
+    found = Gemini("klucz", HELIUM, web, waits.append).write(MATERIAL)
+    assert (found.model, found.why) == ("Gemini Helium", "")
+
+
+@pytest.mark.parametrize("answers, message, waited", [
+    ([failure(503, "service_unavailable")] * 12, "przeciążone", [5, 20]),
+    ([DAILY, failure(503, "x"), DAILY, DAILY, failure(503, "x"), failure(503, "x")], "przeciążone", [5, 20]),
+    ([DAILY, NOT_FREE, DAILY, failure(404, "model_not_found")], "Dzisiejszy limit", []),
+    ([NOT_FREE] * 4, "nie udostępnia już darmowych modeli", []),
+])
+def test_no_free_model_can_write(answers, message, waited):
+    web, waits = Web(*answers), []
+    with pytest.raises(AIError, match=message):
+        Gemini("klucz", HELIUM, web, waits.append).write(MATERIAL)
+    assert web.answers == [] and waits == waited
+
+
+def test_silent_models_do_not_take_forever():
+    now = [0.0]
+
+    class Slow(Web):
+        def request(self, *args, **options):
+            now[0] += 100
+            return super().request(*args, **options)
+
+    web = Slow(*[requests.ReadTimeout("długo")] * 4)
+    with pytest.raises(AIError, match="przeciążone"):
+        Gemini("klucz", HELIUM, web, clock=lambda: now[0]).write(MATERIAL)
+    assert len(web.calls) == 3
 
 
 @pytest.mark.parametrize("answer, message", [
     ((400, [{"error": {"code": 400, "status": "INVALID_ARGUMENT", "message": "API key not valid.",
                        "details": [{"reason": "API_KEY_INVALID"}]}}]), "nie przyjmuje tego klucza"),
     (failure(401, "authentication"), "nie przyjmuje tego klucza"),
-    (failure(429, "quota_exceeded"), "Dzisiejszy limit"),
-    ((429, {"error": {"code": 429, "status": "RESOURCE_EXHAUSTED", "message": "Quota.",
-                      "details": [{"quotaId": "GenerateRequestsPerDayPerProjectPerModel-FreeTier"}]}}), "Dzisiejszy limit"),
     (failure(402, "payment_required"), "skończyły się środki"),
     (failure(403, "permission_denied"), "nie ma dostępu"),
     (failure(400, "prohibited_content"), "filtr treści"),
     (failure(400, "failed_precondition", "User location is not supported."), "User location is not supported"),
     ((400, b"<html>"), "bez podania powodu"),
-    ((200, b"<html>"), "nie rozumie"),
-    (reply(status="incomplete"), "nie dokończyło"),
     (reply(status="failed", errors=[{"code": "safety", "message": "x"}]), "filtr treści"),
-    ((200, {"status": "completed", "steps": []}), "nie dokończyło"),
     (requests.ConnectionError("brak sieci"), "Sprawdź internet"),
-    (requests.ReadTimeout("długo"), "nie odpowiedziało"),
 ])
 def test_problems_are_explained_in_plain_words(answer, message):
     web = Web(answer)
     with pytest.raises(AIError, match=message):
-        Gemini("tajny-klucz", web, lambda seconds: None).write(MATERIAL)
-    assert len(web.calls) == 1  # te błędy nie miną same, więc nie ma czego ponawiać
-
-
-def test_model_that_google_withdrew_is_replaced():
-    web = Web(failure(404, "model_not_found"), reply())
-    assert Gemini("klucz", web).write(MATERIAL).model == ai.FALLBACK
-    assert [options["json"]["model"] for _, _, options in web.calls] == [ai.MODEL, ai.FALLBACK]
+        Gemini("tajny-klucz", HELIUM, web).write(MATERIAL)
+    assert len(web.calls) == 1  # inny model nic tu nie pomoże
 
 
 def test_key_check():
-    web = Web((200, {"displayName": "Gemini 3.8 Flash"}))
-    assert Gemini("klucz", web).check() == "Gemini 3.8 Flash"
-    assert web.calls[0][:2] == ("GET", f"{ai.URL}/models/{ai.MODEL}")
-    with pytest.raises(AIError, match="nie przyjmuje"):
-        Gemini("zły", Web(failure(401, "authentication"))).check()
+    web = Web((200, {"models": [{"name": "models/gemini-helium"}]}))
+    Gemini("klucz", HELIUM, web).check()
+    assert web.calls[0][:2] == ("GET", f"{URL}/models")
+    for answer, message in ((failure(401, "authentication"), "nie przyjmuje"), (failure(503, "x"), "przeciążone")):
+        with pytest.raises(AIError, match=message):
+            Gemini("zły", HELIUM, Web(answer)).check()
 
 
 # ---------------------------------------------------------------- Discord

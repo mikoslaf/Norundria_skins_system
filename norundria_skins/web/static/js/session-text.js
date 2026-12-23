@@ -95,5 +95,16 @@ export const nearest = (sessions, start, end) => {
   return [...sessions].sort((one, two) => distance(one) - distance(two));
 };
 
+/** Model AI na liście: „Claude Opus 5.6 (najlepszy, ok. 0,20 $ za opis)” */
+export const modelLabel = ({ name, note }) => (note ? `${name} (${note})` : name);
+
+/** Kto pisze, napisał albo dopiero napisze opis. writing i author: { model, why }, next: nazwa wybranego modelu. */
+export function authorLabel({ writing, author, next }) {
+  const who = ({ model, why }) => (why ? `${model}, bo ${why}` : model);
+  if (writing?.model) return `Pisze ${who(writing)}.`;
+  if (!author?.model) return `Opis napisze ${next}.`;
+  return `Opis napisał ${who(author)}.${author.model === next ? "" : ` Następny napisze ${next}.`}`;
+}
+
 /** Tekst z dopisanym wierszem (nagroda zaproponowana przez AI). */
 export const withRow = (text, row) => [text.trim(), row].filter(Boolean).join("\n");

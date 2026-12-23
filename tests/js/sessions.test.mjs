@@ -3,8 +3,8 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import {
-  beforePause, conversationRows, cutChoices, dayLabel, hours, lasted, lengthLabel, namesLabel, nearest, previewParts,
-  speechParts, talkLabel, withRow,
+  authorLabel, beforePause, conversationRows, cutChoices, dayLabel, hours, lasted, lengthLabel, modelLabel, namesLabel,
+  nearest, previewParts, speechParts, talkLabel, withRow,
 } from "../../norundria_skins/web/static/js/session-text.js";
 
 const line = (kind, at, text = "") => ({ kind, at: `2026-05-08T${at}.000`, text });
@@ -37,6 +37,23 @@ test("lista osób skraca się z polską odmianą", () => {
 test("długość raportu: jedna wiadomość albo kilka", () => {
   assert.equal(lengthLabel(812, 1), "812 z 2000 znaków");
   assert.match(lengthLabel(2902, 2), /^2\s?902 znaki, czyli 2 wiadomości$/);
+});
+
+test("modele AI na liście", () => {
+  assert.equal(modelLabel({ name: "Claude Opus 5.6", note: "najlepszy" }), "Claude Opus 5.6 (najlepszy)");
+  assert.equal(modelLabel({ name: "Gemini 3.6 Flash", note: "" }), "Gemini 3.6 Flash");
+});
+
+test("kto pisze, napisał albo dopiero napisze opis", () => {
+  const next = "Gemini Helium";
+  const other = { model: "Gemini 3.6 Flash", why: "Gemini Helium był przeciążony" };
+  assert.equal(authorLabel({ next }), "Opis napisze Gemini Helium.");
+  assert.equal(authorLabel({ next, author: { model: "", why: "" } }), "Opis napisze Gemini Helium."); // wklejony albo własny
+  assert.equal(authorLabel({ next, author: { model: next, why: "" } }), "Opis napisał Gemini Helium.");
+  assert.equal(authorLabel({ next, author: other }),
+    "Opis napisał Gemini 3.6 Flash, bo Gemini Helium był przeciążony. Następny napisze Gemini Helium.");
+  assert.equal(authorLabel({ next, author: { model: next, why: "" }, writing: other }),
+    "Pisze Gemini 3.6 Flash, bo Gemini Helium był przeciążony.");
 });
 
 test("czynności w wypowiedzi", () => {

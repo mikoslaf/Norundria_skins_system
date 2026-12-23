@@ -1,7 +1,7 @@
 """To, co narrator zrobił z sesjami: raporty, poprawki postaci, ręczne granice i ustawienia. Folder data/sesje.
 
 Zapisują się tylko raporty i zmiany względem tego, co program sam czyta z logów. Kopii czatu tu nie ma.
-Klucz AI i adres webhooka leżą w osobnym pliku, zaszyfrowanym kontem Windows tak samo jak klucz do repozytorium.
+Klucze AI i adres webhooka leżą w osobnym pliku, zaszyfrowanym kontem Windows tak samo jak klucz do repozytorium.
 """
 
 import json
@@ -66,8 +66,8 @@ class Report:
     added: list[dict] = field(default_factory=list)  # osoby dopisane ręcznie: {"name", "side"}
     rewards: list[str] | None = None  # None: prosto z logów
     suggested: list[str] = field(default_factory=list)  # nagrody zauważone przez AI, jeszcze niedopisane
-    written: dict = field(default_factory=dict)  # ostatni opis od AI: {"at", "title", "lines"}
-    previous: dict = field(default_factory=dict)  # poprzedni opis i tytuł od AI: {"title", "summary"}
+    written: dict = field(default_factory=dict)  # ostatni opis od AI: {"at", "lines", "title", "model", "why"}
+    previous: dict = field(default_factory=dict)  # poprzedni opis od AI: {"summary", "title", "model", "why"}
     done: dict = field(default_factory=dict)  # {"at", "how": "copy" albo "discord", "text": skrót treści}
     sending: dict = field(default_factory=dict)  # przerwana wysyłka: {"text": skrót treści, "sent": ile wiadomości}
     hidden: bool = False  # narrator uznał, że to nie sesja
@@ -110,7 +110,8 @@ class Borders:
 
 @dataclass(frozen=True)
 class Preferences:
-    key: str = ""  # klucz do Gemini
+    keys: Mapping[str, str] = field(default_factory=dict)  # klucze AI: firma (jak w module ai) → klucz
+    model: str = ""  # wybrany model AI; pusty: domyślny
     webhook: str = ""
     webhook_name: str = ""
     notify: bool = True  # powiadomienie po skończonej sesji
@@ -186,16 +187,19 @@ class Store:
         data = self.secrets.load()
         blank = Preferences()
         nicks = data.get("nicks")
+        keys = data.get("keys", {"google": data.get("key")})  # „key”: tak było, zanim doszły klucze innych firm
+        keys = keys if isinstance(keys, dict) else {}
         return Preferences(
             **{name: data[name] if isinstance(data.get(name), type(getattr(blank, name))) else getattr(blank, name)
-               for name in ("key", "webhook", "webhook_name", "notify", "auto", "style")},
+               for name in ("model", "webhook", "webhook_name", "notify", "auto", "style")},
+            keys={firm: key for firm, key in keys.items() if key and isinstance(key, str)},
             nicks=tuple(nick for nick in nicks if isinstance(nick, str)) if isinstance(nicks, list) else ())
 
     def save_preferences(self, preferences: Preferences) -> None:
         self.secrets.save({**asdict(preferences), "nicks": list(preferences.nicks)})
 
     def forget_secrets(self) -> None:
-        """Usuwa klucz AI i adres webhooka. Reszta ustawień nie jest tajna i zostaje."""
+        """Usuwa klucze AI i adres webhooka. Reszta ustawień nie jest tajna i zostaje."""
         current = self.preferences()
-        if current.key or current.webhook:
-            self.save_preferences(replace(current, key="", webhook="", webhook_name="", auto=False))
+        if current.keys or current.webhook:
+            self.save_preferences(replace(current, keys={}, webhook="", webhook_name="", auto=False))

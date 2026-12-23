@@ -5,7 +5,7 @@ import { get, postJson } from "./api.js";
 import { conversation } from "./session-log.js";
 import { openSessionSettings } from "./session-settings.js";
 import {
-  STATES, dayLabel, hours, lasted, lengthLabel, namesLabel, nearest, previewParts, talkLabel, withRow,
+  STATES, authorLabel, dayLabel, hours, lasted, lengthLabel, namesLabel, nearest, previewParts, talkLabel, withRow,
 } from "./session-text.js";
 import { whenRead } from "./sessions.js";
 import { afterClick, copyText, formatDate, h, toast } from "./ui.js";
@@ -239,6 +239,9 @@ export async function reportView(root, id) {
   const writeButton = h("button", { type: "button", onclick: write });
   const promptButton = h("button", { type: "button", onclick: copyPrompt,
     title: "Tekst do wklejenia w dowolnym czacie z AI, np. gdy nie masz klucza" }, "Kopiuj polecenie");
+  const authorText = h("span", {});
+  const modelButton = h("button", { type: "button", class: "link inline", onclick: () => aiWindow() }, "Zmień model");
+  const author = h("span", { class: "muted small" }, authorText, " ", modelButton);
   const restoreButton = h("button", { type: "button", class: "link", onclick: () => run(async () => {
     show(await act(() => postJson(path("/restore"))));
     toast("Zamienione na poprzedni opis");
@@ -263,6 +266,10 @@ export async function reportView(root, id) {
     writeButton.className = view.summary || busy ? "" : "primary";
     writeButton.textContent = busy ? `AI pisze opis… ${job.seconds} s` : view.summary ? "Napisz jeszcze raz" : "Napisz opis z AI";
     promptButton.disabled = busy;
+    author.hidden = !settings.ai;
+    authorText.textContent = authorLabel({ writing: busy && job.author, author: view.summary && view.author,
+      next: settings.models.find(({ id: model }) => model === settings.model)?.name });
+    modelButton.hidden = busy;
     restoreButton.hidden = busy || !view.can_restore;
     fields.summary.disabled = busy;
     fields.summary.placeholder = busy ? "AI czyta zapis sesji. W tym czasie możesz poprawiać resztę raportu."
@@ -273,9 +280,14 @@ export async function reportView(root, id) {
       : `Sesja trwała dalej: od napisania opisu doszło linii rozmowy: ${view.fresh_lines}. „Napisz jeszcze raz” je uwzględni.`;
   }
 
+  const aiWindow = (onSaved) => openSessionSettings({ only: "ai", onSaved, onChange: (fresh) => {
+    settings = fresh;
+    if (!closed) showWriting();
+  } });
+
   function write() {
     if (!settings.ai) {
-      openSessionSettings({ only: "ai", onChange: (fresh) => { settings = fresh; }, onSaved: () => { if (!closed) write(); } });
+      aiWindow(() => { if (!closed) write(); });
       return;
     }
     run(async () => {
@@ -526,7 +538,7 @@ export async function reportView(root, id) {
         fromLogs,
         h("div", { class: "block" }, label("Opis akcji", restoreButton),
           !view.lost && [
-            h("div", { class: "row write" }, writeButton, promptButton),
+            h("div", { class: "row write" }, writeButton, promptButton, author),
             pasteBox,
             h("label", { class: "notes" }, h("span", { class: "muted small" }, "Uwagi dla AI (nieobowiązkowe)"), fields.notes),
             writeState],

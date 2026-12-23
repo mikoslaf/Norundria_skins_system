@@ -253,7 +253,7 @@ _GENERAL = re.compile(r"(?:za )?(?:sesj\w*|udział\w*|aktywność|rp|bonus\w*|po
 
 
 def _subject(text: str) -> str:
-    """Tytuł z tego, co narrator wpisał w grze: „sesja: „napad na bramę”.” → „Napad na bramę”. Pusty, gdy to nie tytuł."""
+    """Tytuł z tego, co wpisał narrator: „sesja: „napad na bramę”.” → „Napad na bramę”. Pusty, gdy to nie tytuł."""
     text = _LABEL.sub("", text.strip(" :–-"))
     text = re.sub(r"(?<!\.)\.$", "", text.strip())  # sama kropka na końcu; wielokropek zostaje
     if wrapped := _WRAPPED.fullmatch(text):

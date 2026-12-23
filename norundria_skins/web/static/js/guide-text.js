@@ -245,10 +245,11 @@ export const GUIDE = [
         id: "sesje-ai",
         title: "Opis pisany przez AI",
         body: [
-          "Opis pisze Gemini, czyli AI od Google. Przy pierwszym kliknięciu **Napisz opis z AI** program pokaże, skąd wziąć darmowy klucz. Wklejasz go tylko raz.",
+          "Opis pisze Gemini od Google (za darmo) albo Claude od Anthropic (płatny). Przy pierwszym kliknięciu **Napisz opis z AI** program pokaże, skąd wziąć klucz. Wklejasz go tylko raz.",
           { list: [
             "W polu **Uwagi dla AI** wpisz, co podkreślić albo pominąć, i kliknij **Napisz jeszcze raz**. Poprzedni opis wróci przyciskiem **Przywróć poprzedni opis**.",
             "Pod nagrodami AI może podpowiedzieć przedmioty i straty, o których była mowa w rozmowie. Do raportu trafią dopiero po kliknięciu **Dodaj**.",
+            "**Zmień model** obok przycisków pozwala wybrać, który model pisze. Gdy darmowy jest przeciążony albo skończył mu się dzienny limit, program sam prosi inny darmowy. Płatnego nie włączy bez Ciebie.",
             "Bez klucza też się da: **Kopiuj polecenie**, wklej je w dowolnym czacie z AI, a odpowiedź wklej z powrotem w raporcie.",
           ] },
           "Wypowiedzi w języku, którego Twoja postać nie zna, AI dostaje z dopiskiem, że nikt ich nie zrozumiał, więc nie zgaduje, co znaczyły.",
@@ -275,13 +276,14 @@ export const GUIDE = [
         body: [
           "Przycisk **Ustawienia** jest u góry zakładki [Sesje](#/sessions):",
           { pairs: [
+            ["Model AI", "który model pisze opisy. Pod listą dodasz albo usuniesz klucze obu firm"],
             ["Po każdej sesji sam napisz szkic", "AI pisze opis od razu po sesji, więc z powiadomienia otwierasz gotowy szkic. Na Discorda nic nie trafia samo"],
             ["Jak ma pisać?", "stałe uwagi dla AI, np. „krótkimi zdaniami”"],
             ["Powiadomienia", "czy program ma dać znać, że sesja się skończyła"],
             ["Webhook Discorda", "gdy kanał ma webhook, przy raporcie pojawi się przycisk **Wyślij na Discorda**"],
             ["Nicki narratora", "inne konta Minecrafta, z których prowadzisz sesje"],
           ] },
-          { note: "Klucz AI i adres webhooka są zaszyfrowane na tym komputerze. Adresu webhooka nikomu nie podawaj: kto go zna, może pisać na kanale." },
+          { note: "Klucze AI i adres webhooka są zaszyfrowane na tym komputerze. Adresu webhooka nikomu nie podawaj: kto go zna, może pisać na kanale." },
         ],
       },
     ],

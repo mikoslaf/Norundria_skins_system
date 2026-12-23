@@ -1,4 +1,4 @@
-"""Opis sesji od AI: polecenie, zapytanie do Gemini i czytanie odpowiedzi.
+"""Opis sesji od AI: modele do wyboru, polecenie i czytanie odpowiedzi. Zapytania wysyłają moduły gemini i claude.
 
 Do AI trafia tylko fabuła jednej sesji: imiona postaci, wypowiedzi, akcje, narracje, skrót walki i przedmioty.
 Nicków, prywatnych wiadomości i rozmów poza fabułą tam nie ma, bo odpadają już przy czytaniu logów.
@@ -7,18 +7,38 @@ Bez klucza to samo polecenie można skopiować do dowolnego czatu z AI i wkleić
 
 import json
 import re
-import time
-from collections.abc import Callable, Sequence
+from collections.abc import Collection, Sequence
 from dataclasses import dataclass
 
-import requests
+GOOGLE, ANTHROPIC = "google", "anthropic"
 
-URL = "https://generativelanguage.googleapis.com/v1beta"
-MODEL = "gemini-3.8-flash"
-FALLBACK = "gemini-flash-latest"  # nazwa, pod którą Google trzyma bieżący model: gdyby tamten zniknął
-_REVISION = "2026-05-20"  # wersja układu zapytań i odpowiedzi, dla której napisano ten moduł
-_TIMEOUT = (10, 240)
-_WAITS = (3, 10, 25)  # sekundy przed kolejnymi próbami, gdy serwer jest przeciążony
+
+@dataclass(frozen=True)
+class Model:
+    id: str
+    provider: str  # firma, do której potrzebny jest klucz: GOOGLE albo ANTHROPIC
+    name: str
+    note: str = ""  # czym się wyróżnia i ile kosztuje
+
+
+# Pierwszy model każdej firmy jest domyślny. Od Google są tu tylko modele z darmowym limitem (cennik z 2026-12-23).
+# Koszt Claude to szacunek dla zwykłej sesji: ok. 25 tys. tokenów zapisu i 4,5 tys. odpowiedzi razem z namysłem.
+MODELS = (
+    Model("gemini-helium", GOOGLE, "Gemini Helium", "zalecany"),
+    Model("gemini-3.8-flash", GOOGLE, "Gemini 3.8 Flash"),
+    Model("gemini-3.6-flash", GOOGLE, "Gemini 3.6 Flash"),
+    Model("gemini-3.5-flash-lite", GOOGLE, "Gemini 3.5 Flash-Lite", "najprostszy i najszybszy"),
+    Model("claude-opus-5-6", ANTHROPIC, "Claude Opus 5.6", "najlepszy, ok. 0,20 $ za opis"),
+    Model("claude-sonnet-5-6", ANTHROPIC, "Claude Sonnet 5.6", "ok. 0,10 $ za opis"),
+    Model("claude-haiku-5-5", ANTHROPIC, "Claude Haiku 5.5", "najprostszy, ok. 0,01 $ za opis"),
+)
+
+
+def chosen(model: str, providers: Collection[str]) -> Model | None:
+    """Wybrany model. Gdy nie ma go już na liście albo nie ma do niego klucza: pierwszy, do którego jest klucz."""
+    ready = [one for one in MODELS if one.provider in providers]
+    return next((one for one in ready if one.id == model), ready[0] if ready else None)
+
 
 _WRITER = """\
 Jesteś kronikarzem serwera Minecraft, na którym gra się w RP w świecie fantasy. Z zapisu jednej sesji piszesz \
@@ -60,7 +80,8 @@ tekst opisu
 Nagrody:
 - zdobyte lub utracone rzeczy, których brakuje na liście nagród i strat (jeśli nic nie brakuje, zostaw puste)"""
 
-_SCHEMA = {
+SYSTEM = f"{_WRITER}\n\n{_JSON_FORMAT}"  # polecenie dla modelu, który odpowiada w układzie SCHEMA
+SCHEMA = {
     "type": "object",
     "properties": {
         "tytul": {"type": "string", "description": "Krótki tytuł sesji, bez daty i bez kropki na końcu"},
@@ -89,44 +110,45 @@ class Material:
     notes: str = ""  # uwagi do tego jednego opisu
     title: str = ""  # tytuł, który narrator już nadał
 
+    def text(self) -> str:
+        def listed(items: Sequence[str]) -> str:
+            return ", ".join(items) or "brak"
+
+        parts = [f"Data sesji: {self.date}", f"Postacie graczy: {listed(self.players)}",
+                 f"Postacie narratora (NPC): {listed(self.npcs)}",
+                 "Nagrody i straty, które są już w raporcie: " + ("; ".join(self.rewards) or "brak")]
+        if self.title:
+            parts.insert(1, f"Tytuł nadany przez narratora: {self.title}")
+        if self.style.strip():
+            parts.append(f"Stałe życzenia narratora co do opisów: {self.style.strip()}")
+        if self.notes.strip():
+            parts.append(f"Uwagi narratora do tego opisu (najważniejsze): {self.notes.strip()}")
+        parts.append(f"Długość opisu: około {self.length} znaków.")
+        return "\n".join(parts) + f"\n\n=== ZAPIS SESJI ===\n{self.transcript}\n=== KONIEC ZAPISU ==="
+
 
 @dataclass(frozen=True)
 class Description:
     title: str
     summary: str
     rewards: tuple[str, ...] = ()
-    model: str = ""
+    model: str = ""  # nazwa modelu, który to napisał
+    why: str = ""  # dlaczego nie ten wybrany, np. „Gemini Helium był przeciążony”
 
 
 def wanted_length(transcript: str, room: int) -> int:
     """Długość opisu w znakach: tym większa, im więcej działo się w sesji. room to miejsce, które zostało
     w jednej wiadomości na Discordzie. Jeśli brakuje go niewiele, opis ma się w nim zmieścić."""
-    wanted = min(max(700, len(transcript) // 12), 3000)
+    size = len(transcript)
+    wanted = min(max(300, min(size // 4, 900), size // 12), 3000)
     if 0.6 * wanted <= room < wanted * 1.15:
         wanted = room * 0.85  # AI nie liczy znaków dokładnie, stąd zapas
     return int(wanted // 50 * 50)
 
 
-def _material(data: Material) -> str:
-    def listed(items: Sequence[str]) -> str:
-        return ", ".join(items) or "brak"
-
-    parts = [f"Data sesji: {data.date}", f"Postacie graczy: {listed(data.players)}",
-             f"Postacie narratora (NPC): {listed(data.npcs)}",
-             "Nagrody i straty, które są już w raporcie: " + ("; ".join(data.rewards) or "brak")]
-    if data.title:
-        parts.insert(1, f"Tytuł nadany przez narratora: {data.title}")
-    if data.style.strip():
-        parts.append(f"Stałe życzenia narratora co do opisów: {data.style.strip()}")
-    if data.notes.strip():
-        parts.append(f"Uwagi narratora do tego opisu (najważniejsze): {data.notes.strip()}")
-    parts.append(f"Długość opisu: około {data.length} znaków.")
-    return "\n".join(parts) + f"\n\n=== ZAPIS SESJI ===\n{data.transcript}\n=== KONIEC ZAPISU ==="
-
-
 def for_clipboard(data: Material) -> str:
     """Całe polecenie w jednym tekście, do wklejenia w dowolnym czacie z AI."""
-    return f"{_WRITER}\n\n{_TEXT_FORMAT}\n\n{_material(data)}"
+    return f"{_WRITER}\n\n{_TEXT_FORMAT}\n\n{data.text()}"
 
 
 # ------------------------------------------------------------------ odpowiedź
@@ -146,19 +168,25 @@ def _title(text: str) -> str:
     return " ".join(first.split()).strip("*_\"„”# ").rstrip(".")[:100]
 
 
+def read_json(text: str) -> Description:
+    """Odpowiedź w układzie SCHEMA. ValueError, gdy jest ucięta albo nie ma w niej opisu."""
+    data = json.loads(text)
+    summary = str(data.get("opis") or "").strip() if isinstance(data, dict) else ""
+    if not summary:
+        raise ValueError("odpowiedź bez opisu")
+    gains = data.get("nagrody")
+    return Description(_title(str(data.get("tytul") or "")), summary, _items(gains if isinstance(gains, list) else ()))
+
+
 def read_answer(text: str) -> Description:
-    """Odpowiedź AI: JSON albo tekst z nagłówkami. Tekst bez nagłówków to sam opis."""
+    """Odpowiedź wklejona ręcznie: JSON albo tekst z nagłówkami. Tekst bez nagłówków to sam opis."""
     text = text.replace("\r\n", "\n").strip()
     bare = re.sub(r"^```\w*\n|\n```$", "", text).strip()
     if bare.startswith("{"):
         try:
-            data = json.loads(bare)
+            return read_json(bare)
         except ValueError:
-            data = None
-        if isinstance(data, dict) and str(data.get("opis", "")).strip():
-            gains = data.get("nagrody")
-            return Description(_title(str(data.get("tytul", ""))), str(data["opis"]).strip(),
-                               _items(gains if isinstance(gains, list) else ()))
+            pass  # tekst, który tylko zaczyna się od nawiasu
     marks = list(_HEADING.finditer(bare))
     sections = {}
     for mark, following in zip(marks, [*marks[1:], None]):
@@ -168,131 +196,3 @@ def read_answer(text: str) -> Description:
     if not summary:
         raise AIError("W tej odpowiedzi nie ma opisu sesji. Skopiuj całą odpowiedź AI i wklej ją jeszcze raz.")
     return Description(_title(sections.get("tytu", "")), summary, _items(sections.get("nagr", "").splitlines()))
-
-
-# --------------------------------------------------------------------- Gemini
-
-_REFUSED = frozenset(("safety", "prohibited_content", "spii", "blocklist", "content_blocked", "recitation",
-                      "language"))
-_BUSY = "Serwer Google jest teraz przeciążony. Spróbuj za kilka minut albo użyj „Kopiuj polecenie”."
-_BAD_KEY = ("Google nie przyjmuje tego klucza. Sprawdź, czy jest skopiowany w całości. Zupełnie nowy klucz może "
-            "zacząć działać dopiero po minucie.")
-_DAILY = ("Dzisiejszy limit Gemini dla tego klucza jest wykorzystany. Odnowi się rano, około 9:00. Do tego czasu "
-          "możesz użyć „Kopiuj polecenie”.")
-_REFUSAL = ("AI odmówiło opisania tej sesji: filtr treści Google. Użyj „Kopiuj polecenie” i wklej je w innym czacie "
-            "z AI albo napisz opis samodzielnie.")
-
-
-class _Failure(Exception):
-    """Odmowa serwera: kod HTTP, nazwa błędu i cała treść."""
-
-    def __init__(self, status: int, code: str, message: str = "", body: str = ""):
-        super().__init__(f"{status} {code}: {message}")
-        self.status, self.code, self.message, self.body = status, code, message, body
-
-    @property
-    def daily(self) -> bool:
-        return self.status == 429 and (self.code == "quota_exceeded" or "PerDay" in self.body)
-
-    @property
-    def temporary(self) -> bool:
-        return (self.status in (408, 429) or self.status >= 500) and self.status != 501 and not self.daily
-
-    def explain(self) -> str:
-        if self.code in _REFUSED:
-            return _REFUSAL
-        if self.status == 401 or "API_KEY_INVALID" in self.body:
-            return _BAD_KEY
-        if self.daily:
-            return _DAILY
-        if self.status == 402:
-            return "Na koncie Google skończyły się środki na Gemini. Doładuj je albo użyj „Kopiuj polecenie”."
-        if self.status == 403:
-            return "Ten klucz nie ma dostępu do Gemini. Utwórz nowy klucz w Google AI Studio."
-        if self.temporary:
-            return _BUSY
-        return f"Google odrzuciło zapytanie: {self.message or self.code or 'bez podania powodu'} (kod {self.status})."
-
-
-def _failure(response: requests.Response) -> _Failure:
-    """Błąd przychodzi jako obiekt albo lista z jednym obiektem, a jego nazwa w polu code albo status."""
-    try:
-        body = response.json()
-    except ValueError:
-        return _Failure(response.status_code, "", "", response.text[:500])
-    error = body[0] if isinstance(body, list) and body else body
-    error = error.get("error", {}) if isinstance(error, dict) else {}
-    error = error if isinstance(error, dict) else {"message": str(error)}
-    code = error.get("code") if isinstance(error.get("code"), str) else error.get("status")
-    message = " ".join(str(error.get("message", "")).split())[:300]
-    return _Failure(response.status_code, str(code or "").lower(), message, json.dumps(body)[:4000])
-
-
-class Gemini:
-    def __init__(self, key: str, http: requests.Session | None = None, sleep: Callable[[float], None] = time.sleep):
-        self._headers = {"x-goog-api-key": key, "Api-Revision": _REVISION}
-        self._http = http or requests.Session()
-        self._sleep = sleep
-
-    def _call(self, method: str, path: str, **options) -> dict:
-        """Zapytanie z ponawianiem. Limit na minutę i przeciążenie mijają same, więc wtedy chwilę czekamy."""
-        for wait in (*_WAITS, None):
-            try:
-                response = self._http.request(method, f"{URL}/{path}", headers=self._headers, timeout=_TIMEOUT,
-                                              **options)
-            except requests.ReadTimeout:
-                raise AIError("Gemini nie odpowiedziało przez 4 minuty. Spróbuj jeszcze raz.") from None
-            except requests.RequestException:
-                raise AIError("Nie udało się połączyć z Google. Sprawdź internet i spróbuj jeszcze raz.") from None
-            if response.ok:
-                try:
-                    return response.json()
-                except ValueError:
-                    raise AIError("Google odpowiedziało czymś, czego program nie rozumie. "
-                                  "Spróbuj jeszcze raz.") from None
-            failure = _failure(response)
-            if not failure.temporary or wait is None:
-                raise failure
-            self._sleep(wait)
-        raise AssertionError("pętla zawsze kończy się wynikiem albo błędem")
-
-    def _with_model(self, call: Callable[[str], dict]) -> tuple[dict, str]:
-        try:
-            return call(MODEL), MODEL
-        except _Failure as failure:
-            if failure.status != 404:
-                raise
-        return call(FALLBACK), FALLBACK
-
-    def check(self) -> str:
-        """Czy klucz działa. Zwraca nazwę modelu."""
-        try:
-            model, name = self._with_model(lambda name: self._call("GET", f"models/{name}"))
-        except _Failure as failure:
-            raise AIError(failure.explain()) from None
-        return str(model.get("displayName") or name)
-
-    def write(self, data: Material) -> Description:
-        def ask(model: str) -> dict:
-            return self._call("POST", "interactions", json={
-                "model": model,
-                "system_instruction": f"{_WRITER}\n\n{_JSON_FORMAT}",
-                "input": _material(data),
-                "response_format": {"type": "text", "mime_type": "application/json", "schema": _SCHEMA},
-                "generation_config": {"thinking_level": "medium"},
-                "store": False,  # nic nie zostaje w historii konta Google
-            })
-
-        try:
-            answer, model = self._with_model(ask)
-        except _Failure as failure:
-            raise AIError(failure.explain()) from None
-        text = "".join(part.get("text", "") for step in answer.get("steps") or () if step.get("type") == "model_output"
-                       for part in step.get("content") or () if part.get("type") == "text")
-        codes = {str(error.get("code", "")).lower() for error in answer.get("errors") or ()}
-        if codes & _REFUSED:
-            raise AIError(_REFUSAL)
-        if answer.get("status") != "completed" or not text.strip():
-            raise AIError("AI nie dokończyło odpowiedzi. Spróbuj jeszcze raz.")
-        found = read_answer(text)
-        return Description(found.title, found.summary, found.rewards, model)

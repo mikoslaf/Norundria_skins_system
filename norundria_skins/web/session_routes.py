@@ -1,11 +1,11 @@
 """API zakładki Sesje: jedna sesja, jej raport i ustawienia. Cała logika jest w sessions.service.
 
 Trasy działają tylko tam, gdzie zakładka jest włączona, i jak reszta API wymagają klucza i nicku.
-Klucz AI i adres webhooka przychodzą tu tylko przy zapisywaniu ustawień i nigdy nie wracają na stronę.
+Klucze AI i adres webhooka przychodzą tu tylko przy zapisywaniu ustawień i nigdy nie wracają na stronę.
 """
 
 from datetime import datetime
-from typing import Literal
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, FastAPI
 from fastapi.responses import JSONResponse
@@ -59,7 +59,8 @@ class Answer(BaseModel):
 
 
 class SettingsChange(BaseModel):
-    key: str | None = Field(None, max_length=300)
+    keys: dict[Literal["google", "anthropic"], Annotated[str, Field(max_length=300)]] | None = None
+    model: str | None = Field(None, max_length=60)
     webhook: str | None = Field(None, max_length=300)
     notify: bool | None = None
     auto: bool | None = None

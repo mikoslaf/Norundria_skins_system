@@ -715,13 +715,20 @@ Zmiany zapisują się same, więc do raportu możesz wrócić później. Raport 
 
 ### Opis pisany przez AI
 
-Opis pisze **Gemini**, czyli AI od Google. Potrzebny jest darmowy klucz, który zakładasz raz: przy pierwszym kliknięciu **Napisz opis z AI** program pokaże, gdzie go wziąć i gdzie wkleić.
+Potrzebny jest własny klucz jednej z dwóch firm. Zakładasz go raz: przy pierwszym kliknięciu **Napisz opis z AI** program pokaże, gdzie go wziąć i gdzie wkleić.
 
-- Do Google trafia zapis tylko tej sesji, z której robisz opis: z imionami postaci zamiast nicków i bez rozmów poza fabułą. Według regulaminu Google teksty osób z Unii Europejskiej nie służą do ulepszania jego produktów, a klucz jest dla osób, które mają co najmniej 18 lat.
+| | Gemini od Google | Claude od Anthropic |
+|---|---|---|
+| Koszt | za darmo, z dziennym limitem | płatny: od ok. 0,01 $ do 0,20 $ za opis, zależnie od modelu i długości sesji |
+| Skąd klucz | na [aistudio.google.com/apikey](https://aistudio.google.com/apikey) kliknij **Create API key** | na [platform.claude.com/spending/billing](https://platform.claude.com/spending/billing) doładuj konto przyciskiem **Buy credits** (najmniej za 5 $), a potem na [platform.claude.com/keys/api-keys](https://platform.claude.com/keys/api-keys) kliknij **Create key** |
+| Co firma robi z tekstem | według regulaminu teksty osób z Unii Europejskiej nie służą do ulepszania jej produktów; klucz jest dla osób, które mają co najmniej 18 lat | według zasad teksty nie służą do uczenia modeli i znikają w ciągu 30 dni, a dłużej zostają tylko te, które naruszają zasady |
+
+- Do wybranej firmy trafia zapis tylko tej sesji, z której robisz opis: z imionami postaci zamiast nicków i bez rozmów poza fabułą.
+- **Zmień model** (obok przycisków) pozwala wybrać, który model pisze. Na początku jest to **Gemini Helium**. Od Google na liście są tylko modele darmowe.
+- Darmowy model bywa przeciążony, a jego dzienny limit może się skończyć. Program sam prosi wtedy inny darmowy model Google, a obok przycisków pokazuje, który napisał opis i dlaczego. Płatnego nie włączy bez Ciebie. Limity odnawiają się rano, około 9:00.
 - Chcesz coś zmienić? Wpisz to w polu **Uwagi dla AI**, np. „krócej, podkreśl rozmowę z kapitanem”, i kliknij **Napisz jeszcze raz**. Poprzedni opis wróci przyciskiem **Przywróć poprzedni opis**.
 - Pod nagrodami AI może podpowiedzieć coś, o czym była mowa tylko w rozmowie, np. obiecaną zapłatę. Do raportu trafi to dopiero po kliknięciu **Dodaj**.
 - **Bez klucza też się da:** **Kopiuj polecenie** kopiuje tekst do wklejenia w dowolnym czacie z AI. Odpowiedź wklejasz z powrotem w raporcie.
-- Darmowy klucz ma dzienny limit. Gdy się skończy, program o tym napisze. Limit odnawia się rano, około 9:00.
 
 > ⚠️ AI czasem coś pomyli albo pominie. Zawsze przeczytaj opis, zanim wyślesz raport.
 
@@ -742,7 +749,8 @@ Niczego przy tym nie tracisz: odcięta część staje się osobną sesją i doł
 
 Przycisk **Ustawienia** jest u góry zakładki **Sesje**:
 
-- **Po każdej sesji sam napisz szkic** (na początku wyłączone): po skończonej sesji program od razu wysyła jej zapis do AI, więc z powiadomienia otwierasz gotowy szkic.
+- **Model AI:** który model pisze opisy. Pod listą dodasz klucz drugiej firmy albo usuniesz ten, którego już nie chcesz używać.
+- **Po każdej sesji sam napisz szkic** (na początku wyłączone): po skończonej sesji program od razu wysyła jej zapis do AI, więc z powiadomienia otwierasz gotowy szkic. Z modelem Claude każdy taki szkic kosztuje.
 - **Jak ma pisać?** Uwagi, które AI dostaje przy każdej sesji.
 - **Powiadom, gdy sesja się skończy** (na początku włączone).
 - **Wysyłanie na Discorda:** jeśli kanał ma webhook, wklej tu jego adres, a przy raporcie pojawi się przycisk **Wyślij na Discorda**. Webhook tworzy się na Discordzie: **Edytuj kanał → Integracje → Webhooki**. Kto zna ten adres, może pisać na kanale, więc nikomu go nie podawaj.
@@ -752,7 +760,7 @@ Na Discorda nic nie trafia bez Twojego kliknięcia.
 
 ### Gdzie to się zapisuje
 
-Raporty i poprawki są w folderze `data\sesje`. Klucz AI, adres webhooka i ustawienia sesji są w pliku `data\sesje.bin`, zaszyfrowanym tak samo jak klucz do skinów (rozdział 3). **Usuń klucz z tego komputera** w Narzędziach usuwa też klucz AI i adres webhooka.
+Raporty i poprawki są w folderze `data\sesje`. Klucze AI, adres webhooka i ustawienia sesji są w pliku `data\sesje.bin`, zaszyfrowanym tak samo jak klucz do skinów (rozdział 3). **Usuń klucz z tego komputera** w Narzędziach usuwa też klucze AI i adres webhooka.
 
 Logów gry program nie zmienia i nie kopiuje. Gdy stare logi znikną z komputera, zaczęte i gotowe raporty zostają: znajdziesz je na dole listy sesji.
 
