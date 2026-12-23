@@ -1,10 +1,25 @@
 # Norundria Skins — plan projektu
 
-> **Status:** Fazy 1–7, skrót klawiszowy, migracja świata, edytor HD z autozapisem, grupy osób w galerii, konto na komputerze, migracja w galerii, aktualizacja programu z galerii, naprawa klonów, przebarwianie w edytorze, zamykanie programu z galerii, zakładka „Poradnik”, zabezpieczenia z przeglądu bezpieczeństwa, nick wpisywany raz, skiny mobów i raporty z sesji RP zbudowane; pierwsze wydanie (1.0.0) opublikowane; test w grze (Faza 0) i pierwszy opis od prawdziwego Claude czekają na właściciela · **Wersja planu:** 1.18 · **Data:** 2026-12-23
+> **Status:** Fazy 1–7, skrót klawiszowy, migracja świata, edytor HD z autozapisem, grupy osób w galerii, konto na komputerze, migracja w galerii, aktualizacja programu z galerii, naprawa klonów, przebarwianie w edytorze, zamykanie programu z galerii, zakładka „Poradnik”, zabezpieczenia z przeglądu bezpieczeństwa, nick wpisywany raz, skiny mobów, raporty z sesji RP i pisanie na czat zbudowane; pierwsze wydanie (1.0.0) opublikowane; test w grze (Faza 0) i pierwszy opis od prawdziwego Claude czekają na właściciela · **Wersja planu:** 1.19 · **Data:** 2026-12-23
 > **Repozytorium skinów:** [mikoslaf/Norundria_skins](https://github.com/mikoslaf/Norundria_skins)
 > **Powiązane pliki:** [PORADNIK.md](PORADNIK.md) (dla użytkowników) · [.env.example](.env.example) (wzór ustawień)
 
 Ten dokument opisuje, **co** budujemy, **jak** to działa i **w jakiej kolejności** powstaje. Otwarte pytania są w [rozdziale 18](#18-decyzje-i-otwarte-pytania).
+
+## Co się zmieniło w wersji 1.19 (pisanie na czat)
+
+| Temat | Jak jest zbudowane |
+|---|---|
+| Cel | zakładka „Pisanie”: miejsce na kwestie i narrację, zanim trafią do gry (Ctrl+A, Ctrl+C, a na czacie Ctrl+V). Program podkreśla błędne polskie słowa, podpowiada dobre i dzieli tekst na wiadomości, które mieszczą się na czacie. Tekstu nigdzie nie zapisuje: przetrwa przejście do innej zakładki, ale nie odświeżenie strony |
+| Dla kogo | tylko dla właściciela `GITHUB_REPO` (`app.writing_on`), bez ustawienia w `.env`. U innych trasy `/api/writing` dają 404, a Poradnik w programie o zakładce nie wspomina; z tego samego powodu nie ma jej w PORADNIK.md |
+| Korektor | `spelling.py` pyta korektor wbudowany w Windows (`ISpellChecker` przez `ctypes`, `pl-PL`): działa bez internetu i bez nowych bibliotek. Jest jeden na cały program, bo przy każdym tworzeniu Windows gubi kilkanaście uchwytów, a COM podtrzymuje `CoIncrementMTAUsage`: bez tego koniec wątku, w którym korektor powstał, wywracał program. Gdy w Windows nie ma polskiego korektora, błędy podkreśla przeglądarka |
+| Znane słowa | własny słownik (`data/slownik.txt`, jedno słowo w wierszu, można go poprawić w Notatniku), imiona postaci, które kiedykolwiek odezwały się w logach (`Sessions.character_names`, sprawdzane co minutę), i kilka słów ze świata gry. Każde od razu w odmianie: część stała i końcówki. Imię liczy się tylko z wielkiej litery |
+| Podpowiedzi | najwyżej 5: najpierw słowa, które brzmią tak samo (ż i rz, ó i u, h i ch, brak ogonka), potem znane imiona i słowa, potem rozdzielone („wkońcu” → „w końcu”), na końcu reszta z Windows. Częste błędy, które Windows przepuszcza, bo jest i takie słowo („musze”, „wiec”), są na liście `FIXES`. Z 309 typowych błędów program znajduje 303, przy 281 dobre słowo jest pierwsze, a przy 300 wśród pięciu |
+| Bloczki | jeden bloczek to jedna wiadomość: 256 znaków, tyle co pole czatu, razem z komendą. Nadmiar sam przechodzi do następnego, zawsze całymi słowami. Dalszy ciąg zaczyna się od tej samej komendy (np. `/nar 25`), a przerwana czynność dostaje gwiazdkę na końcu i na początku. Wklejone wiersze to osobne wiadomości |
+| Klawisze | Enter zaczyna nową wiadomość, Backspace na początku i Delete na końcu bloczka łączą dwa, strzałki przechodzą między nimi, Ctrl+Spacja otwiera podpowiedzi do ostatniego błędu przed kursorem, Ctrl+Z cofa słowo po słowie, także „Wyczyść” |
+| Strona | `js/chat-text.js` (podział, łączenie i cofanie, bez DOM) i `js/writing.js` (pole i podpowiedzi). Przezroczyste pole leży na „kartce” z tym samym tekstem: od niej ma wysokość, a na niej są podkreślenia. Słowo, które właśnie się pisze, jest sprawdzane dopiero po 0,8 s przerwy. Dopóki program czyta logi, strona co chwilę pyta od nowa o podkreślone słowa |
+| Granice | program sprawdza, czy słowo istnieje, więc nie widzi braku przecinka ani dobrego słowa w złym miejscu |
+| Testy | pytest (`tests/test_spelling.py`, imiona w `tests/test_session_service.py`), Node (`tests/js/writing.test.mjs`), Edge (rozdział 15) i prawdziwe logi właściciela |
 
 ## Co się zmieniło w wersji 1.18 (raporty z sesji RP)
 
@@ -632,6 +647,7 @@ Norundria_skins_system/
 │   ├── tray.py                         # ikonka przy zegarze, menu, powiadomienia, skrót (Win32, ctypes)
 │   ├── background.py                   # menu ikonki, autostart, tryb w tle, pilnowanie końca sesji
 │   ├── games.py                        # foldery gry na tym komputerze (migracja i sesje)
+│   ├── spelling.py                     # korektor polskiej pisowni (Windows), słownik i odmiana (wersja 1.19)
 │   ├── sessions/                       # raporty z sesji RP (wersja 1.18)
 │   │   ├── logs.py                     # logi gry → jedna oś czasu, tylko fabuła i fakty
 │   │   ├── detect.py                   # granice sesji, kto prowadził, gracze i NPC
@@ -649,6 +665,7 @@ Norundria_skins_system/
 │       ├── migration.py                # migracja z galerii: wybór folderu, praca w tle, postęp (9.2)
 │       ├── repair.py                   # naprawa klonów z galerii: foldery, podsumowanie, wynik (9.3)
 │       ├── session_routes.py           # API zakładki „Sesje”
+│       ├── writing_routes.py           # API zakładki „Pisanie”
 │       └── static/
 │           ├── index.html · app.css
 │           ├── js/ app.js · gallery.js · details.js · add.js · tools.js · migrate.js · clones.js · viewer.js
@@ -656,6 +673,7 @@ Norundria_skins_system/
 │           │       recolor.js (liczenie przebarwienia) · recolor-tool.js (panel) · factions.js
 │           │       guide.js (zakładka „Poradnik”) · guide-text.js (jej treść)
 │           │       sessions.js · session-report.js · session-log.js · session-settings.js · session-text.js
+│           │       writing.js (zakładka „Pisanie”) · chat-text.js (podział na wiadomości)
 │           ├── skin-layout.json        # układ tekstury (edytor i miniatury)
 │           └── vendor/ skinview3d.bundle.js + LICENSE (MIT)
 ├── skins_repo/                         # szablon repo skinów: README + strażnik
@@ -665,7 +683,7 @@ Norundria_skins_system/
 │   ├── setup_skins_repo.py             # wgrywa szablon, zakłada ruleset
 │   └── test_*_live.py                  # testy na prawdziwym GitHubie (gałęzie test-*)
 ├── tests/
-└── data/                               # w .gitignore: cache, rejestr, historia, kopie, raporty, szkice, sesje, konto.bin
+└── data/                               # w .gitignore: cache, rejestr, historia, kopie, raporty, szkice, sesje, słownik, konto.bin
 ```
 
 `.gitignore` dostaje dodatkowo `.venv/`, `data/` i `__pycache__/`.
@@ -927,6 +945,9 @@ Panel „Naprawa klonów” naprawia klony, po których postawieniu NPC znika (t
 | POST | `/api/sessions/{id}/cut` · `/join` | podział w chwili `at` (`keep`: `after` albo `before`) i połączenie z sesją `other`; zwraca `id` sesji, przy której został raport |
 | POST | `/api/sessions/{id}/write` · `/restore` · `/answer` | opis od AI w tle (409, gdy pisze inny), zamiana z poprzednim opisem, wklejona odpowiedź; `GET …/prompt` daje polecenie do skopiowania |
 | POST | `/api/sessions/{id}/copied` · `/send` | raport skopiowany albo wysłany przez webhook: sesja jest gotowa |
+| GET | `/api/writing` | zakładka „Pisanie”: `spelling` (czy w Windows jest polski korektor) i `words` (własny słownik). Wszystkie trasy pisania dają 404, gdy zakładka jest wyłączona |
+| POST | `/api/writing/check` | `chunks`: słowa z interpunkcją, najwyżej 2000 naraz; zwraca `mistakes` (dla każdego kawałka lista `at`, `length`, `hints`) i `complete` (`false`, dopóki program czyta imiona z logów) |
+| POST | `/api/writing/words` · `/words/remove` | słowo `word` do słownika albo ze słownika; zwraca `words` |
 | GET | `/api/drafts` | szkice edytora z dysku, bez pikseli, najnowszy pierwszy |
 | GET | `/api/drafts/{id}` | szkic z pikselami (base64); 404, gdy go nie ma |
 | POST | `/api/drafts/{id}?width=&height=&at=&model=&name=&folder=` | zapis szkicu: surowe bajty RGBA (`application/octet-stream`, bez narzutu base64); `{"saved": false}`, gdy na dysku jest nowszy |
@@ -1082,6 +1103,7 @@ Przy kolejnych uruchomieniach konsola jest gotowa po około sekundzie. Nie ma me
   - webhook przyjmuje tylko adresy Discorda, a identyfikator sesji z adresu strony musi być datą, więc nie wskaże innego pliku;
   - regulamin Gemini API (sprawdzony 2026-12-23): dane osób z Europejskiego Obszaru Gospodarczego nie służą do ulepszania produktów także przy darmowym limicie, API jest od 18 lat, a program udostępniany innym w EOG wymaga płatnego planu;
   - zasady API Anthropic (sprawdzone 2026-12-23): teksty nie służą do uczenia modeli i są usuwane w ciągu 30 dni (oznaczone jako naruszenie zasad: do 2 lat). Claude Opus 5.6 działa tylko na kontach, które mają to przechowywanie przez 30 dni, czyli na wszystkich zwykłych.
+- **Pisanie na czat:** tekst idzie tylko do programu na tym komputerze, po kawałku i w treści zapytania, więc nie ma go na dysku, w dzienniku błędów ani w historii przeglądarki. Korektor Windows działa bez internetu. Na dysku zostają tylko słowa dodane do słownika (`data\slownik.txt`).
 - **Prywatność:** do publicznego repo trafiają tylko obraz, nazwa, nick, link źródłowy i nazwa pliku NPC. Nie trafiają tam adresy IP, e-maile ani nazwy kont systemowych.
 
 ---
@@ -1113,6 +1135,11 @@ Przy kolejnych uruchomieniach konsola jest gotowa po około sekundzie. Nie ma me
   - AI i Discord bez internetu (udawane serwery, a przy Claude prawdziwa biblioteka): odmowy, limity, ponawianie, przechodzenie między darmowymi modelami, zastępca Claude, zły klucz, model, którego już nie ma, dziwne odpowiedzi, przerwana wysyłka, ustawienia zapisane przez starszą wersję; klucz i webhook nie pojawiają się w odpowiedziach API ani w dzienniku;
   - w Edge (skrypt poza repo, zmyślone logi, udawane AI i Discord): raport od listy do skopiowania, edycja osób, granice i łączenie, ustawienia, klucze dwóch firm i wybór modelu, trwająca sesja, raport bez logów, Poradnik z włączoną i wyłączoną zakładką, kliknięcia i pisanie w chwili, gdy strona się odświeża, szerokości od 420 do 1920 px;
   - prawdziwe logi właściciela (bez wypisywania treści): 104 sesje, najdłuższy raport 42 ms, bez błędów; prawdziwe odmowy Google, Anthropic i Discorda przy zmyślonym kluczu i adresie; prawdziwe opisy od Gemini i wiadomości przez webhook (opis wersji 1.18 na początku planu).
+- **Pisanie na czat:**
+  - pisownia z udawanym korektorem: odmiana imion, kolejność podpowiedzi, słowa pisane razem, imiona doczytane później, słownik (powtórzenia, plik poprawiony w Notatniku, błąd zapisu i odczytu niczego nie kasuje), trasy tylko dla właściciela. Prawdziwy korektor Windows w osobnym procesie, z kilku wątków, aż do końca programu (pomijany, gdy w systemie nie ma polskiego);
+  - bloczki w Node: podział z komendą i czynnością, łączenie, Enter, wklejanie, puste bloczki, cofanie i 60 losowych ciągów pisania po 120 kroków, w których nic nie może zginąć, a każdy bloczek musi mieścić się w wiadomości;
+  - w Edge (skrypt poza repo, prawdziwe klawisze i schowek przeglądarki, zmyślone logi): polskie litery z prawym Altem, podkreślanie i poprawianie myszą i z klawiatury, słownik, imiona wczytane z opóźnieniem, strzałki między bloczkami, wklejanie i kopiowanie, zmiana zakładki, odświeżenie, wyłączony program, Windows bez korektora, inna osoba; litera przy 10 bloczkach zajmuje ok. 1 ms, a przy 150 ok. 14 ms;
+  - prawdziwe logi właściciela (bez wypisywania treści): z 45 tys. słów napisanych w grze podkreślone jest 3,3%.
 - **Migracja:**
   - przygotowane pliki klonów w formacie NBT-tekst: próba na sucho niczego nie zmienia;
   - kopia powstaje przed zmianami;
@@ -1185,6 +1212,7 @@ Przy kolejnych uruchomieniach konsola jest gotowa po około sekundzie. Nie ma me
 | **Dodatek: zamykanie z galerii** | przycisk „Zamknij program” na pasku, `/api/quit`, `App.quit` w tle i w konsoli | cały program wyłącza się z galerii; trwająca wysyłka i szkic nie przepadają | ✔ testy i Edge |
 | **Dodatek: poradnik w galerii** | zakładka „Poradnik”, `js/guide.js`, `js/guide-text.js` | krótka instrukcja strony i konsoli w samym programie, tematy rozwijane | ✔ testy i Edge |
 | **Dodatek: raporty z sesji** | zakładka „Sesje”, `sessions/`, `games.py`, `web/session_routes.py`, `js/session*.js` | po sesji powiadomienie, gotowy szkic do poprawienia i raport skopiowany na Discorda | ✔ testy, Edge, prawdziwe logi, Gemini i webhook; opis od prawdziwego Claude czeka na Twój klucz |
+| **Dodatek: pisanie na czat** | zakładka „Pisanie”, `spelling.py`, `web/writing_routes.py`, `js/writing.js`, `js/chat-text.js` | tekst bez literówek, podzielony na wiadomości, skopiowany do gry | ✔ testy, Edge i prawdziwe logi |
 | **8. Opcje** | tryb pancerny, `.exe`, malowanie po modelu 3D, pędzel w 64×64 | według potrzeb | — |
 
 - **MVP to Fazy 0–3.** Wersja 1.0 to Fazy 0–7.
@@ -1219,6 +1247,7 @@ Przy kolejnych uruchomieniach konsola jest gotowa po około sekundzie. Nie ma me
 | Serwer zmieni układ linii czatu albo walki | w raporcie brakuje osób, nagród albo walki | program czyta tylko wspólne części linii; brak widać od razu obok rozmowy, a każde pole da się wpisać ręcznie. Wzorce są w jednym miejscu, na początku `sessions/logs.py` |
 | Google albo Anthropic zmieni modele, limity lub regulamin | opis się nie napisze | kilka darmowych modeli w zapasie, druga firma do wyboru, komunikat mówiący, co zrobić, i „Kopiuj polecenie”, które działa z każdym czatem. Lista modeli jest w jednym miejscu, na początku `sessions/ai.py` |
 | AI coś zmyśli albo przekręci | nieprawda w raporcie | polecenie zabrania dopisywania, rozmowa stoi obok opisu, nagrody od AI wymagają kliknięcia, a raport wychodzi dopiero po kliknięciu |
+| Windows bez polskiego korektora | zakładka „Pisanie” nie podkreśla błędów | podkreśla je wtedy przeglądarka, a strona mówi, gdzie szukać podpowiedzi; podział na wiadomości działa bez zmian |
 | Nowy komputer, reinstalacja Windows albo inne konto | zapisany klucz się nie odczyta | program usuwa plik, wyjaśnia dlaczego i prosi o klucz; ten sam klucz od administratora można wpisać ponownie |
 
 ---
@@ -1259,6 +1288,10 @@ Przy kolejnych uruchomieniach konsola jest gotowa po około sekundzie. Nie ma me
 | Wysyłanie raportu | kopiowanie na zwykły kanał; webhook opcjonalny, gdyby kiedyś powstał |
 | Model AI do opisów | wybierany przez prowadzącego; od Google tylko darmowe, domyślnie Gemini Helium; Claude płatny, z własnym kluczem |
 | Szkic pisany sam po sesji | domyślnie wyłączony, bo wysyła zapis sesji do AI bez kliknięcia, a z modelem Claude każdy taki szkic kosztuje |
+| Pisanie na czat | osobna zakładka tylko dla właściciela; tekst jest w niej tylko na chwilę i nigdzie się nie zapisuje (wersja 1.19) |
+| Słowa znane przy pisaniu | własny słownik i imiona postaci z logów |
+| Komenda przy pisaniu | wpisywana w polu razem z tekstem; dalszy ciąg w następnym bloczku program zaczyna od niej sam |
+| Tekst po wklejeniu do gry | zostaje w bloczkach aż do „Wyczyść”, a Ctrl+Z go przywraca |
 
 **Otwarte** (program jest zbudowany według rekomendacji; każdą można jeszcze zmienić)
 
