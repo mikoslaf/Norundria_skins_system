@@ -351,11 +351,13 @@ def test_title_given_with_the_points(tmp_path):
     assert told(tmp_path / "3", award("Kasia_K", " Pomyłka w liczbie", -3), award("Kasia_K", " Narada")) == "Narada"
 
 
-def test_title_written_on_the_chat(tmp_path):
-    assert told(tmp_path / "1", "[OOC][Mistrz]:(Tytuł: Napad na mur)", "[OOC][Kasia_K]:(Tytuł: Nuda)",
-                "[OOC][Mistrz]:(Tytuł: Napad na bramę)", award("Kasia_K", " Inny opis")) == "Napad na bramę"
-    assert told(tmp_path / "2", "[OOC][Mistrz]:(punkty dodaj Kasia_K 3 sesja)",
-                award("Kasia_K", " Napad na bramę")) == "Napad na bramę"  # „sesja” to jeszcze nie tytuł
+def test_title_from_a_command_that_reached_the_chat(tmp_path):
+    def typed(nick: str, text: str) -> str:
+        return f"[L][Kapitan_Borys][{nick}]: punkty dodaj Kasia_K 3 {text}"
+
+    assert told(tmp_path / "1", typed("Mistrz", "sesja"), typed("Mistrz", "Napad na bramę"), typed("Kasia_K", "Nuda"),
+                typed("Kasia_K", "Nuda")) == "Napad na bramę"  # „sesja” to nie tytuł, a graczy nie słuchamy
+    assert told(tmp_path / "2", "[OOC][Mistrz]:(Tytuł: Napad na mur)", "[OOC][Mistrz]:(punkty dodaj Kasia_K 3 Napad)") == ""
 
 
 @pytest.mark.parametrize("typed, title", [

@@ -236,7 +236,7 @@ export const GUIDE = [
             "Kliknij **Kopiuj raport** i wklej go na Discordzie klawiszami [[Ctrl+V]]. Pogrubienia pojawią się same.",
           ] },
           "Nie musisz pamiętać o tej stronie: gdy program działa w tle, kilka minut po zamknięciu gry pokaże powiadomienie, a jego kliknięcie otwiera raport. Jeśli gra zostaje włączona, powiadomienie przyjdzie 45 minut po ostatniej wypowiedzi.",
-          "Chcesz, żeby tytuł też wpisał się sam? Podaj go w trakcie sesji na czacie poza fabułą (OOC), np. `(Tytuł: Napad na bramę)`. Program rozpozna też opis z `/punkty dodaj`, jeśli serwer pokazuje go na czacie. Bez tego tytuł proponuje AI.",
+          "Tytuł wpisuje się sam z opisu w `/punkty dodaj`, jeśli serwer pokazuje go na czacie. Bez tego proponuje go AI.",
           "Zmiany zapisują się same. Długi raport program dzieli na części, które mieszczą się w wiadomości na Discordzie: kopiuj je po kolei.",
           { note: "Raport powstaje zawsze z jednej sesji, tej, którą otworzysz. Nic nie trafia na Discorda bez Twojego kliknięcia." },
         ],

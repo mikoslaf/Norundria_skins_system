@@ -190,7 +190,7 @@ def test_changes_are_saved_and_survive_a_restart(tmp_path, sessions):
     assert page["rewards"][1] == "Baldrik Miedziobrody: +Sztylet" and not page["rewards_edited"]
 
 
-TITLED = "[OOC][Mistrz]:(Tytuł: Napad na bramę)"
+TITLED = "Dodałeś 1 punktów graczowi Kasia_K! Napad na bramę"
 
 
 def test_title_from_the_game_fills_in_by_itself(tmp_path, logs):

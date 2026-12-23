@@ -264,13 +264,11 @@ def _subject(text: str) -> str:
 
 
 def title(session: Session, own: Accounts) -> str:
-    """Tytuł, który narrator podał w grze. Z czatu liczy się ostatni, bo mógł go poprawić. Opisy przyznanych punktów
-    bywają różne (np. za dobry pomysł), więc z nich wygrywa najczęstszy."""
-    said = [_subject(event.text) for event in session.events if event.kind == "title" and event.nick in own]
-    if said := [text for text in said if text]:
-        return said[-1]
-    given = Counter(_subject(event.how) for event in session.events
-                    if event.kind == "points" and not event.text.startswith("-"))
+    """Tytuł, który narrator podał w opisie przyznanych punktów. Opisy bywają różne (np. za dobry pomysł), więc
+    wygrywa najczęstszy."""
+    given = Counter(_subject(event.text if event.kind == "title" else event.how) for event in session.events
+                    if (event.kind == "title" and event.nick in own)
+                    or (event.kind == "points" and not event.text.startswith("-")))
     del given[""]
     return given.most_common(1)[0][0] if given else ""
 

@@ -704,7 +704,7 @@ Zmiany zapisują się same, więc do raportu możesz wrócić później. Raport 
 
 ### Skąd program to wie
 
-- **Tytuł** wpisuje się sam, jeśli padł w grze. Najpewniej zadziała linia na czacie poza fabułą (OOC), np. `(Tytuł: Napad na bramę)`. Program rozpozna też opis z komendy `/punkty dodaj nick ilość opis`, ale tylko wtedy, gdy serwer pokazuje go na czacie razem z „Dodałeś… punktów”: samych wpisanych komend Minecraft nie zapisuje. Bez tytułu z gry raport dostanie ten od AI. Możesz też wpisać własny, a wyczyszczone pole wraca do tytułu z gry.
+- **Tytuł** wpisuje się sam z opisu w komendzie `/punkty dodaj nick ilość opis`, ale tylko wtedy, gdy serwer pokazuje ten opis na czacie razem z „Dodałeś… punktów”: samych wpisanych komend Minecraft nie zapisuje. Bez tytułu z gry raport dostanie ten od AI. Możesz też wpisać własny, a wyczyszczone pole wraca do tytułu z gry.
 - **Uczestnicy** to postacie graczy, które w tej sesji mówiły albo walczyły, i gracze, którym przyznajesz punkty. Poprawione imię program zapamiętuje dla tej postaci także w innych sesjach.
 - **NPC** to postacie, którymi mówi narrator, i przeciwnicy z walki.
 - **Postać w masce** nazywa się w raporcie „Zamaskowany”, żeby nie zdradzić, kto to był. Imię możesz wpisać, klikając ją.
