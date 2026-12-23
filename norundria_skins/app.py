@@ -11,10 +11,11 @@ from pathlib import Path
 
 from . import account, wizard
 from .account import Account, Vault
-from .catalog import Catalog
+from .catalog import Catalog, repo_owner
 from .config import Settings, load_settings, read_env_file
 from .github_store import GitHubStore
 from .integrity import Registry
+from .sessions.service import Sessions
 from .updates import Update
 from .uploader import Uploader
 from .wizard import set_env_value
@@ -82,6 +83,7 @@ class App:
     # Czy klucz nie ma szerszego dostępu, niż trzeba. Prawdziwe sprawdzanie włącza build_app.
     key_scope: KeyScope = field(default_factory=KeyScope)
     renamed: bool = False  # bez pliku konta (np. testy) pamiętane tylko tutaj
+    sessions: Sessions | None = None  # raporty z sesji (zakładka Sesje); czy ją widać, mówi sessions_on
 
 
 def build_app(base_dir: Path) -> App:
@@ -100,7 +102,8 @@ def build_app(base_dir: Path) -> App:
     store = GitHubStore(settings.repo, settings.branch, settings.token)
     catalog = Catalog(store, settings.data_dir, Registry(settings.data_dir, settings.repo, settings.branch))
     return App(settings, store, catalog, Uploader(settings, store, catalog), vault=vault, pinned=pinned,
-               key_scope=KeyScope(wizard.code_access))
+               key_scope=KeyScope(wizard.code_access),
+               sessions=Sessions(settings.data_dir, on_error=lambda error: log_error(settings, error)))
 
 
 def adopt_env_account(settings: Settings, vault: Vault) -> bool:
@@ -165,11 +168,23 @@ def save_account(app: App, token: str | None = None, nick: str | None = None, re
 
 
 def forget_account(app: App) -> None:
-    """Usuwa klucz i nick z tego komputera."""
+    """Usuwa klucz i nick z tego komputera, a z nimi klucz AI i adres webhooka z ustawień sesji."""
     if app.vault is not None:
         app.vault.clear()
+    if app.sessions is not None:
+        app.sessions.store.forget_secrets()
     app.renamed = False
     use_account(app, app.pinned.token, app.pinned.nick)
+
+
+def sessions_on(app: App) -> bool:
+    """Czy pokazywać zakładkę Sesje. Na razie sama pojawia się tylko u właściciela repozytorium ze skinami,
+    a każdy może ją włączyć albo wyłączyć w .env (SESSION_REPORTS)."""
+    if app.sessions is None:
+        return False
+    if app.settings.session_reports is not None:
+        return app.settings.session_reports
+    return app.uploader.settings.uploader_name.casefold() == repo_owner(app.settings.repo).casefold()
 
 
 def nick_renamed(app: App) -> bool:
@@ -213,6 +228,8 @@ def log_error(settings: Settings, error: BaseException) -> None:
     if settings.token:
         text = text.replace(settings.token, "***")
     text = re.sub(r"\b(github_pat_|ghp_|gho_)[A-Za-z0-9_]+", r"\1***", text)  # także klucz zmieniony w trakcie
+    text = re.sub(r"(/webhooks/\d+/)[\w-]+", r"\1***", text)  # adres webhooka Discorda działa jak hasło
+    text = re.sub(r"\bAIza[\w-]+", "AIza***", text)  # klucz Google
     try:
         settings.data_dir.mkdir(parents=True, exist_ok=True)
         with (settings.data_dir / "errors.log").open("a", encoding="utf-8") as handle:

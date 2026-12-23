@@ -21,11 +21,13 @@ from pathlib import Path
 import pyperclip
 
 from . import __version__, selfupdate, tray, updates, wizard
-from .app import LOCKS, App, build_app, lock_reason, log_error
+from .app import LOCKS, App, build_app, lock_reason, log_error, sessions_on
 from .config import ConfigError, Settings, load_settings
 from .quick import Outcome, QuickSender
+from .sessions.service import Notice
 
 AUTOSTART: wizard.Shortcut = ("Norundria Skins w tle", "w_tle.bat", "--cicho", 7)
+SESSION_CHECK = 60  # co tyle sekund program sprawdza, czy skończyła się sesja
 CREATE_NEW_PROCESS_GROUP, CREATE_BREAKAWAY_FROM_JOB, CREATE_NO_WINDOW = 0x200, 0x01000000, 0x08000000
 
 
@@ -61,7 +63,7 @@ class TrayApp:
         self.on_outcome = on_outcome
         self.on_quit = on_quit
         self.last_skin = ""
-        self.notice_page = ""  # kliknięcie powiadomienia o nowej wersji otwiera Narzędzia
+        self.notice_page = ""  # co otwiera kliknięcie powiadomienia: Narzędzia (nowa wersja) albo raport z sesji
         hotkey = app.settings.hotkey
         self.label = hotkey.label if hotkey else ""
         tooltip = (f"Norundria Skins · {self.label}: wyślij skin ze schowka" if hotkey
@@ -100,6 +102,10 @@ class TrayApp:
                     "Kliknij, żeby otworzyć galerię i zaktualizować program jednym przyciskiem." if self.gallery_url
                     else "Kliknij, żeby otworzyć stronę wydania i pobrać nową wersję.")
 
+    def notify_session(self, notice: Notice) -> None:
+        self.notice_page = f"{self.gallery_url}/#/sessions/{notice.session}"
+        self.notify(notice.title, notice.text)
+
     def open_last(self) -> None:
         page, self.notice_page = self.notice_page, ""
         if page:
@@ -132,6 +138,10 @@ class TrayApp:
             tray.Item(send, self.send, default=True),
             tray.Item("Skopiuj ostatni link", self.copy_last, enabled=bool(self.sender.last_link)),
             tray.Item("Otwórz galerię", lambda: webbrowser.open(self.gallery_url), enabled=bool(self.gallery_url)),
+        ]
+        if self.gallery_url and sessions_on(self.app):
+            items.append(tray.Item("Raporty z sesji", lambda: webbrowser.open(f"{self.gallery_url}/#/sessions")))
+        items += [
             tray.Item(),
             tray.Item("Uruchamiaj w tle razem z Windows", self.toggle_autostart, checked=autostart_enabled()),
         ]
@@ -142,6 +152,24 @@ class TrayApp:
         if self.on_quit:
             items += [tray.Item(), tray.Item("Zakończ", self.on_quit)]
         return items
+
+
+def watch_sessions(app: App, controller: TrayApp) -> None:
+    """Pilnuje w tle końca prowadzonych sesji i pokazuje powiadomienie, które otwiera raport."""
+    def watch() -> None:
+        last = ""
+        while True:
+            time.sleep(SESSION_CHECK)
+            try:
+                if controller.gallery_url and sessions_on(app) and (notice := app.sessions.finished()):
+                    controller.notify_session(notice)
+                last = ""
+            except Exception as error:  # następna próba za minutę; ten sam błąd zapisujemy raz
+                if repr(error) != last:
+                    last = repr(error)
+                    log_error(app.settings, error)
+
+    threading.Thread(target=watch, daemon=True, name="sesje-koniec").start()
 
 
 # ---------------------------------------------------------------- uruchamianie w tle
@@ -293,5 +321,6 @@ def run(base_dir: Path, quiet: bool) -> int:
                 controller.notify_update(app.update)
 
         threading.Thread(target=check_updates, daemon=True).start()
+    watch_sessions(app, controller)
     controller.wait()
     return 0

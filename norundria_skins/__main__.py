@@ -41,6 +41,7 @@ def start_tray(app: App, console: Console) -> background.TrayApp | None:
         return None
     console.hotkey_note = (f"! {problem}" if problem else
                            f"Skrót: skopiuj adres obrazka w dowolnym programie i naciśnij {hotkey.label}")
+    background.watch_sessions(app, controller)
     return controller
 
 

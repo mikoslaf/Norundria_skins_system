@@ -35,6 +35,7 @@ class Settings:
     link_style: str = "commit"  # przypięty do commita: podmiana pliku w repo nie zmieni skina NPC
     copy_to_clipboard: bool = True
     check_updates: bool = True
+    session_reports: bool | None = None  # zakładka Sesje; None: tylko u właściciela repozytorium ze skinami
     hotkey: Hotkey | None = parse_hotkey(DEFAULT_HOTKEY)
     data_dir: Path = Path("data")
     warnings: tuple[str, ...] = ()
@@ -78,7 +79,7 @@ def read_env_file(path: Path) -> dict[str, str]:
     return parse_env(_read(path)) if path.is_file() else {}
 
 
-def _flag(values: dict, key: str, default: bool) -> bool:
+def _flag(values: dict, key: str, default: bool | None) -> bool | None:
     raw = values.get(key, "").lower()
     if not raw:
         return default
@@ -148,6 +149,7 @@ def load_settings(base_dir: Path, environ: Mapping[str, str] | None = None) -> S
         link_style=link_style,
         copy_to_clipboard=_flag(values, "COPY_TO_CLIPBOARD", True),
         check_updates=_flag(values, "CHECK_UPDATES", True),
+        session_reports=_flag(values, "SESSION_REPORTS", None),
         hotkey=hotkey,
         data_dir=data_dir if data_dir.is_absolute() else base_dir / data_dir,
         warnings=tuple(warnings),

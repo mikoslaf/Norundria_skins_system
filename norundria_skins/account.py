@@ -105,7 +105,8 @@ def from_environment(environ: Mapping[str, str] | None = None) -> Account:
                    " ".join(environ.get("NORUNDRIA_UPLOADER_NAME", "").split())[:40])
 
 
-def _retry(action: Callable[[], None]) -> None:
+def retry(action: Callable[[], None]) -> None:
+    """Zapis albo usunięcie pliku, który ktoś właśnie czyta, w Windows udaje się dopiero po chwili."""
     for attempt in range(_RETRIES):
         try:
             action()
@@ -116,8 +117,8 @@ def _retry(action: Callable[[], None]) -> None:
             time.sleep(0.05)
 
 
-class Vault:
-    """Plik konta. Kolejne odczyty są tanie: plik odszyfrowujemy tylko wtedy, gdy się zmienił."""
+class SealedFile:
+    """Zaszyfrowany plik z danymi JSON. Kolejne odczyty są tanie: odszyfrowujemy go tylko wtedy, gdy się zmienił."""
 
     def __init__(self, path: Path, seal: Callable[[bytes], bytes] = seal,
                  unseal: Callable[[bytes], bytes] = unseal):
@@ -125,7 +126,7 @@ class Vault:
         self._seal = seal
         self._unseal = unseal
         self._seen: tuple[int, int] | None = None
-        self._account = Account()
+        self._data: dict = {}
         self.removed = False  # był tu plik z innego komputera (albo uszkodzony), więc go usunęliśmy
 
     @property
@@ -133,42 +134,41 @@ class Vault:
         """Znak ostatnio odczytanej (albo zapisanej) wersji pliku; None, gdy pliku nie ma."""
         return self._seen
 
-    def load(self) -> Account:
+    def load(self) -> dict:
         try:
             stat = self.path.stat()
         except FileNotFoundError:
-            self._seen, self._account = None, Account()
-            return self._account
+            self._seen, self._data = None, {}
+            return self._data
         except OSError:
-            return self._account  # chwilowo niedostępny: zostaje to, co znamy
+            return self._data  # chwilowo niedostępny: zostaje to, co znamy
         mark = (stat.st_mtime_ns, stat.st_size)
         if mark == self._seen:
-            return self._account
+            return self._data
         try:
             raw = self.path.read_bytes()
         except OSError:
-            return self._account  # np. właśnie podmieniany przez inne okno programu
+            return self._data  # np. właśnie podmieniany przez inne okno programu
         try:
             data = json.loads(self._unseal(raw).decode("utf-8"))
-            account = Account(str(data.get("token", "")), str(data.get("nick", "")), data.get("renamed") is True)
-        except (SealError, ValueError, AttributeError):
+            if not isinstance(data, dict):
+                raise ValueError("to nie są dane programu")
+        except (SealError, ValueError):
             self._remove_foreign()
-            return self._account
-        self._seen, self._account = mark, account
-        return account
+            return self._data
+        self._seen, self._data = mark, data
+        return data
 
     def _remove_foreign(self) -> None:
         try:
-            _retry(lambda: self.path.unlink(missing_ok=True))
+            retry(lambda: self.path.unlink(missing_ok=True))
         except OSError:
             pass
-        self._seen, self._account = None, Account()
+        self._seen, self._data = None, {}
         self.removed = True
 
-    def save(self, account: Account) -> None:
-        payload = json.dumps({"token": account.token, "nick": account.nick, "renamed": account.renamed,
-                              "saved": int(time.time())})
-        sealed = self._seal(payload.encode("utf-8"))
+    def save(self, data: dict) -> None:
+        sealed = self._seal(json.dumps(data).encode("utf-8"))
         self.path.parent.mkdir(parents=True, exist_ok=True)
         temporary = self.path.with_name(f"{self.path.name}.{os.getpid()}.tmp")
         with open(temporary, "wb") as handle:
@@ -178,15 +178,46 @@ class Vault:
         if sys.platform != "win32":
             os.chmod(temporary, 0o600)
         try:
-            _retry(lambda: os.replace(temporary, self.path))
+            retry(lambda: os.replace(temporary, self.path))
         except OSError:
             temporary.unlink(missing_ok=True)
             raise
         stat = self.path.stat()
-        self._seen, self._account = (stat.st_mtime_ns, stat.st_size), account
+        self._seen, self._data = (stat.st_mtime_ns, stat.st_size), data
         self.removed = False
 
     def clear(self) -> None:
-        _retry(lambda: self.path.unlink(missing_ok=True))
-        self._seen, self._account = None, Account()
+        retry(lambda: self.path.unlink(missing_ok=True))
+        self._seen, self._data = None, {}
         self.removed = False
+
+
+class Vault:
+    """Plik konta: klucz dostępu i nick."""
+
+    def __init__(self, path: Path, seal: Callable[[bytes], bytes] = seal,
+                 unseal: Callable[[bytes], bytes] = unseal):
+        self._file = SealedFile(path, seal, unseal)
+
+    @property
+    def path(self) -> Path:
+        return self._file.path
+
+    @property
+    def stamp(self) -> tuple[int, int] | None:
+        return self._file.stamp
+
+    @property
+    def removed(self) -> bool:
+        return self._file.removed
+
+    def load(self) -> Account:
+        data = self._file.load()
+        return Account(str(data.get("token", "")), str(data.get("nick", "")), data.get("renamed") is True)
+
+    def save(self, account: Account) -> None:
+        self._file.save({"token": account.token, "nick": account.nick, "renamed": account.renamed,
+                         "saved": int(time.time())})
+
+    def clear(self) -> None:
+        self._file.clear()
