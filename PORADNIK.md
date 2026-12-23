@@ -7,6 +7,7 @@ Z tego poradnika dowiesz się, jak uruchomić program **Norundria Skins** i jak 
 - **Galeria w przeglądarce (główna część programu):** wszystkie skiny z podglądem 3D. Kopiujesz link jednym kliknięciem, dodajesz nowy skin albo klonujesz istniejący i go zmieniasz. Każdy skin dostaje **trwały link z GitHuba**, który wklejasz NPC w CustomNPC. Taki link nie wygasa i zawsze pokazuje ten sam obrazek. W **Narzędziach** hurtowo zamienisz też stare linki u NPC w świecie i w klonach oraz naprawisz klony, po których NPC znika (rozdział 7).
 - **Skrót klawiszowy:** kopiujesz adres obrazka w przeglądarce, naciskasz **Ctrl+Alt+V** i po 2 sekundach link z GitHuba jest w schowku. Bez przełączania okien.
 - **Konsola (czarne okno, dla chętnych):** wklejasz link i dostajesz link z GitHuba. Stare linki u NPC zamienia też polecenie `:migruj`.
+- **Raporty z sesji RP (dla osób, które prowadzą sesje):** program czyta logi gry i układa z nich raport do wklejenia na Discordzie (rozdział 18).
 
 > **Najważniejsza zasada: skinów nie da się usunąć ani podmienić.**
 > Dzięki temu każdy link, który raz wkleisz do gry, działa na zawsze. Szczegóły znajdziesz w rozdziale [12](#12-nic-nie-znika).
@@ -30,6 +31,7 @@ Z tego poradnika dowiesz się, jak uruchomić program **Norundria Skins** i jak 
 15. Rozwiązywanie problemów
 16. Słowniczek
 17. Dla administratora: jak przygotować klucz dostępu
+18. Raporty z sesji RP
 
 ---
 
@@ -93,6 +95,7 @@ Pozostałe ustawienia są w pliku `.env` w folderze programu. Otworzysz go w Not
 | `NPC_FOLDER=` | (opcjonalnie) folder z plikami NPC do zamiany starych linków (rozdział 7). |
 | `HOTKEY=` | skrót klawiszowy, domyślnie `ctrl+alt+v`. Np. `ctrl+shift+f9`. Wpisz `brak`, żeby go wyłączyć (rozdział 5). |
 | `LINK_STYLE=` | rodzaj linków. Domyślnie `commit`: link „stały”, który działa nawet wtedy, gdy ktoś usunie albo podmieni plik. `raw` daje krótszy link, gdyby pole w grze ucinało długi (rozdział 6). |
+| `SESSION_REPORTS=` | zakładka **Sesje** z raportami z sesji RP (rozdział 18): `true` ją włącza, `false` wyłącza. Puste: widać ją tylko u właściciela repozytorium ze skinami. |
 
 Po zmianach zapisz plik (**Ctrl+S**), zamknij Notatnik i uruchom program ponownie.
 
@@ -356,7 +359,8 @@ W galerii możesz:
 - posortować skiny od najnowszych albo po nazwie;
 - kliknąć skin, żeby zobaczyć go **w 3D** (rozdział 9);
 - **wkleić link** (**Ctrl+V**) w dowolnym miejscu strony albo **przeciągnąć plik PNG** na stronę, żeby dodać nowy skin (rozdział 10);
-- w **Narzędziach** zamienić stare linki u NPC w świecie i w klonach, naprawić znikające klony (rozdział 7), przejrzeć historię wysyłek (rozdział 13) i zaktualizować program jednym przyciskiem (rozdział 14).
+- w **Narzędziach** zamienić stare linki u NPC w świecie i w klonach, naprawić znikające klony (rozdział 7), przejrzeć historię wysyłek (rozdział 13) i zaktualizować program jednym przyciskiem (rozdział 14);
+- w zakładce **Sesje**, jeśli ją masz, zrobić raport z sesji RP (rozdział 18).
 
 Przy każdym skinie widać jego wymiary (**64×64**, **64×32** albo **HD**) i nick osoby, która go dodała. Skin moba ma pod nazwą znaczek z nazwą moba, np. **Świnia**. Wyszukiwarka znajduje skiny także po tej nazwie.
 
@@ -611,6 +615,8 @@ W obu sposobach Twój klucz i nick (plik `data\konto.bin`), ustawienia (plik `.e
 | Aktualizacja się nie udała i program nie działa | Rozpakuj nową paczkę ręcznie w ten sam folder (rozdział 14). Twoje dane w folderze `data` zostają, a poprzednie pliki programu są w `data\aktualizacja`. |
 | Mam skiny pod złym nickiem | Skinów nie da się zmienić (rozdział 12), więc zostaną w tej grupie. |
 | Skin moba w grze wygląda na „rozsypany” | Sprawdź, czy NPC ma w grze ten sam model moba co skin w galerii (znaczek pod nazwą skina). Jeśli skin nie ma znaczka, a jego tekstura jest dwa razy szersza niż wyższa, dodaj go jeszcze raz i wybierz model moba z listy **Model** (rozdział 10). Program zapisze go jako kwadrat i da nowy link. |
+| Sesje: nie ma powiadomienia po sesji | Program musi działać w tle (ikonka przy zegarze). Powiadomienie przychodzi kilka minut po zamknięciu gry, a gdy gra zostaje włączona, 45 minut po ostatniej wypowiedzi. Raport zrobisz też bez niego, w zakładce **Sesje** (rozdział 18). |
+| Sesje: na liście nie ma mojej sesji | Zaznacz **Pokaż też sesje, których nie prowadzę, i ukryte**. Jeśli prowadzisz z innego konta Minecrafta, dopisz jego nick w **Ustawieniach** zakładki **Sesje**. Program widzi tylko logi gry z tego komputera. |
 | Galeria pokazuje skin na złym modelu | Program źle rozpoznał model. Na stronie skina wybierz właściwy w **Pokaż na modelu** (rozdział 9). W grze liczy się tylko model ustawiony u NPC. |
 
 ---
@@ -635,6 +641,8 @@ W obu sposobach Twój klucz i nick (plik `data\konto.bin`), ustawienia (plik `.e
 | **Model klasyczny / smukły** | szerokość rąk postaci: 4 piksele (Steve) albo 3 piksele (Alex) |
 | **Model moba** | kształt NPC w CustomNPC, np. świnia albo pająk. Skin moba pasuje tylko do swojego modelu (rozdział 10) |
 | **Skin HD** | skin z większą liczbą pikseli niż 64×64, np. 128×128. W grze postać ma ten sam rozmiar, ale drobniejsze szczegóły |
+| **Log gry** | plik, w którym Minecraft sam zapisuje m.in. cały czat. Zakładka **Sesje** tylko go czyta (rozdział 18) |
+| **Webhook** | adres, przez który program może wysłać wiadomość na kanał Discorda (rozdział 18) |
 | **Szkic** | niezapisane zmiany z edytora. Program zapisuje je sam na tym komputerze (folder `data\szkice`) |
 
 ---
@@ -675,3 +683,76 @@ W historii repozytorium skinów zobaczysz czasem pusty commit „Sprawdzenie str
 3. Zapisz zmianę (**Commit changes**), a dopiero potem usuń sam plik. Strażnik go nie przywróci, a programy użytkowników nie zgłoszą jego braku.
 
 Uwaga: plik zostaje w historii repozytorium, a link „stały” do niego nadal działa. Treść, która musi zniknąć całkowicie, wymaga kontaktu z pomocą GitHuba.
+
+---
+
+## 18. Raporty z sesji RP
+
+Ten rozdział jest dla osób, które prowadzą sesje. Minecraft zapisuje czat w plikach na Twoim komputerze. Program je czyta, znajduje sesje, które prowadzisz, i układa raport z tej, którą wybierzesz: uczestników, NPC, nagrody i straty. Opis akcji pisze AI albo Ty. Zostaje sprawdzić całość i wkleić ją na Discordzie.
+
+> **Nie widzisz zakładki „Sesje”?** Na razie sama pojawia się tylko u właściciela repozytorium ze skinami. Żeby ją włączyć u siebie, wpisz w pliku `.env` linię `SESSION_REPORTS=true` (rozdział 3) i uruchom program ponownie.
+
+### Raport krok po kroku
+
+1. Poprowadź sesję, rozdaj punkty jak zwykle i zamknij grę. Jeśli program działa w tle, po kilku minutach zobaczysz powiadomienie **Sesja skończona**: kliknij je, a otworzy się raport. Możesz też wejść w galerii w zakładkę **Sesje** i kliknąć **Zrób raport** przy najnowszej sesji.
+2. Sprawdź to, co program wpisał z logów. Kliknij imię, żeby je poprawić albo przenieść osobę między uczestnikami a NPC. **×** usuwa ją z raportu, a **+ Dodaj** dopisuje nową. Nagrody i straty poprawiasz jak zwykły tekst.
+3. Kliknij **Napisz opis z AI** albo napisz opis samodzielnie.
+4. Przeczytaj opis i popraw go w tym samym polu. Obok masz całą rozmowę z sesji, a pod przyciskiem **Podgląd raportu** to, co zobaczą inni na Discordzie.
+5. Kliknij **Kopiuj raport** i wklej go na kanale (**Ctrl+V**). Długi raport program dzieli na części, które mieszczą się w jednej wiadomości: kopiuj je po kolei.
+
+Zmiany zapisują się same, więc do raportu możesz wrócić później. Raport powstaje zawsze z jednej sesji, tej, którą otworzysz.
+
+### Skąd program to wie
+
+- **Uczestnicy** to postacie graczy, które w tej sesji mówiły albo walczyły, i gracze, którym przyznajesz punkty. Poprawione imię program zapamiętuje dla tej postaci także w innych sesjach.
+- **NPC** to postacie, którymi mówi narrator, i przeciwnicy z walki.
+- **Postać w masce** nazywa się w raporcie „Zamaskowany”, żeby nie zdradzić, kto to był. Imię możesz wpisać, klikając ją.
+- **Nagrody i straty** to punkty i przedmioty, które przekazujesz graczom albo od nich dostajesz.
+- **Walka** jest skrócona do kilku zdań: kto walczył, kto był ranny i kto padł.
+- **Nieznany język:** gdy ktoś mówi językiem, którego Twoja postać nie zna, gra pokazuje losowe znaki. W zapisie jest wtedy tylko informacja, że ta osoba mówi coś w nieznanym języku.
+- **Wiadomości prywatne i rozmowy poza fabułą (OOC)** program pomija: nie ma ich ani na stronie, ani w tym, co dostaje AI.
+
+### Opis pisany przez AI
+
+Opis pisze **Gemini**, czyli AI od Google. Potrzebny jest darmowy klucz, który zakładasz raz: przy pierwszym kliknięciu **Napisz opis z AI** program pokaże, gdzie go wziąć i gdzie wkleić.
+
+- Do Google trafia zapis tylko tej sesji, z której robisz opis: z imionami postaci zamiast nicków i bez rozmów poza fabułą. Według regulaminu Google teksty osób z Unii Europejskiej nie służą do ulepszania jego produktów, a klucz jest dla osób, które mają co najmniej 18 lat.
+- Chcesz coś zmienić? Wpisz to w polu **Uwagi dla AI**, np. „krócej, podkreśl rozmowę z kapitanem”, i kliknij **Napisz jeszcze raz**. Poprzedni opis wróci przyciskiem **Przywróć poprzedni opis**.
+- Pod nagrodami AI może podpowiedzieć coś, o czym była mowa tylko w rozmowie, np. obiecaną zapłatę. Do raportu trafi to dopiero po kliknięciu **Dodaj**.
+- **Bez klucza też się da:** **Kopiuj polecenie** kopiuje tekst do wklejenia w dowolnym czacie z AI. Odpowiedź wklejasz z powrotem w raporcie.
+- Darmowy klucz ma dzienny limit. Gdy się skończy, program o tym napisze. Limit odnawia się rano, około 9:00.
+
+> ⚠️ AI czasem coś pomyli albo pominie. Zawsze przeczytaj opis, zanim wyślesz raport.
+
+### Gdy sesja jest rozbita albo ma za dużo
+
+Jedna sesja może leżeć w kilku logach, bo ktoś stracił połączenie, gra się zamknęła albo minęła północ. Program sam skleja takie części. Gdy się pomyli, popraw go:
+
+| Sytuacja | Co zrobić |
+|---|---|
+| Sesja miała długą przerwę albo dokończyliście ją innego dnia | **Połącz z inną sesją** u góry raportu, a potem **Połącz** przy właściwej |
+| Na początku albo na końcu jest rozmowa, która nie należy do sesji | kliknij linię w rozmowie i wybierz **Zacznij raport od tej linii** albo **Zakończ raport na tej linii** |
+| W jednym raporcie są dwie różne sesje | przy przerwie w rozmowie kliknij **Rozdziel tutaj na dwie sesje** |
+| To nie była sesja | **To nie sesja** ukrywa ją na liście |
+
+Niczego przy tym nie tracisz: odcięta część staje się osobną sesją i dołączysz ją z powrotem przyciskiem **Połącz z inną sesją**, a ukryta wraca po zaznaczeniu na liście **Pokaż też sesje, których nie prowadzę, i ukryte**.
+
+### Ustawienia sesji
+
+Przycisk **Ustawienia** jest u góry zakładki **Sesje**:
+
+- **Po każdej sesji sam napisz szkic** (na początku wyłączone): po skończonej sesji program od razu wysyła jej zapis do AI, więc z powiadomienia otwierasz gotowy szkic.
+- **Jak ma pisać?** Uwagi, które AI dostaje przy każdej sesji.
+- **Powiadom, gdy sesja się skończy** (na początku włączone).
+- **Wysyłanie na Discorda:** jeśli kanał ma webhook, wklej tu jego adres, a przy raporcie pojawi się przycisk **Wyślij na Discorda**. Webhook tworzy się na Discordzie: **Edytuj kanał → Integracje → Webhooki**. Kto zna ten adres, może pisać na kanale, więc nikomu go nie podawaj.
+- **Inne konta, z których prowadzisz sesje:** ich nicki, oddzielone przecinkami.
+
+Na Discorda nic nie trafia bez Twojego kliknięcia.
+
+### Gdzie to się zapisuje
+
+Raporty i poprawki są w folderze `data\sesje`. Klucz AI, adres webhooka i ustawienia sesji są w pliku `data\sesje.bin`, zaszyfrowanym tak samo jak klucz do skinów (rozdział 3). **Usuń klucz z tego komputera** w Narzędziach usuwa też klucz AI i adres webhooka.
+
+Logów gry program nie zmienia i nie kopiuje. Gdy stare logi znikną z komputera, zaczęte i gotowe raporty zostają: znajdziesz je na dole listy sesji.
+
+> **Zanim włączysz tę zakładkę innym osobom:** regulamin Google wymaga płatnego planu Gemini, gdy program z niego korzystający udostępnia się innym w Unii Europejskiej. Bez klucza wszystko poza pisaniem opisu działa tak samo, a opis przygotuje **Kopiuj polecenie**.

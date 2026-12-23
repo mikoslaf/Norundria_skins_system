@@ -1,10 +1,32 @@
 # Norundria Skins — plan projektu
 
-> **Status:** Fazy 1–7, skrót klawiszowy, migracja świata, edytor HD z autozapisem, grupy osób w galerii, konto na komputerze, migracja w galerii, aktualizacja programu z galerii, naprawa klonów, przebarwianie w edytorze, zamykanie programu z galerii, zakładka „Poradnik”, zabezpieczenia z przeglądu bezpieczeństwa, nick wpisywany raz i skiny mobów zbudowane; pierwsze wydanie (1.0.0) opublikowane; test w grze (Faza 0) czeka na właściciela · **Wersja planu:** 1.17 · **Data:** 2026-12-22
+> **Status:** Fazy 1–7, skrót klawiszowy, migracja świata, edytor HD z autozapisem, grupy osób w galerii, konto na komputerze, migracja w galerii, aktualizacja programu z galerii, naprawa klonów, przebarwianie w edytorze, zamykanie programu z galerii, zakładka „Poradnik”, zabezpieczenia z przeglądu bezpieczeństwa, nick wpisywany raz, skiny mobów i raporty z sesji RP zbudowane; pierwsze wydanie (1.0.0) opublikowane; test w grze (Faza 0) i pierwszy opis od prawdziwego AI czekają na właściciela · **Wersja planu:** 1.18 · **Data:** 2026-12-23
 > **Repozytorium skinów:** [mikoslaf/Norundria_skins](https://github.com/mikoslaf/Norundria_skins)
 > **Powiązane pliki:** [PORADNIK.md](PORADNIK.md) (dla użytkowników) · [.env.example](.env.example) (wzór ustawień)
 
 Ten dokument opisuje, **co** budujemy, **jak** to działa i **w jakiej kolejności** powstaje. Otwarte pytania są w [rozdziale 18](#18-decyzje-i-otwarte-pytania).
+
+## Co się zmieniło w wersji 1.18 (raporty z sesji RP)
+
+| Temat | Jak jest zbudowane |
+|---|---|
+| Cel | po sesji RP narrator dostaje gotowy szkic raportu na Discorda i tylko go sprawdza. Program sam znajduje sesje w logach Minecrafta i wpisuje uczestników, NPC, nagrody i straty, a opis akcji pisze AI. Raport powstaje zawsze dla jednej, otwartej sesji: lista służy tylko do jej wybrania i nie ma działań na wielu naraz |
+| Dla kogo | zakładka „Sesje” sama pojawia się tylko wtedy, gdy nick to właściciel `GITHUB_REPO`; `SESSION_REPORTS` w `.env` włącza ją albo wyłącza u każdego (`app.sessions_on`). Gdy jest wyłączona, trasy `/api/sessions` dają 404, a menu ikonki i Poradnik o niej nie wspominają |
+| Logi | `sessions/logs.py` czyta `latest.log` i archiwa `RRRR-MM-DD-N.log.gz` ze wszystkich folderów gry (`games.py`: .minecraft, CurseForge, Modrinth, Prism) i składa je w jedną oś czasu według daty zapisanej w każdej linii. Dlatego rozłączenie, awaria gry i północ niczego nie dzielą. Pierwsze czytanie 222 plików trwa ok. 4 s, następne doczytują tylko nowe linie (ok. 16 ms). Plik otwierany jest z pełnym współdzieleniem (`CreateFileW`), żeby gra mogła go w tej samej chwili odłożyć |
+| Co zostaje z czatu | wypowiedzi, akcje, narracje, punkty, przedmioty i walka. Wiadomości prywatne, OOC i komunikaty serwera odpadają już przy odczycie. Język nieznany postaci (skrót zaczynający się od „nz”, potem losowe znaki) to w zapisie „mówi coś w nieznanym języku” |
+| Walka | dziennik walki zmieniał się z wersjami serwera i wygląda inaczej u narratora (widzi liczby) niż u gracza. Program czyta tylko to, co wspólne: nazwy, strzałkę, słowo wyniku i pierwszą liczbę. W zapisie zostają zdania o tym, kto walczył i kto padł, oraz bilans ran |
+| Granice sesji | `sessions/detect.py`: wyznacza je cisza. Do 15 minut nie dzieli nigdy; do 45 minut dzieli tylko rozmowy zupełnie innych osób; do 75 minut łączy, gdy wróciło co najmniej 60% graczy. Pierwszeństwo mają poprawki ręczne: „Zacznij / Zakończ raport na tej linii”, „Rozdziel tutaj na dwie sesje” i „Połącz z inną sesją” (także z innego dnia i ponad inną sesją) |
+| Kto prowadzi | właściciel programu prowadził sesję, jeśli rozdawał w niej punkty albo mówił co najmniej 3 postaciami (albo 2, zmieniając im nazwy). Jego konta to nicki z logów, ich odmiany („nick_v2”) i dopisane w ustawieniach. Sesje, w których tylko grał, są pod „Pokaż też sesje, których nie prowadzę, i ukryte” |
+| Osoby | gracz to nick, który mówi postacią; NPC to postacie narratora i przeciwnicy z walki (kilku o tej samej nazwie to jedna pozycja z liczbą). Sklejone w czacie imię („BaldrikMiedziobrody”) dostaje pisownię z akcji. Maska nazywa się „Zamaskowany”, także wtedy, gdy log pokazuje nick: raport nie zdradza, kto ją nosił. Kto mówi co najmniej 3 postaciami i nie dostał punktów, jest drugim narratorem. Poprawione imię i strona gracza działają we wszystkich sesjach, a NPC i masek tylko w tej |
+| Raport | układ używany dotąd na serwerze: data i tytuł, Uczestnicy, Zaangażowane NPC, Nagrody/straty, Opis akcji; dzielony między akapitami na wiadomości do 2000 znaków. Każde pole można zmienić, autozapis po 0,6 s |
+| Na dysku | `data/sesje/`: `raporty/<początek sesji>.json` (tylko zmiany względem logów i ostatni wygląd raportu, więc zostaje, gdy logi znikną), `postacie.json`, `granice.json`, `powiadomienia.json`. Kopii czatu tam nie ma |
+| Opis od AI | Gemini 3.8 Flash (Interactions API, `store: false`, odpowiedź według schematu JSON: tytuł, opis, brakujące nagrody), a gdyby model zniknął, `gemini-flash-latest`. Klucz własny, z Google AI Studio. Długość opisu zależy od długości sesji i miejsca w wiadomości. Nagrody od AI są tylko propozycją do kliknięcia, tytuł wpisany ręcznie zostaje, a poprzedni opis można przywrócić |
+| Bez klucza | „Kopiuj polecenie” daje ten sam tekst do wklejenia w dowolnym czacie z AI, a pole obok przyjmuje odpowiedź (układ „Tytuł: / Opis: / Nagrody:” albo sam opis) |
+| Koniec sesji | wątek w tle co 60 s sprawdza ostatnie dni logów. Powiadomienie przychodzi 5 minut po zamknięciu gry albo 45 minut po ostatniej linii, raz na sesję, a kliknięcie otwiera raport. „Po każdej sesji sam napisz szkic” (domyślnie wyłączone) pisze opis od razu |
+| Discord | „Kopiuj raport” (po częściach, gdy raport jest długi) albo opcjonalny webhook: adres sprawdzany przy zapisie, bez wzmianek (`allowed_mentions`), przerwana wysyłka wysyła potem tylko resztę. Bez kliknięcia nic nie wychodzi |
+| Strona | `js/sessions.js` (lista), `js/session-report.js` (po lewej szkic, po prawej rozmowa albo podgląd), `js/session-log.js` (rozmowa i jej granice), `js/session-settings.js` (okienko ustawień), `js/session-text.js` (daty i teksty, bez DOM) |
+| Nieprzetestowane | odpowiedź prawdziwego Gemini i prawdziwy webhook: nie było klucza ani adresu. Sprawdzone są układ zapytania według dokumentacji Google i prawdziwe odmowy obu serwerów |
+| Testy | pytest (`tests/test_session_logs.py`, `_report.py`, `_ai.py`, `_service.py` na zmyślonych logach z `tests/fake_logs.py`), Node (`tests/js/sessions.test.mjs`), Edge (rozdział 15) i czytanie prawdziwych logów właściciela |
 
 ## Co się zmieniło w wersji 1.17 (skiny mobów, wydanie programu 1.1.0)
 
@@ -604,19 +626,30 @@ Norundria_skins_system/
 │   ├── clipboard.py                    # odczyt schowka (tekst, HTML, PNG, pliki) i rozpoznanie zawartości
 │   ├── quick.py                        # wysyłka ze schowka jednym skrótem
 │   ├── tray.py                         # ikonka przy zegarze, menu, powiadomienia, skrót (Win32, ctypes)
-│   ├── background.py                   # menu ikonki, autostart, tryb w tle
+│   ├── background.py                   # menu ikonki, autostart, tryb w tle, pilnowanie końca sesji
+│   ├── games.py                        # foldery gry na tym komputerze (migracja i sesje)
+│   ├── sessions/                       # raporty z sesji RP (wersja 1.18)
+│   │   ├── logs.py                     # logi gry → jedna oś czasu, tylko fabuła i fakty
+│   │   ├── detect.py                   # granice sesji, kto prowadził, gracze i NPC
+│   │   ├── report.py                   # zapis rozmowy, nagrody, tekst na Discorda, podział na wiadomości
+│   │   ├── ai.py                       # polecenie dla AI, Gemini, czytanie odpowiedzi
+│   │   ├── discord.py                  # opcjonalny webhook
+│   │   ├── store.py                    # data/sesje i zaszyfrowane data/sesje.bin
+│   │   └── service.py                  # to, z czego korzysta strona i praca w tle
 │   └── web/                            # funkcja B: pomocnik
 │       ├── server.py                   # FastAPI: API + pliki statyczne, tylko 127.0.0.1
 │       ├── security.py                 # sprawdzanie Host/Origin, limit metod
 │       ├── thumbnails.py               # miniatury: widok z przodu (Pillow)
 │       ├── migration.py                # migracja z galerii: wybór folderu, praca w tle, postęp (9.2)
 │       ├── repair.py                   # naprawa klonów z galerii: foldery, podsumowanie, wynik (9.3)
+│       ├── session_routes.py           # API zakładki „Sesje”
 │       └── static/
 │           ├── index.html · app.css
 │           ├── js/ app.js · gallery.js · details.js · add.js · tools.js · migrate.js · clones.js · viewer.js
 │           │       editor.js · paint.js · skin-layout.js · drafts.js · api.js · ui.js · setup.js · update.js
 │           │       recolor.js (liczenie przebarwienia) · recolor-tool.js (panel) · factions.js
 │           │       guide.js (zakładka „Poradnik”) · guide-text.js (jej treść)
+│           │       sessions.js · session-report.js · session-log.js · session-settings.js · session-text.js
 │           ├── skin-layout.json        # układ tekstury (edytor i miniatury)
 │           └── vendor/ skinview3d.bundle.js + LICENSE (MIT)
 ├── skins_repo/                         # szablon repo skinów: README + strażnik
@@ -626,7 +659,7 @@ Norundria_skins_system/
 │   ├── setup_skins_repo.py             # wgrywa szablon, zakłada ruleset
 │   └── test_*_live.py                  # testy na prawdziwym GitHubie (gałęzie test-*)
 ├── tests/
-└── data/                               # w .gitignore: cache, rejestr, historia, kopie, raporty, szkice, konto.bin
+└── data/                               # w .gitignore: cache, rejestr, historia, kopie, raporty, szkice, sesje, konto.bin
 ```
 
 `.gitignore` dostaje dodatkowo `.venv/`, `data/` i `__pycache__/`.
@@ -880,6 +913,14 @@ Panel „Naprawa klonów” naprawia klony, po których postawieniu NPC znika (t
 | POST | `/api/update/dismiss` | zamknięcie wyniku nieudanej aktualizacji |
 | GET | `/api/colours` | kolory frakcji edytora: `colours` (`name`, `hex` w postaci `#rrggbb`); brak albo uszkodzony plik daje pustą listę |
 | POST | `/api/colours` | cała lista kolorów frakcji (`colours`, najwyżej 60) zastępuje zapisaną; nazwy oczyszczone i skrócone do 40 znaków, powtórzona nazwa zostaje raz; zwraca zapisaną listę; 400 przy błędzie zapisu na dysku |
+| GET | `/api/sessions?everything=&limit=` | sesje z logów, najnowsze pierwsze (`sessions`, `total`, `lost`: raporty bez logów, `accounts`); w trakcie pierwszego czytania tylko `reading` z postępem. Wszystkie trasy sesji dają 404, gdy zakładka jest wyłączona |
+| GET, POST | `/api/sessions/settings` | ustawienia sesji; klucz AI i webhook tylko do zapisu (sprawdzane, nigdy nie wracają) |
+| GET | `/api/sessions/job` | pisanie opisu w tle: `session`, `state` (`working`, `done`, `failed`), `error`, `seconds` |
+| GET, POST | `/api/sessions/{id}` | raport z zapisem rozmowy (`story`), osobami, nagrodami i gotowym tekstem w częściach (`parts`); autozapis pól `title`, `summary`, `notes`, `rewards`, `suggested` |
+| POST | `/api/sessions/{id}/person` · `/person/add` · `/hide` | zmiana imienia, strony i ukrycie osoby; dopisanie osoby; ukrycie całej sesji na liście |
+| POST | `/api/sessions/{id}/cut` · `/join` | podział w chwili `at` (`keep`: `after` albo `before`) i połączenie z sesją `other`; zwraca `id` sesji, przy której został raport |
+| POST | `/api/sessions/{id}/write` · `/restore` · `/answer` | opis od AI w tle (409, gdy pisze inny), zamiana z poprzednim opisem, wklejona odpowiedź; `GET …/prompt` daje polecenie do skopiowania |
+| POST | `/api/sessions/{id}/copied` · `/send` | raport skopiowany albo wysłany przez webhook: sesja jest gotowa |
 | GET | `/api/drafts` | szkice edytora z dysku, bez pikseli, najnowszy pierwszy |
 | GET | `/api/drafts/{id}` | szkic z pikselami (base64); 404, gdy go nie ma |
 | POST | `/api/drafts/{id}?width=&height=&at=&model=&name=&folder=` | zapis szkicu: surowe bajty RGBA (`application/octet-stream`, bez narzutu base64); `{"saved": false}`, gdy na dysku jest nowszy |
@@ -967,10 +1008,11 @@ Pełny, skomentowany wzór jest w [.env.example](.env.example). Program przy sta
 | `WEB_PORT` | `8765` | port pomocnika w przeglądarce |
 | `GITHUB_REPO` | `mikoslaf/Norundria_skins` | repozytorium skinów |
 | `GITHUB_BRANCH` | `main` | gałąź |
-| `LINK_STYLE` | `raw` | `raw`, `commit` albo `jsdelivr` (5.5) |
+| `LINK_STYLE` | `commit` | `raw`, `commit` albo `jsdelivr` (5.5) |
 | `COPY_TO_CLIPBOARD` | `true` | kopiowanie nowego linku do schowka (w konsoli; skrót klawiszowy zawsze kopiuje) |
 | `CHECK_UPDATES` | `true` | sprawdzanie, czy jest nowsza wersja programu: przy starcie i w Narzędziach, gdy ostatnie sprawdzenie ma ponad 30 minut; „Sprawdź teraz” działa także przy `false` |
 | `HOTKEY` | `ctrl+alt+v` | globalny skrót „wyślij skin ze schowka”; `brak` wyłącza |
+| `SESSION_REPORTS` | (puste) | zakładka „Sesje”: `true` albo `false`; puste: tylko gdy nick to właściciel `GITHUB_REPO` |
 | `DATA_DIR` | `data` | folder na cache, historię, raporty i kopie |
 
 **Klucza i nicku nie ma w `.env`** (od wersji 1.8). Leżą w pliku konta (rozdział 14), a wpisuje się je na stronie albo w konsoli. Nick trafia do metadanych skina (`uploaded_by`) i jest widoczny publicznie; spacje są skracane, do 40 znaków. Do testów klucz można podać zmienną środowiskową `NORUNDRIA_GITHUB_TOKEN`: wygrywa z plikiem konta i nigdy do niego nie trafia.
@@ -1027,6 +1069,12 @@ Przy kolejnych uruchomieniach konsola jest gotowa po około sekundzie. Nie ma me
 - **Obrazy:** obowiązują limity rozmiaru i `MAX_IMAGE_PIXELS`, a dekoduje je wyłącznie Pillow.
 - **Strażnik:** jego kod jest w pliku workflow, chronionym przed kluczami użytkowników (W2, W4).
 - **Aktualizacja programu:** paczka tylko z wydań repo kodu (`https://github.com/<repo kodu>/releases/download/…`), z kontrolą rozmiaru i sumy SHA-256 podanych przez GitHub. Program paczkę tylko rozpakowuje (ścieżki wyłącznie w swoim folderze, bez dowiązań, bez `.env`, `data/`, `.venv/` i `.git/`) i niczego z niej nie uruchamia przed ponownym startem. Suma z GitHuba chroni przed uszkodzonym pobraniem. Program bierze tylko wydanie opublikowane przez workflow (`github-actions[bot]`), a publikacja czeka na zgodę właściciela (rozdział 13), więc sam klucz z zapisem w repo kodu nie wystarczy, żeby podsunąć paczkę. Nie chroni to przed kimś, kto przejmie konto właściciela: wtedy wydanie jest tak samo groźne jak paczka pobrana ręcznie. Sprawdzanie wersji nie wysyła na GitHuba niczego poza zwykłym zapytaniem (bez klucza i nicku).
+- **Raporty z sesji:**
+  - klucz AI, adres webhooka i ustawienia sesji leżą w `data\sesje.bin`, zaszyfrowanym tak samo jak plik konta (poza Windows `~/.config/norundria-skins/sesje.json`). Nie wracają na stronę ani do komunikatów, a dziennik błędów je maskuje. „Usuń klucz z tego komputera” usuwa też te dwa;
+  - logi gry są tylko czytane. Do Google idzie zapis jednej sesji, dla której ktoś kliknął „Napisz opis z AI” (albo włączył szkic po każdej sesji): imiona postaci zamiast nicków, bez prywatnych wiadomości i OOC;
+  - tekst z czatu nie steruje programem: do AI idzie jako materiał, a nie polecenie, odpowiedź jest tylko tekstem w polu do poprawienia, strona wstawia wszystko jako tekst (bez HTML), a wiadomość na Discordzie nikogo nie oznacza;
+  - webhook przyjmuje tylko adresy Discorda, a identyfikator sesji z adresu strony musi być datą, więc nie wskaże innego pliku;
+  - regulamin Gemini API (sprawdzony 2026-12-23): dane osób z Europejskiego Obszaru Gospodarczego nie służą do ulepszania produktów także przy darmowym limicie, API jest od 18 lat, a program udostępniany innym w EOG wymaga płatnego planu.
 - **Prywatność:** do publicznego repo trafiają tylko obraz, nazwa, nick, link źródłowy i nazwa pliku NPC. Nie trafiają tam adresy IP, e-maile ani nazwy kont systemowych.
 
 ---
@@ -1051,6 +1099,13 @@ Przy kolejnych uruchomieniach konsola jest gotowa po około sekundzie. Nie ma me
 - **Przebarwianie w Edge** (skrypt poza repo, kopia czerwonego skina z pamięci podręcznej, udawany GitHub): K, klik w kolor, przyciemnienie, nowy kolor dokładnie na klikniętym odcieniu, zapis zablokowany przy podglądzie, dymek przy zmianie narzędzia, Enter, Ctrl+Z i Ctrl+Y, pędzel (zmiana tylko w pomalowanym miejscu), najechanie i klik w grupę, „Zakres” (0/50/100: 65/13/10 grup), „Tułów i ręce” (nogi bez zmian), Esc, Shift+klik (odznaczanie), klik w zaznaczony (kotwica), klik i Shift+klik na pasku, Shift przy pędzlu (zmazywanie), pipeta pod Ctrl i Alt (ikonka obok kursora z kolorem spod kursora, malowanie pobranym kolorem, także w przebarwianiu), suwaki, „Wyzeruj”, „Koloryzuj”, ostrzeżenie przy czerni i bieli, kolory frakcji (zapis, ta sama nazwa, usunięcie z pytaniem, po odświeżeniu), zapis nowego skina i HD 256 (klik → podgląd ~0,2 s).
 - **Zamykanie w Edge** (skrypt poza repo, udawany GitHub, proces z hakiem `App.quit`): przycisk w prawym górnym rogu paska, Anuluj i Esc, odmowa w trakcie migracji, kreska z edytora tuż przed zamknięciem zapisana w szkicu, napis „Program zamknięty” także po zmianie adresu, proces kończy się sam z kodem 0.
 - **Poradnik w Edge** (skrypt poza repo, udawany GitHub): zakładka za Narzędziami i podświetlona, działy i tematy zwinięte na start i rozwijane kliknięciem, „Rozwiń/Zwiń wszystko”, bez surowych znaczników w tekście, `#/help/przebarwianie` otwiera i pokazuje temat, link do Narzędzi, nic nie wystaje przy 1400 i 420 px.
+- **Raporty z sesji** (zmyślone logi: wymyślone nicki, postacie i słowa):
+  - logi: kodowania cp1250 i UTF-8, polskie i angielskie miesiące, plik dopisywany i odkładany przez grę w trakcie czytania, ucięte archiwum, dwie gry naraz, trzy układy dziennika walki;
+  - sesja: przerwy, awaria gry, północ, dwie sesje jednego wieczoru, podział i połączenie ręczne, gracz z kilkoma postaciami i drugi narrator, maski (także z widocznym nickiem), nieznany język, poprawki imion;
+  - raport: nagrody, podział na wiadomości, raport bez logów, zmiana granic po napisaniu opisu, autozapis;
+  - AI i Discord bez internetu (udawane serwery): odmowy, limity, ponawianie, zły klucz, model, którego już nie ma, dziwne odpowiedzi, przerwana wysyłka; klucz i webhook nie pojawiają się w odpowiedziach API ani w dzienniku;
+  - w Edge (skrypt poza repo, zmyślone logi, udawane AI i Discord): raport od listy do skopiowania, edycja osób, granice i łączenie, ustawienia, trwająca sesja, raport bez logów, Poradnik z włączoną i wyłączoną zakładką, szerokości od 420 do 1920 px;
+  - prawdziwe logi właściciela (bez wypisywania treści): 104 sesje, najdłuższy raport 42 ms, bez błędów; prawdziwe odmowy Google i Discorda przy zmyślonym kluczu i adresie.
 - **Migracja:**
   - przygotowane pliki klonów w formacie NBT-tekst: próba na sucho niczego nie zmienia;
   - kopia powstaje przed zmianami;
@@ -1122,6 +1177,7 @@ Przy kolejnych uruchomieniach konsola jest gotowa po około sekundzie. Nie ma me
 | **Dodatek: przebarwianie** | narzędzie „Przebarwianie” (K), `js/recolor.js`, `js/recolor-tool.js`, zestawy części w „Maluj tylko”, kolory frakcji (`factions.py`, `js/factions.js`, `/api/colours`) | czerwone ubranie zmienia się na niebieskie z cieniowaniem, twarz i reszta bez zmian; ten sam odcień frakcji u wielu NPC | ✔ testy i Edge (na kopii skina z pamięci podręcznej) |
 | **Dodatek: zamykanie z galerii** | przycisk „Zamknij program” na pasku, `/api/quit`, `App.quit` w tle i w konsoli | cały program wyłącza się z galerii; trwająca wysyłka i szkic nie przepadają | ✔ testy i Edge |
 | **Dodatek: poradnik w galerii** | zakładka „Poradnik”, `js/guide.js`, `js/guide-text.js` | krótka instrukcja strony i konsoli w samym programie, tematy rozwijane | ✔ testy i Edge |
+| **Dodatek: raporty z sesji** | zakładka „Sesje”, `sessions/`, `games.py`, `web/session_routes.py`, `js/session*.js` | po sesji powiadomienie, gotowy szkic do poprawienia i raport skopiowany na Discorda | ✔ testy, Edge i prawdziwe logi; pierwszy opis od prawdziwego AI i webhook czekają na Ciebie |
 | **8. Opcje** | tryb pancerny, `.exe`, malowanie po modelu 3D, pędzel w 64×64 | według potrzeb | — |
 
 - **MVP to Fazy 0–3.** Wersja 1.0 to Fazy 0–7.
@@ -1153,6 +1209,9 @@ Przy kolejnych uruchomieniach konsola jest gotowa po około sekundzie. Nie ma me
 | Aktualizacja przerwana w połowie (antywirus, brak miejsca, wyłączony komputer) | program częściowo w nowej wersji | ponowne próby przy zajętym pliku, wycofanie wszystkiego po błędzie, kopia w `data/aktualizacja/poprzednia-<wersja>`, podmiana w wątku, na który Python czeka przy zamykaniu; w najgorszym razie ręczne rozpakowanie paczki (PORADNIK, rozdział 14) |
 | Opcja `fix_mc-2025` w RandomPatches zostaje włączona | każdy nowy klon znowu znika po postawieniu | panel mówi o tym przy wyniku, a naprawę można bezpiecznie powtarzać; na stałe: `fix_mc-2025 = false` w grze i na serwerze (decyzja administratora, wraca wtedy drobny błąd gry MC-2025) |
 | Wydanie z błędem (zła wersja, brak plików) | aktualizacja psuje program | workflow odrzuca tag niezgodny z `__version__`; program odrzuca paczkę bez programu albo z inną wersją, zanim cokolwiek zmieni |
+| Serwer zmieni układ linii czatu albo walki | w raporcie brakuje osób, nagród albo walki | program czyta tylko wspólne części linii; brak widać od razu obok rozmowy, a każde pole da się wpisać ręcznie. Wzorce są w jednym miejscu, na początku `sessions/logs.py` |
+| Google zmieni model, limit albo regulamin | opis się nie napisze | drugi model w zapasie, komunikat mówiący, co zrobić, i „Kopiuj polecenie”, które działa z każdym czatem |
+| AI coś zmyśli albo przekręci | nieprawda w raporcie | polecenie zabrania dopisywania, rozmowa stoi obok opisu, nagrody od AI wymagają kliknięcia, a raport wychodzi dopiero po kliknięciu |
 | Nowy komputer, reinstalacja Windows albo inne konto | zapisany klucz się nie odczyta | program usuwa plik, wyjaśnia dlaczego i prosi o klucz; ten sam klucz od administratora można wpisać ponownie |
 
 ---
@@ -1188,11 +1247,15 @@ Przy kolejnych uruchomieniach konsola jest gotowa po około sekundzie. Nie ma me
 | Aktualizacja programu | przyciskiem w galerii, z najnowszego wydania na GitHubie (ta sama paczka co do ręcznego pobrania); podmiana tylko zmienionych plików, z kopią, i ponowne uruchomienie programu (wersja 1.10) |
 | Skiny mobów | model rozpoznaje program albo wybiera osoba; tekstury 2:1 zapisane jako kwadrat; edytor bez osobnych narzędzi dla mobów (wersja 1.17) |
 | Moby z innych modów | na razie płaski obrazek w galerii; model zapisany taki, jaki jest |
+| Raporty z sesji | w tym programie, a nie w osobnym; na razie tylko dla właściciela i tylko z sesji, które prowadzi; jeden raport na raz (wersja 1.18) |
+| Wysyłanie raportu | kopiowanie na zwykły kanał; webhook opcjonalny, gdyby kiedyś powstał |
+| Szkic pisany sam po sesji | domyślnie wyłączony, bo wysyła zapis sesji do Google bez kliknięcia |
 
 **Otwarte** (program jest zbudowany według rekomendacji; każdą można jeszcze zmienić)
 
 | # | Pytanie | Przyjęte |
 |---|---|---|
+| Q6 | Zakładka „Sesje” dla innych prowadzących? Regulamin Google wymaga płatnego planu, gdy program udostępnia się innym w EOG | **później:** każdy może włączyć zakładkę w `.env`, a opis zrobić przez „Kopiuj polecenie”; pisanie z AI u innych po decyzji o płatnym planie |
 | Q5 | Poprawianie modelu skinów, które już są w repo (np. zły wynik zgadywania)? Pliku zmienić nie wolno, ale mógłby to zrobić osobny znacznik, np. `skins/.model/<id>-<n>.json` | **później:** na razie strona skina pokazuje go na innym modelu („Pokaż na modelu”), a nowy skin z poprawionym modelem da się dodać z edytora |
 | Q4 | Domyślny styl linku: `raw` (~103 znaki) czy niezniszczalny `commit` (~139)? | **rozstrzygnięte (2026-12-16):** `commit`, bo podmiana pliku w repo nie zmienia wtedy skinów NPC. Faza 0 sprawdzi jeszcze, czy pole w CustomNPC przyjmuje 139 znaków; jeśli nie, `LINK_STYLE=raw` |
 
