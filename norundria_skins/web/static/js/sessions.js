@@ -3,7 +3,7 @@
 import { get } from "./api.js";
 import { openSessionSettings } from "./session-settings.js";
 import { STATES, dayLabel, hours, lasted, namesLabel } from "./session-text.js";
-import { h, plural } from "./ui.js";
+import { afterClick, h, plural } from "./ui.js";
 
 const POLL_MS = 400;
 const MORE = 20;
@@ -80,6 +80,7 @@ export async function sessionsView(root) {
     const current = ++asked;
     try {
       const fresh = await get(sessionsPath());
+      await afterClick();
       if (current !== asked || fresh.reading) return;
       data = fresh;
       problem.hidden = true;

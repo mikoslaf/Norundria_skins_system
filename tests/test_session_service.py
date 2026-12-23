@@ -275,13 +275,21 @@ def test_joining_two_evenings_keeps_everything_written(tmp_path, sessions):
     assert ids(sessions.overview()) == ["20260509", "20260508", "20260501"]
 
 
+def test_joining_keeps_notes_written_before_the_description(sessions):
+    sessions.change("20260509-200020", notes="Więcej o Mirze")
+    assert sessions.detail(sessions.join(NAME, "20260509-200020"))["notes"] == "Więcej o Mirze"
+
+
 def test_report_stays_when_the_logs_are_gone(tmp_path, logs, sessions):
+    sessions.change("20260501-200020", title="Próba")
+    sessions.hide("20260501-200020", True)
     sessions.change(NAME, title="Napad", summary="Opis.")
     for path in logs.iterdir():
         path.unlink()
     left = make(tmp_path)
     listed = left.overview()
     assert listed["sessions"] == [] and [(row["title"], row["state"]) for row in listed["lost"]] == [("Napad", "draft")]
+    assert [row["title"] for row in left.overview(everything=True)["lost"]] == ["Napad", "Próba"]  # także ukryty
     page = left.detail(NAME)
     assert page["lost"] and [person["name"] for person in page["players"]] == ["Baldrik Miedziobrody", "Mira"]
     assert left.change(NAME, summary="Poprawiony.")["parts"][0].endswith("**Opis akcji:**\nPoprawiony.")
@@ -302,7 +310,8 @@ def test_writing_one_session(sessions):
     FakeGemini.answers = [described(rewards=("Mira zgubiła łuk", "3 punkty dla każdego"))]
     FakeGemini.hold = threading.Event()
     assert sessions.write(NAME)["state"] == "working"
-    with pytest.raises(Busy):  # naraz powstaje jeden opis
+    assert sessions.write(NAME)["session"] == NAME  # drugie kliknięcie, np. w innej karcie, nie zaczyna od nowa
+    with pytest.raises(Busy, match="innej sesji"):  # naraz powstaje jeden opis
         sessions.write("20260501-200020")
     FakeGemini.hold.set()
     assert wait(sessions)["state"] == "done"
@@ -415,6 +424,14 @@ def test_sending_to_discord(sessions, monkeypatch):
     page = sessions.send(NAME)  # druga próba wysyła tylko to, czego brakuje
     assert starts == [0, 1] and [part for _, part in sent] == page["parts"] and page["done"]["how"] == "discord"
     assert {address for address, _ in sent} == {WEBHOOK}
+
+
+def test_report_corrected_while_it_was_being_sent(sessions, monkeypatch):
+    monkeypatch.setattr(discord, "check", lambda address: "Raporty")
+    monkeypatch.setattr(discord, "send", lambda address, parts, done=0: sessions.change(NAME, summary="Poprawiony."))
+    sessions.change_settings(webhook=WEBHOOK)
+    sessions.change(NAME, summary="Opis.")
+    assert sessions.send(NAME)["done"] == {"at": "2026-05-20T12:00:00.000", "how": "discord", "changed": True}
 
 
 # ---------------------------------------------------------------- ustawienia

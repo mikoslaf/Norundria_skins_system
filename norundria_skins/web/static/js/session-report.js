@@ -8,7 +8,7 @@ import {
   STATES, dayLabel, hours, lasted, lengthLabel, namesLabel, nearest, previewParts, talkLabel, withRow,
 } from "./session-text.js";
 import { whenRead } from "./sessions.js";
-import { copyText, formatDate, h, toast } from "./ui.js";
+import { afterClick, copyText, formatDate, h, toast } from "./ui.js";
 
 const SAVE_MS = 600;
 const RETRY_MS = 5000;
@@ -68,6 +68,7 @@ export async function reportView(root, id) {
       if (!closed && (!error.status || error.status >= 500)) timer = setTimeout(autosave, RETRY_MS);
       throw error;
     }
+    await afterClick();
     tell("Zapisane");
     show(fresh);
   }
@@ -76,7 +77,9 @@ export async function reportView(root, id) {
   function act(step) {
     const result = queue.then(async () => {
       await save();
-      return step();
+      const answer = await step();
+      await afterClick(); // po odpowiedzi strona się przerysuje
+      return answer;
     });
     queue = result.catch(() => {});
     return result;
@@ -101,10 +104,10 @@ export async function reportView(root, id) {
     changed(name);
   }
 
-  /** Wartości z programu do pól. Pola, w którym ktoś właśnie pisze, nie rusza (chyba że everything). */
-  function fill(everything = false) {
+  /** Wartości z programu do pól. Pola, w którym ktoś właśnie pisze, nie rusza: dostanie je po wyjściu z niego. */
+  function fill() {
     for (const [name, field] of Object.entries(fields)) {
-      if (dirty.has(name) || (everything !== true && document.activeElement === field)) continue;
+      if (dirty.has(name) || (document.activeElement === field && !field.disabled)) continue;
       if (field.value !== stored(name)) field.value = stored(name);
       grow(field);
     }
@@ -203,7 +206,7 @@ export async function reportView(root, id) {
   const titleIdea = h("p", { class: "small idea", hidden: true });
   const rewardsReset = h("button", { type: "button", class: "link", onclick: () => run(async () => {
     dirty.delete("rewards");
-    show(await act(() => postJson(path(), { automatic_rewards: true })), { everything: true });
+    show(await act(() => postJson(path(), { automatic_rewards: true })));
   }) }, "Przywróć automatyczne");
   const rewardsNote = h("p", { class: "muted small", hidden: true }, "W logu cudzej sesji nie widać przyznanych punktów ani "
     + "przedmiotów innych graczy.");
@@ -235,7 +238,7 @@ export async function reportView(root, id) {
   const promptButton = h("button", { type: "button", onclick: copyPrompt,
     title: "Tekst do wklejenia w dowolnym czacie z AI, np. gdy nie masz klucza" }, "Kopiuj polecenie");
   const restoreButton = h("button", { type: "button", class: "link", onclick: () => run(async () => {
-    show(await act(() => postJson(path("/restore"))), { everything: true });
+    show(await act(() => postJson(path("/restore"))));
     toast("Zamienione na poprzedni opis");
   }) }, "Przywróć poprzedni opis");
   const writeState = h("p", { class: "small", role: "status", hidden: true });
@@ -292,7 +295,7 @@ export async function reportView(root, id) {
       }
       if (!closed && job?.session === view.id && job.state === "done") {
         await run(async () => {
-          show(await act(() => get(path())), { everything: true });
+          show(await act(() => get(path())));
           toast("Opis gotowy. Przeczytaj go i popraw, co trzeba.");
         });
       }
@@ -322,7 +325,7 @@ export async function reportView(root, id) {
       const fresh = await act(() => postJson(path("/answer"), { text }));
       pasted.value = "";
       pasteBox.hidden = true;
-      show(fresh, { everything: true });
+      show(fresh);
       toast("Opis wstawiony do raportu");
     });
   }
@@ -365,7 +368,7 @@ export async function reportView(root, id) {
       return undefined;
     }
     joining = false;
-    return get(path()).then((fresh) => show(fresh, { everything: true }));
+    return get(path()).then(show);
   }
 
   const cut = (at, keep, message) => run(async () => {
@@ -415,6 +418,7 @@ export async function reportView(root, id) {
 
   const copy = (index) => run(async () => {
     await act(() => {});
+    if (index >= view.parts.length) return; // raport właśnie się skrócił i tej części już nie ma
     if (!(await copyText(view.parts[index]))) {
       tab = "preview";
       showTab();
@@ -485,11 +489,11 @@ export async function reportView(root, id) {
       : "Ta sesja jeszcze trwa. Nowe linie dojdą same, a raport najlepiej dokończyć po sesji.";
   }
 
-  function show(changes = {}, { everything = false } = {}) {
+  function show(changes) {
     if (closed) return;
     view = { ...view, ...changes, ...(dirty.has("suggested") ? { suggested: view.suggested } : {}) };
     showHead();
-    fill(everything);
+    fill();
     showPeople();
     showIdeas();
     showWriting();
@@ -529,11 +533,16 @@ export async function reportView(root, id) {
     h("section", { class: "panel report-side" }, tabs, logHint, log.element, preview)));
 
   showTab();
-  show(view, { everything: true });
+  show(view);
   if (job?.state === "failed" && view.summary) job = null; // stary błąd: opis już jest
   watch();
 
-  const comeBack = () => { if (view.live) run(async () => show(await act(() => get(path())))); }; // powrót z trwającej gry
+  // Powrót do karty, np. z gry: rozmowa mogła się wydłużyć, a program mógł w tym czasie sam zacząć pisać szkic.
+  const comeBack = () => act(() => Promise.all([get(path()), get("/api/sessions/job")])).then(([fresh, now]) => {
+    if (now.job?.session === view.id && now.job.state === "working") job = now.job;
+    show(fresh);
+    watch();
+  }).catch(() => {}); // kłopot z zapisem widać obok przycisków
   const lastSave = () => {
     if (!dirty.size) return;
     postJson(path(), typed([...dirty]), { keepalive: true }).catch(() => {});

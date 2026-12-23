@@ -14,6 +14,20 @@ export function h(tag, props = {}, ...children) {
   return node;
 }
 
+let pressed = 0; // kiedy wciśnięto przycisk myszy; 0: nikt go nie trzyma
+globalThis.addEventListener?.("pointerdown", () => { pressed = Date.now(); }, true);
+for (const end of ["pointerup", "pointercancel"]) {
+  globalThis.addEventListener?.(end, () => setTimeout(() => { pressed = 0; }), true); // „click” przychodzi tuż po nim
+}
+
+/**
+ * Czeka, aż skończy się trwające kliknięcie (najwyżej sekundę). Potrzebne, gdy strona zaraz przerysuje się sama, np. po
+ * autozapisie albo powrocie do karty: przycisk podmieniony między wciśnięciem a puszczeniem myszy zgubiłby kliknięcie.
+ */
+export async function afterClick() {
+  while (Date.now() - pressed < 1000) await new Promise((resolve) => setTimeout(resolve, 20));
+}
+
 let toastTimer;
 export function toast(message, isError = false, seconds = isError ? 6 : 2.5) {
   const box = document.getElementById("toast");

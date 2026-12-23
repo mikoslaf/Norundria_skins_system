@@ -238,8 +238,8 @@ class Sessions:
         rows = [{**self._row(session, saved, now), "mine": session.mine,
                  "players": [person.name for person in self._draft(index, session, reports).players]}
                 for session, saved in chosen[:limit]]
-        lost = [saved for name, saved in reports.items()
-                if saved.started and saved.saved and index.find(name) is None]
+        lost = [saved for name, saved in reports.items() if saved.started and saved.saved
+                and (everything or not saved.hidden) and index.find(name) is None]
         return {"reading": None, "sessions": rows, "total": len(chosen), "found": bool(index.sessions),
                 "lost": [self._lost_row(saved) for saved in reversed(lost)], "accounts": sorted(self.logs.accounts())}
 
@@ -499,7 +499,7 @@ class Sessions:
             self.store.save_borders(borders)
             fresh = self._index()
             whole = self._known(fresh, first.id)
-            if left.report.started or right.report.started:
+            if any(one.report.started or one.report.notes for one in (left, right)):
                 merged = _merged(left, right)
                 for source in {left.source, right.source} - {whole.id}:
                     self.store.remove(source)
@@ -523,8 +523,10 @@ class Sessions:
         return ai.for_clipboard(self._material(index, draft, self.store.preferences()))
 
     def write(self, session: str) -> dict:
-        """Zaczyna pisanie opisu tej jednej sesji w tle."""
-        self._start_writing(session)
+        """Zaczyna pisanie opisu tej jednej sesji w tle. Jeśli już trwa (np. szkic po sesji), nie zaczyna drugiego."""
+        job = self.job()
+        if job is None or (job["session"], job["state"]) != (session, "working"):
+            self._start_writing(session)
         return self.job()
 
     def _start_writing(self, session: str) -> threading.Thread:
@@ -594,17 +596,18 @@ class Sessions:
         """Narrator skopiował raport, żeby wkleić go na Discorda: raport jest gotowy."""
         return self._finished(session, "copy")
 
-    def _finished(self, session: str, how: str) -> dict:
+    def _finished(self, session: str, how: str, sent: str = "") -> dict:
+        """sent: skrót wysłanego tekstu. W trakcie wysyłania ktoś mógł poprawić raport w drugiej karcie."""
         with self._lock:
             try:
                 index, draft = self._open(session)
             except Missing:
                 self._lost(session)  # sprawdza, czy jest taki raport
                 saved = self.store.reports()[session]
-                done = {"at": _iso(self._clock()), "how": how, "text": _digest(self._lost_text(saved))}
+                done = {"at": _iso(self._clock()), "how": how, "text": sent or _digest(self._lost_text(saved))}
                 self.store.save(replace(saved, done=done))
                 return self._lost(session)
-            done = {"at": _iso(self._clock()), "how": how, "text": _digest(draft.text())}
+            done = {"at": _iso(self._clock()), "how": how, "text": sent or _digest(draft.text())}
             return self._changed(index, draft, replace(draft.report, done=done, sending={}))
 
     def send(self, session: str) -> dict:
@@ -630,7 +633,7 @@ class Sessions:
             raise
         finally:
             self._sending = False
-        return self._finished(session, "discord")
+        return self._finished(session, "discord", _digest(text))
 
     # ---------------------------------------------------------------- ustawienia
 

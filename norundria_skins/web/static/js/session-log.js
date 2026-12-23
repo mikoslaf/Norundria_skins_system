@@ -23,6 +23,7 @@ function content(line) {
 export function conversation({ onStart, onEnd, onSplit }) {
   const list = h("div", { class: "lines", tabIndex: 0, role: "region", "aria-label": "Zapis rozmowy", onclick: pick });
   let lines = [];
+  let shown = "";
   let editable = false;
   let chosen = null; // { row, tools }
 
@@ -46,6 +47,7 @@ export function conversation({ onStart, onEnd, onSplit }) {
       can.end && h("button", { type: "button", onclick: () => onEnd(lines[index].at) }, "Zakończ raport na tej linii"));
     row.classList.add("chosen");
     row.after(tools);
+    tools.scrollIntoView({ block: "nearest" }); // pod ostatnią widoczną linią byłyby poza okienkiem
     chosen = { row, tools };
   }
 
@@ -64,6 +66,9 @@ export function conversation({ onStart, onEnd, onSplit }) {
   return {
     element: list,
     show(fresh, canCut) {
+      const now = JSON.stringify(fresh);
+      if (now === shown) return; // te same linie: rozwinięta zostaje rozwinięta
+      shown = now;
       const place = list.scrollTop;
       lines = fresh;
       editable = canCut;
