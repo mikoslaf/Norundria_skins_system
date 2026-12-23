@@ -331,7 +331,7 @@ progress.bar { width: 100%; height: 14px; accent-color: var(--accent); }
 .session-settings details.firm > div { margin-top: 6px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; }
 .session-settings details.firm > div > p:last-child { margin: 0; }
 .session-settings .key { font-size: 14px; }
-.session-settings .ok + .link { margin-left: 6px; }
+.session-settings p > .ok + .link { margin-left: 6px; }
 .session-settings :is(.key, .firm) + div { margin-top: 14px; }
 textarea { font: inherit; color: var(--text); background: var(--panel-2); border: 1px solid var(--line); border-radius: 6px; padding: 7px 12px; width: 100%; resize: vertical; }
 textarea:disabled { opacity: .6; }
