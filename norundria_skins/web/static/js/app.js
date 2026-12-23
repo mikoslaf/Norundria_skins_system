@@ -12,6 +12,7 @@ import { sessionsView } from "./sessions.js";
 import { setupView } from "./setup.js";
 import { toolsView } from "./tools.js";
 import { h, webUrl } from "./ui.js";
+import { writingView } from "./writing.js";
 
 const view = document.getElementById("view");
 const nav = document.querySelector(".top nav");
@@ -38,6 +39,7 @@ const routes = [
   [/^#\/tools$/, "tools", (root) => toolsView(root, status, refreshStatus)],
   [/^#\/sessions$/, "sessions", (root) => sessionsView(root)],
   [/^#\/sessions\/(\d{8}-\d{6})$/, "sessions", (root, id) => reportView(root, id)],
+  [/^#\/write$/, "write", (root) => writingView(root)],
   [/^#\/help(?:\/([a-z0-9-]+))?$/, "help", (root, topic) => guideView(root, topic, status)],
   [/^/, "gallery", (root) => galleryView(root)],
 ];
@@ -89,6 +91,7 @@ async function loadStatus() {
   }
   quitButton.hidden = !status.can_quit;
   document.querySelector('[data-nav="sessions"]').hidden = !status.sessions; // na razie tylko u właściciela
+  document.querySelector('[data-nav="write"]').hidden = !status.writing; // tylko u właściciela
   showAlerts();
   return (status.locked || "") !== before;
 }

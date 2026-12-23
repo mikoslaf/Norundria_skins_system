@@ -229,11 +229,13 @@ class Names:
         spelled: dict[str, Counter[str]] = defaultdict(Counter)
         voices: dict[str, Counter[str]] = defaultdict(Counter)  # postać → nicki, z których mówiła
         self._played: dict[str, list[tuple[datetime, str]]] = defaultdict(list)
+        self._heard: dict[str, str] = {}  # postać → imię tak, jak napisała je gra
         for event in timeline:
             if event.kind in ("me", "do") and " " in event.who:
                 spelled[key(event.who)][event.who.replace("_", " ")] += 1
             elif event.kind == "say" and key(event.who) != MASKED:
                 mine = event.nick in own
+                self._heard[key(event.who)] = event.who
                 voices[key(event.who)]["" if mine else event.nick] += 1
                 if not mine:
                     self._played[event.nick.casefold()].append((event.at, event.who))
@@ -242,6 +244,10 @@ class Names:
 
     def display(self, name: str) -> str:
         return self._spelling.get(key(name)) or _readable(name)
+
+    def everyone(self) -> set[str]:
+        """Imiona wszystkich postaci, które się kiedyś odezwały."""
+        return {self.display(name) for name in self._heard.values()}
 
     def player_of(self, name: str) -> str:
         """Nick gracza, który mówi tą postacią. Pusty, gdy to postać narratora albo nigdy się nie odezwała."""

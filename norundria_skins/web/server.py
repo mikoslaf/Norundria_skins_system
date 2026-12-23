@@ -25,14 +25,14 @@ from starlette.concurrency import run_in_threadpool
 
 from .. import __version__, account, factions, history, imaging, integrity, mobs, updates, wizard
 from ..app import (LOCKS, App, forget_account, key_status, lock_reason, log_error, reload_account, save_account,
-                   sessions_on)
+                   sessions_on, writing_on)
 from ..catalog import Skin, repo_owner
 from ..config import LINK_STYLES
 from ..drafts import Draft, DraftError, Drafts
 from ..github_store import GitHubError
 from ..naming import github_page
 from ..uploader import NO_KEY, Result, UnusualSize, UploadError, own_entity
-from . import migration, repair, security, session_routes, thumbnails
+from . import migration, repair, security, session_routes, thumbnails, writing_routes
 
 APP_ID = "norundria-skins"
 STATIC = Path(__file__).parent / "static"
@@ -299,7 +299,7 @@ def create_app(app: App) -> FastAPI:
             "key": key, "nick": nick, "folder": settings.skin_folder, "link_style": settings.link_style,
             "problems": problems, "damaged": integrity.damaged(app.store, registry), "update": update,
             "offer_shortcuts": shortcuts, "storage": storage, "can_quit": app.quit is not None,
-            "sessions": sessions_on(app),
+            "sessions": sessions_on(app), "writing": writing_on(app),
         }
 
     @api.post("/api/quit")
@@ -666,4 +666,5 @@ def create_app(app: App) -> FastAPI:
         return {"colours": faction_colours.save([colour.model_dump() for colour in body.colours])}
 
     session_routes.add(api, app)
+    writing_routes.add(api, app)
     return api

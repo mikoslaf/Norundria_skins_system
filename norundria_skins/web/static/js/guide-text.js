@@ -3,7 +3,7 @@
 //
 // Znaczniki w tekście: **pogrubienie**, [[Ctrl+V]] klawisz, `:g` polecenie, [Narzędzia](#/tools) link w programie.
 // Bloki: napis (akapit), { steps } (kroki po kolei), { list }, { pairs: [[co, opis]] }, { note } (wskazówka).
-// Dział z polem only: "sessions" widać tylko wtedy, gdy program ma włączoną tę zakładkę (status z serwera).
+// Dział z polem only ("sessions" albo "writing") widać tylko wtedy, gdy program ma włączoną tę zakładkę (status z serwera).
 
 export const ESSENTIALS = [
   "Program daje skinom **stałe linki**, które wklejasz NPC w CustomNPC. Taki link nigdy nie wygasa.",
@@ -286,6 +286,29 @@ export const GUIDE = [
           { note: "Klucze AI i adres webhooka są zaszyfrowane na tym komputerze. Adresu webhooka nikomu nie podawaj: kto go zna, może pisać na kanale." },
         ],
       },
+    ],
+  },
+  {
+    id: "pisanie",
+    only: "writing",
+    title: "Pisanie: tekst na czat bez literówek",
+    hint: "Miejsce na kwestie i narrację, zanim wkleisz je do gry.",
+    body: [
+      { steps: [
+        "Otwórz zakładkę [Pisanie](#/write) i pisz. Błędne słowa podkreślają się po spacji albo po krótkiej przerwie.",
+        "Kliknij podkreślone słowo i wybierz poprawne. Z klawiatury: [[Ctrl+Spacja]], a potem [[Enter]].",
+        "Zaznacz bloczek klawiszami [[Ctrl+A]], skopiuj [[Ctrl+C]] i wklej na czacie w grze [[Ctrl+V]]. Do następnego bloczka przechodzi [[Tab]].",
+        "**Wyczyść** opróżnia wszystkie bloczki naraz. Jeśli to pomyłka, [[Ctrl+Z]] przywraca tekst.",
+      ] },
+      { pairs: [
+        ["Długi tekst", "jeden bloczek to jedna wiadomość, do 256 znaków razem z komendą. Gdy brakuje miejsca, tekst sam przechodzi do następnego, a przerwana czynność dostaje gwiazdkę na końcu i na początku dalszego ciągu"],
+        ["Komenda, np. `/nar 25`", "wpisz ją na początku. Dalszy ciąg w następnym bloczku zaczyna się od tej samej komendy"],
+        ["[[Enter]]", "zaczyna nową wiadomość"],
+        ["Imiona postaci", "program zna je z logów gry, także w odmianie. Pisz je wielką literą"],
+        ["Dobre słowo jest podkreślone", "kliknij je i wybierz **Dodaj … do słownika**. Twój słownik jest pod bloczkami: kliknięcie słowa usuwa je z niego"],
+      ] },
+      "Tekst nigdzie się nie zapisuje i nie wychodzi z tego komputera. Znika, gdy odświeżysz albo zamkniesz stronę.",
+      { note: "Program sprawdza, czy słowo istnieje. Nie zauważy brakującego przecinka ani dobrego słowa użytego w złym miejscu." },
     ],
   },
   {

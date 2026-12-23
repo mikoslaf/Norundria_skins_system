@@ -412,3 +412,25 @@ body:has(.report .finish) #toast { bottom: 84px; }
   .report-side { position: static; max-height: 80vh; }
   .sessions .session { flex-wrap: wrap; }
 }
+
+/* Pisanie. Przezroczyste pole leży na „kartce” z tym samym tekstem: od niej ma wysokość, a na niej są podkreślenia błędów. */
+.writing { max-width: 780px; }
+.messages { display: grid; gap: 10px; }
+.messages .message { position: relative; display: grid; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); }
+.messages .message:focus-within { border-color: var(--accent); }
+.messages :is(.paper, textarea) { grid-area: 1 / 1; margin: 0; padding: 14px 16px 28px; border: 0; font: 17px/1.6 "Segoe UI", system-ui, sans-serif; white-space: pre-wrap; overflow-wrap: break-word; }
+.messages .paper { color: transparent; }
+.messages .message:only-child .paper { min-height: 124px; } /* trzy wiersze zachęty, zanim przybędzie bloczków */
+.messages textarea { background: none; resize: none; overflow: hidden; outline: 0; }
+.messages mark { background: none; color: inherit; text-decoration: underline wavy var(--danger); text-decoration-skip-ink: none; text-underline-offset: 3px; }
+.messages .count { position: absolute; right: 14px; bottom: 6px; color: var(--muted); font-size: 12px; pointer-events: none; }
+.hints { position: absolute; z-index: 4; min-width: 190px; padding: 4px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel-2); box-shadow: 0 8px 24px rgba(0, 0, 0, .5); }
+.hints button { display: block; width: 100%; white-space: nowrap; padding: 5px 12px; border: 0; background: none; text-align: left; }
+.hints button.chosen { background: var(--accent); color: var(--accent-text); }
+.hints button.apart { font-size: 13px; }
+.hints button.apart:not(:first-child) { margin-top: 9px; }
+.hints button.apart:not(:first-child)::before { content: ""; position: absolute; left: 4px; right: 4px; margin-top: -10px; border-top: 1px solid var(--line); }
+.hints p { margin: 4px 12px; font-size: 13px; }
+.writing .dictionary { margin-top: 16px; }
+.writing .dictionary summary { width: max-content; color: var(--accent); font-size: 13px; cursor: pointer; }
+.writing .dictionary p { margin: 8px 0; font-size: 13px; }
