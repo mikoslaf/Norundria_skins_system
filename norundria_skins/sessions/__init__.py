@@ -1,8 +1,8 @@
 """Raporty z sesji RP: sesje znalezione w logach gry, szkic raportu, opis od AI i Discord.
 
 logs     szybki odczyt logów gry (tylko to, co należy do fabuły)
-detect   składanie sesji z osi czasu, postacie, nagrody
-report   układ raportu na Discorda i tekst sesji dla AI
+detect   składanie sesji z osi czasu i postacie
+report   nagrody, zapis rozmowy dla AI i tekst raportu na Discorda
 ai       polecenie dla AI, zapytanie do Gemini i czytanie odpowiedzi
 discord  opcjonalny webhook kanału
 store    raporty i ustawienia na dysku
