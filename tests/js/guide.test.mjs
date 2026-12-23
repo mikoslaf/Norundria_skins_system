@@ -2,9 +2,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { ESSENTIALS, GUIDE, blockTexts, inlineParts } from "../../norundria_skins/web/static/js/guide-text.js";
+import { ESSENTIALS, GUIDE, blockTexts, inlineParts, visibleGroups } from "../../norundria_skins/web/static/js/guide-text.js";
 
-const PAGES = /^#\/(add|tools|help(\/[a-z0-9-]+)?)?$/; // strony, które ma program (app.js)
+const PAGES = /^#\/(add|tools|sessions|help(\/[a-z0-9-]+)?)?$/; // strony, które ma program (app.js)
 
 function allTexts() {
   const texts = [...ESSENTIALS];
@@ -39,6 +39,20 @@ test("poradnik: każdy dział i temat ma własny adres, tytuł i treść", () =>
   }
   assert.ok(ids.every((id) => /^[a-z0-9-]+$/.test(id)), ids.join(" "));
   assert.equal(new Set(ids).size, ids.length, "powtórzony adres tematu");
+});
+
+test("poradnik: dział o sesjach widać tylko z włączoną zakładką", () => {
+  const ids = (status) => visibleGroups(status).map((group) => group.id);
+  assert.ok(ids({ sessions: true }).includes("sesje"));
+  assert.equal(ids({ sessions: true }).length, GUIDE.length);
+  assert.ok(!ids({ sessions: false }).includes("sesje"));
+  assert.deepEqual(ids(), GUIDE.map((group) => group.id).filter((id) => id !== "sesje"));
+});
+
+test("poradnik: linki do sesji są tylko w dziale, który znika razem z zakładką", () => {
+  const texts = visibleGroups({}).flatMap((group) => [...(group.topics || []).flatMap((topic) => topic.body), ...(group.body || [])])
+    .flatMap(blockTexts);
+  for (const text of [...ESSENTIALS, ...texts]) assert.doesNotMatch(text, /#\/sessions/, text);
 });
 
 test("poradnik: znaczniki są domknięte, a linki prowadzą do stron programu", () => {

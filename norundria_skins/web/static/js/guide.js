@@ -1,6 +1,7 @@
 // Zakładka „Poradnik”: najważniejsze na górze, a pod spodem działy i tematy, które się rozwijają.
 // Adres #/help/<temat> od razu otwiera i pokazuje ten temat. Treść jest w guide-text.js.
-import { ESSENTIALS, GUIDE, inlineParts } from "./guide-text.js";
+// Dział z polem only widać tylko wtedy, gdy ta część programu jest włączona (np. „Sesje”).
+import { ESSENTIALS, inlineParts, visibleGroups } from "./guide-text.js";
 import { h } from "./ui.js";
 
 const TAGS = { strong: "strong", key: "kbd", code: "code" };
@@ -23,8 +24,8 @@ function block(item) {
 
 const body = (items) => h("div", { class: "body" }, items.map(block));
 
-export function guideView(root, wanted = "") {
-  const groups = GUIDE.map((group) => h("details", { class: "panel group", id: group.id },
+export function guideView(root, wanted = "", status = {}) {
+  const groups = visibleGroups(status).map((group) => h("details", { class: "panel group", id: group.id },
     h("summary", {}, h("span", { class: "title" }, group.title), h("span", { class: "hint" }, group.hint)),
     group.topics
       ? h("div", { class: "topics" }, group.topics.map((topic) => h("details", { class: "topic", id: topic.id },

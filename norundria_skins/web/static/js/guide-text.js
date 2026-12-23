@@ -3,6 +3,7 @@
 //
 // Znaczniki w tekście: **pogrubienie**, [[Ctrl+V]] klawisz, `:g` polecenie, [Narzędzia](#/tools) link w programie.
 // Bloki: napis (akapit), { steps } (kroki po kolei), { list }, { pairs: [[co, opis]] }, { note } (wskazówka).
+// Dział z polem only: "sessions" widać tylko wtedy, gdy program ma włączoną tę zakładkę (status z serwera).
 
 export const ESSENTIALS = [
   "Program daje skinom **stałe linki**, które wklejasz NPC w CustomNPC. Taki link nigdy nie wygasa.",
@@ -219,6 +220,72 @@ export const GUIDE = [
     ],
   },
   {
+    id: "sesje",
+    only: "sessions",
+    title: "Sesje: raport po sesji RP",
+    hint: "Program czyta logi gry i sam układa raport z sesji, którą prowadzisz.",
+    topics: [
+      {
+        id: "sesje-raport",
+        title: "Raport krok po kroku",
+        body: [
+          { steps: [
+            "Po sesji otwórz zakładkę [Sesje](#/sessions) i przy najnowszej kliknij **Zrób raport**.",
+            "Uczestnicy, NPC i nagrody są już wpisane z logów. Kliknij imię, żeby je poprawić albo przenieść, a **×** usuwa osobę z raportu.",
+            "Kliknij **Napisz opis z AI** albo napisz opis samodzielnie. Obok masz całą rozmowę, więc łatwo sprawdzisz, czy wszystko się zgadza.",
+            "Kliknij **Kopiuj raport** i wklej go na Discordzie klawiszami [[Ctrl+V]]. Pogrubienia pojawią się same.",
+          ] },
+          "Nie musisz pamiętać o tej stronie: gdy program działa w tle, kilka minut po zamknięciu gry pokaże powiadomienie, a jego kliknięcie otwiera raport. Jeśli gra zostaje włączona, powiadomienie przyjdzie 45 minut po ostatniej wypowiedzi.",
+          "Zmiany zapisują się same. Długi raport program dzieli na części, które mieszczą się w wiadomości na Discordzie: kopiuj je po kolei.",
+          { note: "Raport powstaje zawsze z jednej sesji, tej, którą otworzysz. Nic nie trafia na Discorda bez Twojego kliknięcia." },
+        ],
+      },
+      {
+        id: "sesje-ai",
+        title: "Opis pisany przez AI",
+        body: [
+          "Opis pisze Gemini, czyli AI od Google. Przy pierwszym kliknięciu **Napisz opis z AI** program pokaże, skąd wziąć darmowy klucz. Wklejasz go tylko raz.",
+          { list: [
+            "W polu **Uwagi dla AI** wpisz, co podkreślić albo pominąć, i kliknij **Napisz jeszcze raz**. Poprzedni opis wróci przyciskiem **Przywróć poprzedni opis**.",
+            "Pod nagrodami AI może podpowiedzieć przedmioty i straty, o których była mowa w rozmowie. Do raportu trafią dopiero po kliknięciu **Dodaj**.",
+            "Bez klucza też się da: **Kopiuj polecenie**, wklej je w dowolnym czacie z AI, a odpowiedź wklej z powrotem w raporcie.",
+          ] },
+          "Wypowiedzi w języku, którego Twoja postać nie zna, AI dostaje z dopiskiem, że nikt ich nie zrozumiał, więc nie zgaduje, co znaczyły.",
+          { note: "AI czasem coś pomyli. Zanim wyślesz raport, przeczytaj opis i popraw go w tym samym polu." },
+        ],
+      },
+      {
+        id: "sesje-granice",
+        title: "Sesja jest rozbita albo ma za dużo",
+        body: [
+          "Rozłączenie z serwera, ponowne włączenie gry i granie po północy niczego nie psują: program sam składa jedną sesję z kilku logów. Czasem jednak musisz mu pomóc:",
+          { pairs: [
+            ["Sesja miała długą przerwę albo dokończyliście ją innego dnia", "**Połącz z inną sesją** u góry raportu i **Połącz** przy właściwej"],
+            ["Na początku albo na końcu jest coś, co nie należy do sesji", "kliknij linię w rozmowie i wybierz **Zacznij raport od tej linii** albo **Zakończ raport na tej linii**"],
+            ["W jednym raporcie są dwie różne sesje", "przy przerwie w rozmowie kliknij **Rozdziel tutaj na dwie sesje**"],
+            ["To nie była sesja, tylko zwykła rozmowa", "**To nie sesja** ukrywa ją na liście"],
+          ] },
+          "Niczego nie tracisz: odcięta część staje się osobną sesją i możesz ją z powrotem połączyć, a ukryta wraca po zaznaczeniu **Pokaż też sesje, których nie prowadzę, i ukryte**.",
+        ],
+      },
+      {
+        id: "sesje-ustawienia",
+        title: "Discord, powiadomienia i inne ustawienia",
+        body: [
+          "Przycisk **Ustawienia** jest u góry zakładki [Sesje](#/sessions):",
+          { pairs: [
+            ["Po każdej sesji sam napisz szkic", "AI pisze opis od razu po sesji, więc z powiadomienia otwierasz gotowy szkic. Na Discorda nic nie trafia samo"],
+            ["Jak ma pisać?", "stałe uwagi dla AI, np. „krótkimi zdaniami”"],
+            ["Powiadomienia", "czy program ma dać znać, że sesja się skończyła"],
+            ["Webhook Discorda", "gdy kanał ma webhook, przy raporcie pojawi się przycisk **Wyślij na Discorda**"],
+            ["Nicki narratora", "inne konta Minecrafta, z których prowadzisz sesje"],
+          ] },
+          { note: "Klucz AI i adres webhooka są zaszyfrowane na tym komputerze. Adresu webhooka nikomu nie podawaj: kto go zna, może pisać na kanale." },
+        ],
+      },
+    ],
+  },
+  {
     id: "w-grze",
     title: "W grze: wklejanie linku u NPC",
     hint: "Co zrobić z linkiem w CustomNPC.",
@@ -257,6 +324,9 @@ export const GUIDE = [
     ],
   },
 ];
+
+/** Działy, które widać: te z polem only tylko wtedy, gdy ta część programu jest włączona. */
+export const visibleGroups = (status = {}) => GUIDE.filter((group) => !group.only || status[group.only]);
 
 const INLINE = /\*\*(.+?)\*\*|\[\[(.+?)\]\]|`([^`]+)`|\[([^\]]+)\]\((#[^)]*)\)/g;
 

@@ -28,8 +28,10 @@ const CLIENT = { "X-Requested-With": "norundria" };
 
 export const get = (path) => request(path);
 
-export const postJson = (path, body = {}) =>
-  request(path, { method: "POST", headers: { ...CLIENT, "Content-Type": "application/json" }, body: JSON.stringify(body) });
+/** keepalive: zapytanie przeżyje zamknięcie karty (tylko do 64 KB). */
+export const postJson = (path, body = {}, { keepalive = false } = {}) => request(path, {
+  method: "POST", headers: { ...CLIENT, "Content-Type": "application/json" }, body: JSON.stringify(body), keepalive,
+});
 
 export const postForm = (path, form) => request(path, { method: "POST", headers: CLIENT, body: form });
 

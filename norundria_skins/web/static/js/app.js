@@ -7,6 +7,8 @@ import { detailsView } from "./details.js";
 import { editorView } from "./editor.js";
 import { galleryView } from "./gallery.js";
 import { guideView } from "./guide.js";
+import { reportView } from "./session-report.js";
+import { sessionsView } from "./sessions.js";
 import { setupView } from "./setup.js";
 import { toolsView } from "./tools.js";
 import { h, webUrl } from "./ui.js";
@@ -34,7 +36,9 @@ const routes = [
   [/^#\/edit\/([0-9a-f]{12})$/, "gallery", (root, id) => editorView(root, id, status)],
   [/^#\/add$/, "add", (root) => { const taken = pending; pending = null; return addView(root, taken, status); }],
   [/^#\/tools$/, "tools", (root) => toolsView(root, status, refreshStatus)],
-  [/^#\/help(?:\/([a-z0-9-]+))?$/, "help", (root, topic) => guideView(root, topic)],
+  [/^#\/sessions$/, "sessions", (root) => sessionsView(root)],
+  [/^#\/sessions\/(\d{8}-\d{6})$/, "sessions", (root, id) => reportView(root, id)],
+  [/^#\/help(?:\/([a-z0-9-]+))?$/, "help", (root, topic) => guideView(root, topic, status)],
   [/^/, "gallery", (root) => galleryView(root)],
 ];
 const setupRoute = [/^/, "", (root) => setupView(root, status, refreshStatus)];
@@ -84,6 +88,7 @@ async function loadStatus() {
     status = { can_write: false, problems: [error.message], locked: before };
   }
   quitButton.hidden = !status.can_quit;
+  document.querySelector('[data-nav="sessions"]').hidden = !status.sessions; // na razie tylko u właściciela
   showAlerts();
   return (status.locked || "") !== before;
 }
