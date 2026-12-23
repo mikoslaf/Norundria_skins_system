@@ -375,7 +375,8 @@ export async function writingView(root) {
     h("p", { class: "muted small" }, spelling
       ? "Podkreślone słowo poprawisz kliknięciem albo Ctrl+Spacja. Enter zaczyna nową wiadomość."
       : "W tym Windows nie ma polskiego słownika, więc błędy podkreśla przeglądarka, a podpowiedzi są pod prawym "
-        + "przyciskiem myszy. Enter zaczyna nową wiadomość."),
+        + "przyciskiem myszy. Słownik dodasz w ustawieniach Windows: Czas i język → Język → Dodaj język → Polski. "
+        + "Enter zaczyna nową wiadomość."),
     dictionary));
   showWords(words);
   show();

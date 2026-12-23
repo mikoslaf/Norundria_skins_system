@@ -2,7 +2,7 @@
 
 Błędy znajduje i poprawki podpowiada korektor wbudowany w Windows (ISpellChecker). Działa bez internetu, więc pisany
 tekst nie opuszcza komputera. Program zna poza tym słowa, których Windows nie ma: dodane przez użytkownika
-(data/slownik.txt), imiona postaci z logów gry i kilka słów ze świata gry, wszystkie razem z odmianą.
+(data/slownik.txt), imiona postaci i częste nazwy z logów gry oraz kilka słów ze świata gry, wszystkie z odmianą.
 """
 
 import difflib
@@ -21,7 +21,7 @@ LANGUAGE = "pl-PL"
 FILE_NAME = "slownik.txt"
 MAX_WORD = 60
 MAX_HINTS = 5
-NAMES_AGE = 60  # co tyle sekund warto zajrzeć do logów po imiona nowych postaci
+NAMES_AGE = 60  # co tyle sekund warto zajrzeć do logów po nowe imiona i nazwy
 _LETTERS = r"[^\W\d_]"
 _WORD = re.compile(rf"{_LETTERS}+(?:[-'’]{_LETTERS}+)*")
 
@@ -195,7 +195,8 @@ def _like(word: str, text: str) -> str:
 
 
 class Spelling:
-    """Sprawdza słowa i pamięta własny słownik. names daje imiona z logów albo None, gdy logi się jeszcze czytają."""
+    """Sprawdza słowa i pamięta własny słownik. names daje imiona i nazwy z logów albo None, gdy logi się jeszcze
+    czytają."""
 
     def __init__(self, data_dir: Path, names: Callable[[], Iterable[str] | None] = tuple,
                  checker: Callable[[], Checker] = SystemChecker,

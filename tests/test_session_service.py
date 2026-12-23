@@ -136,13 +136,20 @@ def test_unreadable_logs_are_reported_and_can_be_retried(tmp_path):
     assert isinstance(errors[0], RuntimeError) and found.overview()["reading"]  # następne wejście próbuje od nowa
 
 
-def test_character_names_for_the_speller(tmp_path, logs):
+def test_names_of_characters_for_the_speller(tmp_path, logs):
     log = session_log("2026-05-08 20:00").say("Zamaskowany", "Zamaskowany13", "Kto idzie?").say("Wojbor", "Ola7", "Ja.")
     log.write(logs, "2026-05-08-1.log.gz")
     found = Sessions(tmp_path / "data", lambda: [logs])
-    assert found.character_names() is None  # logi dopiero się czytają
+    assert found.known_names() is None  # logi dopiero się czytają
     found._reader.join(5)
-    assert found.character_names() == {"Baldrik Miedziobrody", "Mira", "Kapitan Borys", "Wojbor"}  # bez maski
+    assert found.known_names() == {"Baldrik Miedziobrody", "Mira", "Kapitan Borys", "Wojbor"}  # bez maski
+
+
+def test_places_mentioned_often_for_the_speller(tmp_path, logs):
+    """Pięć razy w środku zdania. Rzadsze słowo może być literówką, a na początku zdania wielką literę ma każde."""
+    log = session_log("2026-05-08 20:00").say("Mira", "Tomek99", *["Jutro do Dolmarku, Grzmirogu! Ruszamy."] * 4)
+    log.chat("[LocalNar][Trakt prowadzi do Dolmarku.]").write(logs, "2026-05-08-1.log.gz")
+    assert make(tmp_path).known_names() == {"Baldrik Miedziobrody", "Mira", "Kapitan Borys", "Dolmarku"}
 
 
 def test_no_names_when_the_logs_cannot_be_read(tmp_path):
@@ -150,9 +157,9 @@ def test_no_names_when_the_logs_cannot_be_read(tmp_path):
         raise RuntimeError("awaria")
 
     found = Sessions(tmp_path / "data", folders)
-    assert found.character_names() is None
+    assert found.known_names() is None
     found._reader.join(5)
-    assert found.character_names() == set()
+    assert found.known_names() == set()
 
 
 def test_list_is_for_choosing_one_session(sessions):

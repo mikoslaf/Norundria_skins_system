@@ -7,6 +7,7 @@ Z tego poradnika dowiesz się, jak uruchomić program **Norundria Skins** i jak 
 - **Galeria w przeglądarce (główna część programu):** wszystkie skiny z podglądem 3D. Kopiujesz link jednym kliknięciem, dodajesz nowy skin albo klonujesz istniejący i go zmieniasz. Każdy skin dostaje **trwały link z GitHuba**, który wklejasz NPC w CustomNPC. Taki link nie wygasa i zawsze pokazuje ten sam obrazek. W **Narzędziach** hurtowo zamienisz też stare linki u NPC w świecie i w klonach oraz naprawisz klony, po których NPC znika (rozdział 7).
 - **Skrót klawiszowy:** kopiujesz adres obrazka w przeglądarce, naciskasz **Ctrl+Alt+V** i po 2 sekundach link z GitHuba jest w schowku. Bez przełączania okien.
 - **Konsola (czarne okno, dla chętnych):** wklejasz link i dostajesz link z GitHuba. Stare linki u NPC zamienia też polecenie `:migruj`.
+- **Pisanie na czat:** piszesz kwestie i narrację w przeglądarce, a program podkreśla błędy i dzieli tekst na wiadomości, które mieszczą się na czacie Minecrafta (rozdział 19).
 - **Raporty z sesji RP (dla osób, które prowadzą sesje):** program czyta logi gry i układa z nich raport do wklejenia na Discordzie (rozdział 18).
 
 > **Najważniejsza zasada: skinów nie da się usunąć ani podmienić.**
@@ -32,6 +33,7 @@ Z tego poradnika dowiesz się, jak uruchomić program **Norundria Skins** i jak 
 16. Słowniczek
 17. Dla administratora: jak przygotować klucz dostępu
 18. Raporty z sesji RP
+19. Pisanie na czat
 
 ---
 
@@ -360,6 +362,7 @@ W galerii możesz:
 - kliknąć skin, żeby zobaczyć go **w 3D** (rozdział 9);
 - **wkleić link** (**Ctrl+V**) w dowolnym miejscu strony albo **przeciągnąć plik PNG** na stronę, żeby dodać nowy skin (rozdział 10);
 - w **Narzędziach** zamienić stare linki u NPC w świecie i w klonach, naprawić znikające klony (rozdział 7), przejrzeć historię wysyłek (rozdział 13) i zaktualizować program jednym przyciskiem (rozdział 14);
+- w zakładce **Pisanie** napisać tekst na czat bez literówek (rozdział 19);
 - w zakładce **Sesje**, jeśli ją masz, zrobić raport z sesji RP (rozdział 18).
 
 Przy każdym skinie widać jego wymiary (**64×64**, **64×32** albo **HD**) i nick osoby, która go dodała. Skin moba ma pod nazwą znaczek z nazwą moba, np. **Świnia**. Wyszukiwarka znajduje skiny także po tej nazwie.
@@ -617,6 +620,7 @@ W obu sposobach Twój klucz i nick (plik `data\konto.bin`), ustawienia (plik `.e
 | Skin moba w grze wygląda na „rozsypany” | Sprawdź, czy NPC ma w grze ten sam model moba co skin w galerii (znaczek pod nazwą skina). Jeśli skin nie ma znaczka, a jego tekstura jest dwa razy szersza niż wyższa, dodaj go jeszcze raz i wybierz model moba z listy **Model** (rozdział 10). Program zapisze go jako kwadrat i da nowy link. |
 | Sesje: nie ma powiadomienia po sesji | Program musi działać w tle (ikonka przy zegarze). Powiadomienie przychodzi kilka minut po zamknięciu gry, a gdy gra zostaje włączona, 45 minut po ostatniej wypowiedzi. Raport zrobisz też bez niego, w zakładce **Sesje** (rozdział 18). |
 | Sesje: na liście nie ma mojej sesji | Zaznacz **Pokaż też sesje, których nie prowadzę, i ukryte**. Jeśli prowadzisz z innego konta Minecrafta, dopisz jego nick w **Ustawieniach** zakładki **Sesje**. Program widzi tylko logi gry z tego komputera. |
+| Pisanie: „W tym Windows nie ma polskiego słownika” | Dodaj w Windows język polski: **Ustawienia → Czas i język → Język** (w Windows 11: **Język i region**) **→ Dodaj język**, a potem uruchom program ponownie. Do tego czasu błędy podkreśla przeglądarka, a niektóre przeglądarki sprawdzają pisownię w internecie. |
 | Galeria pokazuje skin na złym modelu | Program źle rozpoznał model. Na stronie skina wybierz właściwy w **Pokaż na modelu** (rozdział 9). W grze liczy się tylko model ustawiony u NPC. |
 
 ---
@@ -641,7 +645,7 @@ W obu sposobach Twój klucz i nick (plik `data\konto.bin`), ustawienia (plik `.e
 | **Model klasyczny / smukły** | szerokość rąk postaci: 4 piksele (Steve) albo 3 piksele (Alex) |
 | **Model moba** | kształt NPC w CustomNPC, np. świnia albo pająk. Skin moba pasuje tylko do swojego modelu (rozdział 10) |
 | **Skin HD** | skin z większą liczbą pikseli niż 64×64, np. 128×128. W grze postać ma ten sam rozmiar, ale drobniejsze szczegóły |
-| **Log gry** | plik, w którym Minecraft sam zapisuje m.in. cały czat. Zakładka **Sesje** tylko go czyta (rozdział 18) |
+| **Log gry** | plik, w którym Minecraft sam zapisuje m.in. cały czat. Zakładki **Sesje** i **Pisanie** tylko go czytają (rozdziały 18 i 19) |
 | **Webhook** | adres, przez który program może wysłać wiadomość na kanał Discorda (rozdział 18) |
 | **Szkic** | niezapisane zmiany z edytora. Program zapisuje je sam na tym komputerze (folder `data\szkice`) |
 
@@ -765,3 +769,33 @@ Raporty i poprawki są w folderze `data\sesje`. Klucze AI, adres webhooka i usta
 Logów gry program nie zmienia i nie kopiuje. Gdy stare logi znikną z komputera, zaczęte i gotowe raporty zostają: znajdziesz je na dole listy sesji.
 
 > **Zanim włączysz tę zakładkę innym osobom:** regulamin Google wymaga płatnego planu Gemini, gdy program z niego korzystający udostępnia się innym w Unii Europejskiej. Bez klucza wszystko poza pisaniem opisu działa tak samo, a opis przygotuje **Kopiuj polecenie**.
+
+---
+
+## 19. Pisanie na czat
+
+Zakładka **Pisanie** w galerii to miejsce na kwestie i narrację, zanim wkleisz je do gry. Program podkreśla błędne polskie słowa, podpowiada poprawne i dzieli długi tekst na wiadomości, które mieszczą się na czacie.
+
+### Krok po kroku
+
+1. Otwórz w galerii zakładkę **Pisanie** i pisz. Czynności oddzielaj gwiazdkami jak w grze, np. `Dobrze. *kiwa głową* Ruszajmy.`
+2. Błędne słowo podkreśla się po spacji albo po krótkiej przerwie. Kliknij je i wybierz poprawne. Z klawiatury: **Ctrl+Spacja** otwiera podpowiedzi do ostatniego błędu przed kursorem, strzałki wybierają, a **Enter** wstawia.
+3. Naciśnij **Ctrl+A** i **Ctrl+C**, a w grze otwórz czat i wklej tekst klawiszami **Ctrl+V**. Gdy bloczków jest kilka, do następnego przechodzi **Tab**.
+4. **Wyczyść** opróżnia wszystkie bloczki naraz. Jeśli to pomyłka, **Ctrl+Z** przywraca tekst.
+
+### Bloczki
+
+Jeden bloczek to jedna wiadomość: najwyżej 256 znaków razem z komendą, bo tyle mieści czat. Licznik jest w rogu bloczka.
+
+- Gdy brakuje miejsca, tekst sam przechodzi do następnego bloczka i piszesz dalej.
+- Komendę, np. `/nar 25` albo `/me`, wpisz na początku. Dalszy ciąg w następnym bloczku zaczyna się od tej samej komendy.
+- Przerwana czynność dostaje gwiazdkę na końcu bloczka i na początku następnego.
+- **Enter** zaczyna nową wiadomość, a **Backspace** na początku bloczka dołącza go do poprzedniego.
+
+### Które słowa program zna
+
+- **Zwykłe polskie słowa:** sprawdza je korektor wbudowany w Windows. Program sprawdza, czy słowo istnieje, więc nie zauważy brakującego przecinka ani dobrego słowa użytego w złym miejscu.
+- **Imiona i nazwy:** imiona postaci i nazwy, które często padają w fabule, program bierze z logów gry na tym komputerze (tylko je czyta), także w odmianie. Pisz je wielką literą.
+- **Twój słownik:** dobre słowo, które jest podkreślone, kliknij i wybierz **Dodaj … do słownika**. Program zapamięta je razem z odmianą. Słownik jest pod bloczkami, a kliknięcie słowa usuwa je z niego.
+
+> **Tekst nigdzie się nie zapisuje i nie wychodzi z Twojego komputera.** Znika, gdy odświeżysz albo zamkniesz stronę. Na dysku zostają tylko słowa dodane do słownika (plik `data\slownik.txt`).

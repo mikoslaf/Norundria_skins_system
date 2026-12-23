@@ -1,18 +1,14 @@
 """API zakładki Pisanie: sprawdzanie pisowni i własny słownik. Tekst przychodzi tu tylko do sprawdzenia, po kawałku,
-i nigdzie nie zostaje. Trasy działają tylko tam, gdzie zakładka jest włączona."""
+i nigdzie nie zostaje."""
 
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, FastAPI
+from fastapi import APIRouter, FastAPI
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
-from ..app import App, writing_on
+from ..app import App
 from ..spelling import SpellingError, Unavailable
-
-
-class Disabled(Exception):
-    pass
 
 
 class Chunks(BaseModel):
@@ -24,24 +20,16 @@ class Word(BaseModel):
 
 
 def add(api: FastAPI, app: App) -> None:
-    @api.exception_handler(Disabled)
-    def disabled(_, __):
-        return JSONResponse({"error": "Zakładka Pisanie jest wyłączona."}, status_code=404)
-
     @api.exception_handler(SpellingError)
     def failure(_, exc):
         return JSONResponse({"error": str(exc)}, status_code=400)
 
-    def enabled() -> None:
-        if not writing_on(app):
-            raise Disabled
-
-    routes = APIRouter(prefix="/api/writing", dependencies=[Depends(enabled)])
+    routes = APIRouter(prefix="/api/writing")
     spelling = app.spelling
 
     @routes.get("")
     def start():
-        """Puste sprawdzenie przygotowuje korektor i zaczyna czytać imiona z logów, zanim padnie pierwsze słowo."""
+        """Puste sprawdzenie przygotowuje korektor i zaczyna czytać nazwy z logów, zanim padnie pierwsze słowo."""
         try:
             spelling.check(())
         except Unavailable:

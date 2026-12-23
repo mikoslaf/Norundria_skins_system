@@ -414,7 +414,7 @@ body:has(.report .finish) #toast { bottom: 84px; }
 }
 
 /* Pisanie. Przezroczyste pole leży na „kartce” z tym samym tekstem: od niej ma wysokość, a na niej są podkreślenia błędów. */
-.writing { max-width: 780px; }
+.writing { max-width: 780px; margin: 0 auto; }
 .messages { display: grid; gap: 10px; }
 .messages .message { position: relative; display: grid; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); }
 .messages .message:focus-within { border-color: var(--accent); }

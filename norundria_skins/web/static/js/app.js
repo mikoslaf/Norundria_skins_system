@@ -91,7 +91,6 @@ async function loadStatus() {
   }
   quitButton.hidden = !status.can_quit;
   document.querySelector('[data-nav="sessions"]').hidden = !status.sessions; // na razie tylko u właściciela
-  document.querySelector('[data-nav="write"]').hidden = !status.writing; // tylko u właściciela
   showAlerts();
   return (status.locked || "") !== before;
 }

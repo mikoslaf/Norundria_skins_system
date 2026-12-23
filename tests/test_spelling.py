@@ -3,14 +3,13 @@
 import re
 import subprocess
 import sys
-from dataclasses import replace
 from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
 
 from norundria_skins import account
-from norundria_skins.app import App, build_app, writing_on
+from norundria_skins.app import App, build_app
 from norundria_skins.sessions.service import Sessions
 from norundria_skins.spelling import MAX_HINTS, NAMES_AGE, Mistake, Spelling, SpellingError, SystemChecker, Unavailable, Words
 from norundria_skins.web.server import create_app
@@ -220,8 +219,6 @@ def test_windows_speller_in_many_threads_until_the_program_ends(tmp_path):
 
 @pytest.fixture
 def app(settings, store, uploader, tmp_path):
-    settings = replace(settings, repo="Wlasciciel/skiny")
-    uploader.settings = replace(settings, uploader_name="wlasciciel")
     return App(settings, store, uploader.catalog, uploader,
                spelling=make(tmp_path, "witaj", {"wtaj": "witaj"}, lambda: ["Baldrik"]))
 
@@ -233,7 +230,6 @@ def browser(app) -> TestClient:
 
 def test_checking_from_the_page(app):
     web = browser(app)
-    assert web.get("/api/status").json()["writing"] is True
     assert web.get("/api/writing").json() == {"spelling": True, "words": []}
     assert web.post("/api/writing/check", json={"chunks": ["Wtaj", "wtaj,", "Baldriku!"]}).json() == {
         "mistakes": [[{"at": 0, "length": 4, "hints": []}], [{"at": 0, "length": 4, "hints": ["witaj"]}], []],
@@ -250,20 +246,13 @@ def test_checking_from_the_page(app):
     assert [path.name for path in app.spelling.path.parent.iterdir()] == ["slownik.txt"]  # tekst nigdzie nie zostaje
 
 
-def test_only_the_owner_has_the_tab(app):
-    for nick, shown in (("WLASCICIEL", True), ("", False), ("Kasia", False)):
-        app.uploader.settings = replace(app.uploader.settings, uploader_name=nick)
-        assert writing_on(app) is shown
-    web = browser(app)
-    assert web.get("/api/status").json()["writing"] is False
-    for answer in (web.get("/api/writing"), web.post("/api/writing/check", json={"chunks": ["wtaj"]}),
-                   web.post("/api/writing/words", json={"word": "wtaj"}),
-                   web.post("/api/writing/words/remove", json={"word": "wtaj"})):
-        assert answer.status_code == 404 and "Pisanie jest wyłączona" in answer.json()["error"]
-    app.uploader.settings = replace(app.uploader.settings, uploader_name="wlasciciel")
-    assert not writing_on(replace(app, spelling=None))
+def test_nothing_works_without_the_key(app):
     app.store.can_write = False
-    assert browser(app).get("/api/writing").status_code == 403
+    web = browser(app)
+    for answer in (web.get("/api/writing"), web.post("/api/writing/check", json={"chunks": ["wtaj"]}),
+                   web.post("/api/writing/words", json={"word": "wtaj"})):
+        assert answer.status_code == 403
+    assert app.spelling.words() == []
 
 
 def test_computer_without_the_polish_speller(app, tmp_path):
@@ -279,6 +268,6 @@ def test_computer_without_the_polish_speller(app, tmp_path):
 
 def test_program_takes_names_from_its_own_logs(tmp_path, monkeypatch):
     monkeypatch.setattr(account, "default_path", lambda data_dir: data_dir / "konto.bin")
-    monkeypatch.setattr(Sessions, "character_names", lambda self: {"Baldrik"})
+    monkeypatch.setattr(Sessions, "known_names", lambda self: {"Baldrik"})
     spelling = build_app(tmp_path).spelling
     assert spelling.path == tmp_path / "data" / "slownik.txt" and spelling._find_names() == {"Baldrik"}

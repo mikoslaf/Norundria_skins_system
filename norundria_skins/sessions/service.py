@@ -182,10 +182,11 @@ class Sessions:
             self._indexes[id(logs)] = (mark, index)
             return index
 
-    def character_names(self) -> set[str] | None:
-        """Imiona postaci ze wszystkich logów, dla korektora pisowni. None, gdy logi dopiero się czytają."""
+    def known_names(self) -> set[str] | None:
+        """Imiona postaci i częste nazwy z logów, dla korektora pisowni. None, gdy logi dopiero się czytają."""
         try:
-            return None if self.reading() else self._index().names.everyone()
+            return None if self.reading() else (self._index().names.everyone()
+                                                | detect.proper_names(self.logs.timeline()))
         except SessionError:
             return set()
 

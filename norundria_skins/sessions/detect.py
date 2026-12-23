@@ -22,6 +22,8 @@ PAUSE = timedelta(minutes=45)  # dzieli tylko dwie wyraźnie różne sesje
 RETURN = timedelta(minutes=75)  # łączy tylko wtedy, gdy wróciły te same osoby
 AFTER = timedelta(minutes=40)  # punkty i przedmioty bywają rozdawane już po ostatniej wypowiedzi
 MIN_LINES = 25  # krótsze rozmowy nie są sesjami (powitania, próby, pojedyncze zdania)
+NAME_USES = 5  # tyle razy musi paść nazwa miejsca, żeby nie była czyjąś literówką
+_PROPER = re.compile(r"(?<=[a-ząćęłńóśźż,] )[A-ZĄĆĘŁŃÓŚŹŻ][a-ząćęłńóśźż]{2,}")  # z wielkiej litery w środku zdania
 
 MASKED = "zamaskowany"
 PLAYER, NPC = "player", "npc"
@@ -220,6 +222,12 @@ def _readable(name: str) -> str:
 def _unnumbered(name: str) -> str:
     """„Wartownik_2” → „Wartownik”."""
     return re.sub(r"(?<=\D)[\s_]*\d+$", "", name).rstrip("_ ") or name
+
+
+def proper_names(timeline: Iterable[Event]) -> set[str]:
+    """Nazwy własne, które często padają w fabule, np. nazwy miejsc."""
+    uses = Counter(word for event in timeline if event.kind in STORY for word in _PROPER.findall(event.text))
+    return {word for word, times in uses.items() if times >= NAME_USES}
 
 
 class Names:

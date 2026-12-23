@@ -41,20 +41,18 @@ test("poradnik: każdy dział i temat ma własny adres, tytuł i treść", () =>
   assert.equal(new Set(ids).size, ids.length, "powtórzony adres tematu");
 });
 
-test("poradnik: działy o zakładkach, które nie każdy ma, widać tylko razem z tymi zakładkami", () => {
+test("poradnik: dział o sesjach widać tylko z włączoną zakładką", () => {
   const ids = (status) => visibleGroups(status).map((group) => group.id);
-  const all = GUIDE.map((group) => group.id);
-  assert.deepEqual(ids({ sessions: true, writing: true }), all);
-  assert.deepEqual(ids({ sessions: true, writing: false }), all.filter((id) => id !== "pisanie"));
-  assert.deepEqual(ids({ sessions: false, writing: true }), all.filter((id) => id !== "sesje"));
-  assert.deepEqual(ids(), all.filter((id) => id !== "sesje" && id !== "pisanie"));
+  assert.ok(ids({ sessions: true }).includes("sesje"));
+  assert.equal(ids({ sessions: true }).length, GUIDE.length);
+  assert.ok(!ids({ sessions: false }).includes("sesje"));
+  assert.deepEqual(ids(), GUIDE.map((group) => group.id).filter((id) => id !== "sesje"));
 });
 
-test("poradnik: linki do tych zakładek są tylko w dziale, który znika razem z zakładką", () => {
-  const texts = (status) => visibleGroups(status).flatMap((group) => [...(group.topics || []).flatMap((topic) => topic.body), ...(group.body || [])])
+test("poradnik: linki do sesji są tylko w dziale, który znika razem z zakładką", () => {
+  const texts = visibleGroups({}).flatMap((group) => [...(group.topics || []).flatMap((topic) => topic.body), ...(group.body || [])])
     .flatMap(blockTexts);
-  for (const text of [...ESSENTIALS, ...texts({ writing: true })]) assert.doesNotMatch(text, /#\/sessions/, text);
-  for (const text of [...ESSENTIALS, ...texts({ sessions: true })]) assert.doesNotMatch(text, /#\/write/, text);
+  for (const text of [...ESSENTIALS, ...texts]) assert.doesNotMatch(text, /#\/sessions/, text);
 });
 
 test("poradnik: znaczniki są domknięte, a linki prowadzą do stron programu", () => {

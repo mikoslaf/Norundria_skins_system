@@ -3,7 +3,7 @@
 //
 // Znaczniki w tekście: **pogrubienie**, [[Ctrl+V]] klawisz, `:g` polecenie, [Narzędzia](#/tools) link w programie.
 // Bloki: napis (akapit), { steps } (kroki po kolei), { list }, { pairs: [[co, opis]] }, { note } (wskazówka).
-// Dział z polem only ("sessions" albo "writing") widać tylko wtedy, gdy program ma włączoną tę zakładkę (status z serwera).
+// Dział z polem only: "sessions" widać tylko wtedy, gdy program ma włączoną tę zakładkę (status z serwera).
 
 export const ESSENTIALS = [
   "Program daje skinom **stałe linki**, które wklejasz NPC w CustomNPC. Taki link nigdy nie wygasa.",
@@ -290,7 +290,6 @@ export const GUIDE = [
   },
   {
     id: "pisanie",
-    only: "writing",
     title: "Pisanie: tekst na czat bez literówek",
     hint: "Miejsce na kwestie i narrację, zanim wkleisz je do gry.",
     body: [
@@ -304,7 +303,7 @@ export const GUIDE = [
         ["Długi tekst", "jeden bloczek to jedna wiadomość, do 256 znaków razem z komendą. Gdy brakuje miejsca, tekst sam przechodzi do następnego, a przerwana czynność dostaje gwiazdkę na końcu i na początku dalszego ciągu"],
         ["Komenda, np. `/nar 25`", "wpisz ją na początku. Dalszy ciąg w następnym bloczku zaczyna się od tej samej komendy"],
         ["[[Enter]]", "zaczyna nową wiadomość"],
-        ["Imiona postaci", "program zna je z logów gry, także w odmianie. Pisz je wielką literą"],
+        ["Imiona i nazwy", "program zna z logów gry imiona postaci i nazwy, które często w nich padają, także w odmianie. Pisz je wielką literą"],
         ["Dobre słowo jest podkreślone", "kliknij je i wybierz **Dodaj … do słownika**. Twój słownik jest pod bloczkami: kliknięcie słowa usuwa je z niego"],
       ] },
       "Tekst nigdzie się nie zapisuje i nie wychodzi z tego komputera. Znika, gdy odświeżysz albo zamkniesz stronę.",

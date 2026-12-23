@@ -85,7 +85,7 @@ class App:
     key_scope: KeyScope = field(default_factory=KeyScope)
     renamed: bool = False  # bez pliku konta (np. testy) pamiętane tylko tutaj
     sessions: Sessions | None = None  # raporty z sesji (zakładka Sesje); czy ją widać, mówi sessions_on
-    spelling: Spelling | None = None  # korektor pisowni (zakładka Pisanie); czy ją widać, mówi writing_on
+    spelling: Spelling | None = None  # korektor pisowni (zakładka Pisanie); brak tylko w testach
 
 
 def build_app(base_dir: Path) -> App:
@@ -106,7 +106,7 @@ def build_app(base_dir: Path) -> App:
     sessions = Sessions(settings.data_dir, on_error=lambda error: log_error(settings, error))
     return App(settings, store, catalog, Uploader(settings, store, catalog), vault=vault, pinned=pinned,
                key_scope=KeyScope(wizard.code_access), sessions=sessions,
-               spelling=Spelling(settings.data_dir, sessions.character_names))
+               spelling=Spelling(settings.data_dir, sessions.known_names))
 
 
 def adopt_env_account(settings: Settings, vault: Vault) -> bool:
@@ -180,22 +180,14 @@ def forget_account(app: App) -> None:
     use_account(app, app.pinned.token, app.pinned.nick)
 
 
-def is_owner(app: App) -> bool:
-    """Czy tego programu używa właściciel repozytorium ze skinami."""
-    return app.uploader.settings.uploader_name.casefold() == repo_owner(app.settings.repo).casefold()
-
-
 def sessions_on(app: App) -> bool:
-    """Czy pokazywać zakładkę Sesje. Na razie sama pojawia się tylko u właściciela, a każdy może ją włączyć albo
-    wyłączyć w .env (SESSION_REPORTS)."""
+    """Czy pokazywać zakładkę Sesje. Na razie sama pojawia się tylko u właściciela repozytorium ze skinami,
+    a każdy może ją włączyć albo wyłączyć w .env (SESSION_REPORTS)."""
     if app.sessions is None:
         return False
-    return is_owner(app) if app.settings.session_reports is None else app.settings.session_reports
-
-
-def writing_on(app: App) -> bool:
-    """Czy pokazywać zakładkę Pisanie. Jest tylko dla właściciela."""
-    return app.spelling is not None and is_owner(app)
+    if app.settings.session_reports is not None:
+        return app.settings.session_reports
+    return app.uploader.settings.uploader_name.casefold() == repo_owner(app.settings.repo).casefold()
 
 
 def nick_renamed(app: App) -> bool:

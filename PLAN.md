@@ -11,15 +11,16 @@ Ten dokument opisuje, **co** budujemy, **jak** to działa i **w jakiej kolejnoś
 | Temat | Jak jest zbudowane |
 |---|---|
 | Cel | zakładka „Pisanie”: miejsce na kwestie i narrację, zanim trafią do gry (Ctrl+A, Ctrl+C, a na czacie Ctrl+V). Program podkreśla błędne polskie słowa, podpowiada dobre i dzieli tekst na wiadomości, które mieszczą się na czacie. Tekstu nigdzie nie zapisuje: przetrwa przejście do innej zakładki, ale nie odświeżenie strony |
-| Dla kogo | tylko dla właściciela `GITHUB_REPO` (`app.writing_on`), bez ustawienia w `.env`. U innych trasy `/api/writing` dają 404, a Poradnik w programie o zakładce nie wspomina; z tego samego powodu nie ma jej w PORADNIK.md |
+| Dla kogo | dla każdego, kto używa programu, bez ustawienia w `.env` |
 | Korektor | `spelling.py` pyta korektor wbudowany w Windows (`ISpellChecker` przez `ctypes`, `pl-PL`): działa bez internetu i bez nowych bibliotek. Jest jeden na cały program, bo przy każdym tworzeniu Windows gubi kilkanaście uchwytów, a COM podtrzymuje `CoIncrementMTAUsage`: bez tego koniec wątku, w którym korektor powstał, wywracał program. Gdy w Windows nie ma polskiego korektora, błędy podkreśla przeglądarka |
-| Znane słowa | własny słownik (`data/slownik.txt`, jedno słowo w wierszu, można go poprawić w Notatniku), imiona postaci, które kiedykolwiek odezwały się w logach (`Sessions.character_names`, sprawdzane co minutę), i kilka słów ze świata gry. Każde od razu w odmianie: część stała i końcówki. Imię liczy się tylko z wielkiej litery |
+| Znane słowa | własny słownik (`data/slownik.txt`, jedno słowo w wierszu, można go poprawić w Notatniku), imiona i nazwy z logów (`Sessions.known_names`, sprawdzane co minutę) i kilka słów ze świata gry. Każde od razu w odmianie: część stała i końcówki. Imię i nazwa liczą się tylko z wielkiej litery |
+| Nazwy z logów | postacie, które kiedykolwiek się odezwały, i słowa pisane wielką literą, które co najmniej 5 razy padły w środku zdania (`detect.proper_names`): nazwy miejsc, rodów itp. Na prawdziwych logach to 52 nowe słowa, których nie zna Windows. Podkreśleń słów z wielkiej litery jest przez to o 55% mniej, a przy literówce w takiej nazwie dobre słowo jest zwykle pierwszą podpowiedzią. Próg 3 dałby 59%, ale wśród nazw byłaby już jedna literówka |
 | Podpowiedzi | najwyżej 5: najpierw słowa, które brzmią tak samo (ż i rz, ó i u, h i ch, brak ogonka), potem znane imiona i słowa, potem rozdzielone („wkońcu” → „w końcu”), na końcu reszta z Windows. Częste błędy, które Windows przepuszcza, bo jest i takie słowo („musze”, „wiec”), są na liście `FIXES`. Z 309 typowych błędów program znajduje 303, przy 281 dobre słowo jest pierwsze, a przy 300 wśród pięciu |
 | Bloczki | jeden bloczek to jedna wiadomość: 256 znaków, tyle co pole czatu, razem z komendą. Nadmiar sam przechodzi do następnego, zawsze całymi słowami. Dalszy ciąg zaczyna się od tej samej komendy (np. `/nar 25`), a przerwana czynność dostaje gwiazdkę na końcu i na początku. Wklejone wiersze to osobne wiadomości |
 | Klawisze | Enter zaczyna nową wiadomość, Backspace na początku i Delete na końcu bloczka łączą dwa, strzałki przechodzą między nimi, Ctrl+Spacja otwiera podpowiedzi do ostatniego błędu przed kursorem, Ctrl+Z cofa słowo po słowie, także „Wyczyść” |
 | Strona | `js/chat-text.js` (podział, łączenie i cofanie, bez DOM) i `js/writing.js` (pole i podpowiedzi). Przezroczyste pole leży na „kartce” z tym samym tekstem: od niej ma wysokość, a na niej są podkreślenia. Słowo, które właśnie się pisze, jest sprawdzane dopiero po 0,8 s przerwy. Dopóki program czyta logi, strona co chwilę pyta od nowa o podkreślone słowa |
 | Granice | program sprawdza, czy słowo istnieje, więc nie widzi braku przecinka ani dobrego słowa w złym miejscu |
-| Testy | pytest (`tests/test_spelling.py`, imiona w `tests/test_session_service.py`), Node (`tests/js/writing.test.mjs`), Edge (rozdział 15) i prawdziwe logi właściciela |
+| Testy | pytest (`tests/test_spelling.py`, imiona i nazwy w `tests/test_session_service.py`), Node (`tests/js/writing.test.mjs`), Edge (rozdział 15) i prawdziwe logi właściciela |
 
 ## Co się zmieniło w wersji 1.18 (raporty z sesji RP)
 
@@ -945,8 +946,8 @@ Panel „Naprawa klonów” naprawia klony, po których postawieniu NPC znika (t
 | POST | `/api/sessions/{id}/cut` · `/join` | podział w chwili `at` (`keep`: `after` albo `before`) i połączenie z sesją `other`; zwraca `id` sesji, przy której został raport |
 | POST | `/api/sessions/{id}/write` · `/restore` · `/answer` | opis od AI w tle (409, gdy pisze inny), zamiana z poprzednim opisem, wklejona odpowiedź; `GET …/prompt` daje polecenie do skopiowania |
 | POST | `/api/sessions/{id}/copied` · `/send` | raport skopiowany albo wysłany przez webhook: sesja jest gotowa |
-| GET | `/api/writing` | zakładka „Pisanie”: `spelling` (czy w Windows jest polski korektor) i `words` (własny słownik). Wszystkie trasy pisania dają 404, gdy zakładka jest wyłączona |
-| POST | `/api/writing/check` | `chunks`: słowa z interpunkcją, najwyżej 2000 naraz; zwraca `mistakes` (dla każdego kawałka lista `at`, `length`, `hints`) i `complete` (`false`, dopóki program czyta imiona z logów) |
+| GET | `/api/writing` | zakładka „Pisanie”: `spelling` (czy w Windows jest polski korektor) i `words` (własny słownik) |
+| POST | `/api/writing/check` | `chunks`: słowa z interpunkcją, najwyżej 2000 naraz; zwraca `mistakes` (dla każdego kawałka lista `at`, `length`, `hints`) i `complete` (`false`, dopóki program czyta imiona i nazwy z logów) |
 | POST | `/api/writing/words` · `/words/remove` | słowo `word` do słownika albo ze słownika; zwraca `words` |
 | GET | `/api/drafts` | szkice edytora z dysku, bez pikseli, najnowszy pierwszy |
 | GET | `/api/drafts/{id}` | szkic z pikselami (base64); 404, gdy go nie ma |
@@ -1136,10 +1137,10 @@ Przy kolejnych uruchomieniach konsola jest gotowa po około sekundzie. Nie ma me
   - w Edge (skrypt poza repo, zmyślone logi, udawane AI i Discord): raport od listy do skopiowania, edycja osób, granice i łączenie, ustawienia, klucze dwóch firm i wybór modelu, trwająca sesja, raport bez logów, Poradnik z włączoną i wyłączoną zakładką, kliknięcia i pisanie w chwili, gdy strona się odświeża, szerokości od 420 do 1920 px;
   - prawdziwe logi właściciela (bez wypisywania treści): 104 sesje, najdłuższy raport 42 ms, bez błędów; prawdziwe odmowy Google, Anthropic i Discorda przy zmyślonym kluczu i adresie; prawdziwe opisy od Gemini i wiadomości przez webhook (opis wersji 1.18 na początku planu).
 - **Pisanie na czat:**
-  - pisownia z udawanym korektorem: odmiana imion, kolejność podpowiedzi, słowa pisane razem, imiona doczytane później, słownik (powtórzenia, plik poprawiony w Notatniku, błąd zapisu i odczytu niczego nie kasuje), trasy tylko dla właściciela. Prawdziwy korektor Windows w osobnym procesie, z kilku wątków, aż do końca programu (pomijany, gdy w systemie nie ma polskiego);
+  - pisownia z udawanym korektorem: odmiana imion, kolejność podpowiedzi, słowa pisane razem, imiona doczytane później, nazwy, które padają często i rzadko, słownik (powtórzenia, plik poprawiony w Notatniku, błąd zapisu i odczytu niczego nie kasuje), trasy. Prawdziwy korektor Windows w osobnym procesie, z kilku wątków, aż do końca programu (pomijany, gdy w systemie nie ma polskiego);
   - bloczki w Node: podział z komendą i czynnością, łączenie, Enter, wklejanie, puste bloczki, cofanie i 60 losowych ciągów pisania po 120 kroków, w których nic nie może zginąć, a każdy bloczek musi mieścić się w wiadomości;
-  - w Edge (skrypt poza repo, prawdziwe klawisze i schowek przeglądarki, zmyślone logi): polskie litery z prawym Altem, podkreślanie i poprawianie myszą i z klawiatury, słownik, imiona wczytane z opóźnieniem, strzałki między bloczkami, wklejanie i kopiowanie, zmiana zakładki, odświeżenie, wyłączony program, Windows bez korektora, inna osoba; litera przy 10 bloczkach zajmuje ok. 1 ms, a przy 150 ok. 14 ms;
-  - prawdziwe logi właściciela (bez wypisywania treści): z 45 tys. słów napisanych w grze podkreślone jest 3,3%.
+  - w Edge (skrypt poza repo, prawdziwe klawisze i schowek przeglądarki, zmyślone logi): polskie litery z prawym Altem, podkreślanie i poprawianie myszą i z klawiatury, słownik, imiona wczytane z opóźnieniem, strzałki między bloczkami, wklejanie i kopiowanie, zmiana zakładki, odświeżenie, wyłączony program, Windows bez korektora, szerokości od 420 do 1920 px; litera przy 10 bloczkach zajmuje ok. 1 ms, a przy 150 ok. 14 ms;
+  - prawdziwe logi właściciela (bez wypisywania treści): z 45 tys. słów napisanych w grze podkreślone jest 2,7% (przed nazwami z logów 3,3%).
 - **Migracja:**
   - przygotowane pliki klonów w formacie NBT-tekst: próba na sucho niczego nie zmienia;
   - kopia powstaje przed zmianami;
@@ -1247,7 +1248,7 @@ Przy kolejnych uruchomieniach konsola jest gotowa po około sekundzie. Nie ma me
 | Serwer zmieni układ linii czatu albo walki | w raporcie brakuje osób, nagród albo walki | program czyta tylko wspólne części linii; brak widać od razu obok rozmowy, a każde pole da się wpisać ręcznie. Wzorce są w jednym miejscu, na początku `sessions/logs.py` |
 | Google albo Anthropic zmieni modele, limity lub regulamin | opis się nie napisze | kilka darmowych modeli w zapasie, druga firma do wyboru, komunikat mówiący, co zrobić, i „Kopiuj polecenie”, które działa z każdym czatem. Lista modeli jest w jednym miejscu, na początku `sessions/ai.py` |
 | AI coś zmyśli albo przekręci | nieprawda w raporcie | polecenie zabrania dopisywania, rozmowa stoi obok opisu, nagrody od AI wymagają kliknięcia, a raport wychodzi dopiero po kliknięciu |
-| Windows bez polskiego korektora | zakładka „Pisanie” nie podkreśla błędów | podkreśla je wtedy przeglądarka, a strona mówi, gdzie szukać podpowiedzi; podział na wiadomości działa bez zmian |
+| Windows bez polskiego korektora | zakładka „Pisanie” nie podkreśla błędów | podkreśla je wtedy przeglądarka, a strona mówi, gdzie szukać podpowiedzi i jak dodać słownik w Windows; podział na wiadomości działa bez zmian |
 | Nowy komputer, reinstalacja Windows albo inne konto | zapisany klucz się nie odczyta | program usuwa plik, wyjaśnia dlaczego i prosi o klucz; ten sam klucz od administratora można wpisać ponownie |
 
 ---
@@ -1288,8 +1289,8 @@ Przy kolejnych uruchomieniach konsola jest gotowa po około sekundzie. Nie ma me
 | Wysyłanie raportu | kopiowanie na zwykły kanał; webhook opcjonalny, gdyby kiedyś powstał |
 | Model AI do opisów | wybierany przez prowadzącego; od Google tylko darmowe, domyślnie Gemini Helium; Claude płatny, z własnym kluczem |
 | Szkic pisany sam po sesji | domyślnie wyłączony, bo wysyła zapis sesji do AI bez kliknięcia, a z modelem Claude każdy taki szkic kosztuje |
-| Pisanie na czat | osobna zakładka tylko dla właściciela; tekst jest w niej tylko na chwilę i nigdzie się nie zapisuje (wersja 1.19) |
-| Słowa znane przy pisaniu | własny słownik i imiona postaci z logów |
+| Pisanie na czat | osobna zakładka, dla każdego; tekst jest w niej tylko na chwilę i nigdzie się nie zapisuje (wersja 1.19) |
+| Słowa znane przy pisaniu | własny słownik, imiona postaci i często padające nazwy z logów |
 | Komenda przy pisaniu | wpisywana w polu razem z tekstem; dalszy ciąg w następnym bloczku program zaczyna od niej sam |
 | Tekst po wklejeniu do gry | zostaje w bloczkach aż do „Wyczyść”, a Ctrl+Z go przywraca |
 
