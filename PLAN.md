@@ -24,7 +24,7 @@ Ten dokument opisuje, **co** budujemy, **jak** to działa i **w jakiej kolejnoś
 | Bez klucza | „Kopiuj polecenie” daje ten sam tekst do wklejenia w dowolnym czacie z AI, a pole obok przyjmuje odpowiedź (układ „Tytuł: / Opis: / Nagrody:” albo sam opis) |
 | Koniec sesji | wątek w tle co 60 s sprawdza ostatnie dni logów. Powiadomienie przychodzi 5 minut po zamknięciu gry albo 45 minut po ostatniej linii, raz na sesję, a kliknięcie otwiera raport. „Po każdej sesji sam napisz szkic” (domyślnie wyłączone) pisze opis od razu |
 | Discord | „Kopiuj raport” (po częściach, gdy raport jest długi) albo opcjonalny webhook: adres sprawdzany przy zapisie, bez wzmianek (`allowed_mentions`), przerwana wysyłka wysyła potem tylko resztę. Bez kliknięcia nic nie wychodzi |
-| Strona | `js/sessions.js` (lista), `js/session-report.js` (po lewej szkic, po prawej rozmowa albo podgląd), `js/session-log.js` (rozmowa i jej granice), `js/session-settings.js` (okienko ustawień), `js/session-text.js` (daty i teksty, bez DOM) |
+| Strona | `js/sessions.js` (lista), `js/session-report.js` (po lewej szkic, po prawej rozmowa albo podgląd), `js/session-log.js` (rozmowa i jej granice), `js/session-settings.js` (okienko ustawień), `js/session-text.js` (daty i teksty, bez DOM). Po autozapisie i powrocie do karty strona odświeża się sama, ale czeka na koniec trwającego kliknięcia (`afterClick` w `js/ui.js`) i nie rusza pola, w którym ktoś pisze |
 | Nieprzetestowane | odpowiedź prawdziwego Gemini i prawdziwy webhook: nie było klucza ani adresu. Sprawdzone są układ zapytania według dokumentacji Google i prawdziwe odmowy obu serwerów |
 | Testy | pytest (`tests/test_session_logs.py`, `_report.py`, `_ai.py`, `_service.py` na zmyślonych logach z `tests/fake_logs.py`), Node (`tests/js/sessions.test.mjs`), Edge (rozdział 15) i czytanie prawdziwych logów właściciela |
 
@@ -1104,7 +1104,7 @@ Przy kolejnych uruchomieniach konsola jest gotowa po około sekundzie. Nie ma me
   - sesja: przerwy, awaria gry, północ, dwie sesje jednego wieczoru, podział i połączenie ręczne, gracz z kilkoma postaciami i drugi narrator, maski (także z widocznym nickiem), nieznany język, poprawki imion;
   - raport: nagrody, podział na wiadomości, raport bez logów, zmiana granic po napisaniu opisu, autozapis;
   - AI i Discord bez internetu (udawane serwery): odmowy, limity, ponawianie, zły klucz, model, którego już nie ma, dziwne odpowiedzi, przerwana wysyłka; klucz i webhook nie pojawiają się w odpowiedziach API ani w dzienniku;
-  - w Edge (skrypt poza repo, zmyślone logi, udawane AI i Discord): raport od listy do skopiowania, edycja osób, granice i łączenie, ustawienia, trwająca sesja, raport bez logów, Poradnik z włączoną i wyłączoną zakładką, szerokości od 420 do 1920 px;
+  - w Edge (skrypt poza repo, zmyślone logi, udawane AI i Discord): raport od listy do skopiowania, edycja osób, granice i łączenie, ustawienia, trwająca sesja, raport bez logów, Poradnik z włączoną i wyłączoną zakładką, kliknięcia i pisanie w chwili, gdy strona się odświeża, szerokości od 420 do 1920 px;
   - prawdziwe logi właściciela (bez wypisywania treści): 104 sesje, najdłuższy raport 42 ms, bez błędów; prawdziwe odmowy Google i Discorda przy zmyślonym kluczu i adresie.
 - **Migracja:**
   - przygotowane pliki klonów w formacie NBT-tekst: próba na sucho niczego nie zmienia;
