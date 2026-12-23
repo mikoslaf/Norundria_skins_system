@@ -334,6 +334,40 @@ def test_points(tmp_path):
                     "Dodałeś -9 punktów graczowi Kasia_K!") == []
 
 
+def told(folder, *messages) -> str:
+    log = run_by_narrator(Log("2026-05-08 20:00")).talk(TEAM, 30).chat(*messages)
+    read = Read(folder, log)
+    return report.title(read.session, read.own)
+
+
+def award(nick: str, text: str, count: int = 3) -> str:
+    return f"Dodałeś {count} punktów graczowi {nick}!{text}"
+
+
+def test_title_given_with_the_points(tmp_path):
+    assert told(tmp_path / "1", award("Kasia_K", ""), award("Tomek99", "")) == ""
+    assert told(tmp_path / "2", award("Cichy_7", " Bonus za pomysł z drabiną"), award("Kasia_K", " Napad na bramę"),
+                award("Tomek99", " Napad na bramę")) == "Napad na bramę"  # ten sam opis u większości
+    assert told(tmp_path / "3", award("Kasia_K", " Pomyłka w liczbie", -3), award("Kasia_K", " Narada")) == "Narada"
+
+
+def test_title_written_on_the_chat(tmp_path):
+    assert told(tmp_path / "1", "[OOC][Mistrz]:(Tytuł: Napad na mur)", "[OOC][Kasia_K]:(Tytuł: Nuda)",
+                "[OOC][Mistrz]:(Tytuł: Napad na bramę)", award("Kasia_K", " Inny opis")) == "Napad na bramę"
+    assert told(tmp_path / "2", "[OOC][Mistrz]:(punkty dodaj Kasia_K 3 sesja)",
+                award("Kasia_K", " Napad na bramę")) == "Napad na bramę"  # „sesja” to jeszcze nie tytuł
+
+
+@pytest.mark.parametrize("typed, title", [
+    ("napad na bramę", "Napad na bramę"), ("Opis: Napad na bramę.", "Napad na bramę"),
+    ("sesja „Napad na bramę”", "Napad na bramę"), ("Sesja: „Napad na bramę”", "Napad na bramę"),
+    ("za sesję Napad na bramę", "Napad na bramę"), ("(Napad na bramę)", "Napad na bramę"),
+    ("Sesja w karczmie", "Sesja w karczmie"), ("Narada „Pod Dębem”", "Narada „Pod Dębem”"), ("Cisza...", "Cisza..."),
+    ("za sesję", ""), ("Sesja", ""), ("aktywność", ""), ("+3", ""), ("!", ""), ("", "")])
+def test_title_without_decorations(typed, title):
+    assert report._subject(typed) == title
+
+
 def test_items_and_coins(tmp_path):
     assert rewarded(tmp_path, "Przekazałeś do Kasia_K: Sztylet x 1", "Przekazałeś do Kasia_K: 10 arjonów x 2",
                     "Przekazałeś do Kasia_K: Arjon x 2", "Otrzymałeś od Kasia_K: Litar x 1",

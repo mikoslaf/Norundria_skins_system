@@ -189,6 +189,45 @@ def test_changes_are_saved_and_survive_a_restart(tmp_path, sessions):
     assert page["rewards"][1] == "Baldrik Miedziobrody: +Sztylet" and not page["rewards_edited"]
 
 
+TITLED = "[OOC][Mistrz]:(Tytuł: Napad na bramę)"
+
+
+def test_title_from_the_game_fills_in_by_itself(tmp_path, logs):
+    log = session_log("2026-05-08 20:00").chat(*POINTS)
+    log.write(logs, "latest.log")
+    found = make(tmp_path)
+    assert found.detail(NAME)["title"] == "" and found.overview()["sessions"][0]["title"] == ""
+    log.chat(TITLED).write(logs, "latest.log")
+    row, page = found.overview()["sessions"][0], found.detail(NAME)
+    assert (row["title"], row["state"]) == ("Napad na bramę", "new")
+    assert page["title"] == "Napad na bramę" and page["title_told"] and page["title_ideas"] == []
+    assert page["parts"][0].startswith("**08.05.2026 – Napad na bramę**")
+    assert "Tytuł nadany przez narratora: Napad na bramę" in found.prompt(NAME)
+
+    page = found.change(NAME, title="Oblężenie")  # wpisany na stronie jest ważniejszy
+    assert page["title"] == "Oblężenie" and not page["title_told"]
+    assert page["title_ideas"] == [{"from": "game", "title": "Napad na bramę"}]
+    assert found.change(NAME, title=" ")["title"] == "Napad na bramę"  # puste pole: znowu tytuł z gry
+    found.change(NAME, summary="Opis.")
+    for path in logs.iterdir():
+        path.unlink()
+    left = make(tmp_path)
+    assert left.overview()["lost"][0]["title"] == left.detail(NAME)["title"] == "Napad na bramę"
+
+
+def test_title_from_the_game_is_more_important_than_the_one_from_ai(tmp_path, logs):
+    log = session_log("2026-05-08 20:00").chat(*POINTS)
+    log.write(logs, "latest.log")
+    found = with_key(make(tmp_path))
+    FakeGemini.answers = [described("Walka o bramę")]
+    found.write(NAME), wait(found)
+    assert found.detail(NAME)["title"] == "Walka o bramę"
+    log.chat(TITLED).write(logs, "latest.log")  # narrator podał tytuł, gdy szkic był już gotowy
+    page = found.detail(NAME)
+    assert page["title"] == "Napad na bramę" and page["title_ideas"] == [{"from": "ai", "title": "Walka o bramę"}]
+    assert found.change(NAME, title="Walka o bramę")["title"] == "Walka o bramę"  # „użyj” przy tytule od AI
+
+
 def test_renaming_a_player_character_works_everywhere(sessions):
     page = sessions.change_person(NAME, "mira", name="Mira z  Doliny")
     assert page["players"][1]["name"] == "Mira z Doliny"
@@ -333,10 +372,14 @@ def test_writing_again_can_be_undone(sessions):
     sessions.change(NAME, title="Mój tytuł", notes="Więcej o Mirze")
     sessions.write(NAME), wait(sessions)
     page = sessions.detail(NAME)
-    assert (page["title"], page["title_idea"], page["summary"]) == ("Mój tytuł", "Nowy tytuł", "Nowy opis.")
+    assert (page["title"], page["summary"]) == ("Mój tytuł", "Nowy opis.")
+    assert page["title_ideas"] == [{"from": "ai", "title": "Nowy tytuł"}]
     assert FakeGemini.materials[1].notes == "Więcej o Mirze" and page["can_restore"]
     assert sessions.restore(NAME)["summary"] == "Drużyna obroniła bramę."
     assert sessions.restore(NAME)["summary"] == "Nowy opis."
+    assert sessions.change(NAME, title="")["title"] == "Nowy tytuł"
+    page = sessions.restore(NAME)
+    assert (page["title"], page["summary"]) == ("Napad na bramę", "Drużyna obroniła bramę.")
     with pytest.raises(SessionError, match="Nie ma poprzedniego"):
         sessions.restore("20260501-200020")
 

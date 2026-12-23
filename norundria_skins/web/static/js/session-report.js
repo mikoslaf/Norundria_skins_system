@@ -203,7 +203,7 @@ export async function reportView(root, id) {
 
   // ------------------------------------------------------------ nagrody i tytuł
 
-  const titleIdea = h("p", { class: "small idea", hidden: true });
+  const titleIdeas = h("div", { class: "ideas" });
   const rewardsReset = h("button", { type: "button", class: "link", onclick: () => run(async () => {
     dirty.delete("rewards");
     show(await act(() => postJson(path(), { automatic_rewards: true })));
@@ -219,9 +219,11 @@ export async function reportView(root, id) {
   };
 
   function showIdeas() {
-    titleIdea.hidden = !view.title_idea;
-    titleIdea.replaceChildren(`AI proponuje tytuł: „${view.title_idea}” `, h("button", { type: "button", class: "link inline",
-      onclick: () => put("title", view.title_idea) }, "użyj"));
+    titleIdeas.replaceChildren(
+      view.title_told ? h("p", { class: "muted small" }, "Tytuł podany w grze.") : "",
+      ...view.title_ideas.map(({ from, title }) => h("p", { class: "small" },
+        `${from === "game" ? "Tytuł podany w grze" : "AI proponuje tytuł"}: „${title}” `,
+        h("button", { type: "button", class: "link inline", onclick: () => put("title", title) }, "użyj"))));
     rewardsReset.hidden = !view.rewards_edited;
     rewardsNote.hidden = view.mine || view.lost;
     suggestions.replaceChildren(...(view.suggested.length ? [
@@ -520,7 +522,7 @@ export async function reportView(root, id) {
       notice, neighbours),
     h("div", { class: "report-form" },
       h("section", { class: "panel" },
-        h("div", { class: "block" }, h("label", {}, label("Tytuł"), fields.title), titleIdea),
+        h("div", { class: "block" }, h("label", {}, label("Tytuł"), fields.title), titleIdeas),
         fromLogs,
         h("div", { class: "block" }, label("Opis akcji", restoreButton),
           !view.lost && [

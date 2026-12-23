@@ -78,6 +78,7 @@ class _Draft:
     session: Session
     report: Report
     source: str  # pod jakim identyfikatorem raport leży na dysku; inny, gdy zmieniły się granice sesji
+    told: str  # tytuł, który narrator podał w grze
     cast: Cast
     players: list[Person]
     npcs: list[Person]
@@ -85,8 +86,13 @@ class _Draft:
     date: str
 
     def text(self) -> str:
-        return report.compose(self.date, self.report.title, [person.name for person in self.players],
+        return report.compose(self.date, _title(self.report, self.told), [person.name for person in self.players],
                               [person.name for person in self.npcs], self.rewards, self.report.summary)
+
+
+def _title(saved: Report, told: str) -> str:
+    """Tytuł wpisany na stronie, a gdy pole jest puste: podany w grze albo ten, który AI dało razem z opisem."""
+    return saved.title or told or (saved.idea if saved.summary else "")
 
 
 def log_folders() -> list[Path]:
@@ -196,7 +202,8 @@ class Sessions:
                             if item["side"] == side]
 
         rewards = report.rewards(session, cast, index.names, index.own) if saved.rewards is None else saved.rewards
-        return _Draft(session, saved, source, cast, listed(PLAYER), listed(NPC), rewards, report.date_label(session))
+        return _Draft(session, saved, source, report.title(session, index.own), cast, listed(PLAYER), listed(NPC),
+                      rewards, report.date_label(session))
 
     def _open(self, session: str) -> tuple[_Index, _Draft]:
         index = self._index()
@@ -216,8 +223,8 @@ class Sessions:
     def _save(self, draft: _Draft, saved: Report) -> None:
         """Zapisuje raport razem z tym, jak teraz wygląda (gdyby logi kiedyś zniknęły)."""
         view = {"date": draft.date, "start": _iso(draft.session.start), "end": _iso(draft.session.end),
-                "players": [person.name for person in draft.players], "npcs": [person.name for person in draft.npcs],
-                "rewards": draft.rewards}
+                "title": draft.told, "players": [person.name for person in draft.players],
+                "npcs": [person.name for person in draft.npcs], "rewards": draft.rewards}
         self.store.save(replace(saved, saved=view))
         if draft.source != saved.id:
             self.store.remove(draft.source)
@@ -229,30 +236,31 @@ class Sessions:
         if progress := self.reading():
             return {"reading": progress}
         index, reports, now = self._index(), self.store.reports(), self._clock()
-        chosen: list[tuple[Session, Report]] = []
+        chosen: list[Session] = []
         for session in reversed(index.sessions):
             saved, _ = self._report_of(session, reports)
             if saved.started and not saved.hidden or session.lines >= MIN_LINES and (
                     everything or session.mine and not saved.hidden):
-                chosen.append((session, saved))
-        rows = [{**self._row(session, saved, now), "mine": session.mine,
-                 "players": [person.name for person in self._draft(index, session, reports).players]}
-                for session, saved in chosen[:limit]]
+                chosen.append(session)
+        rows = [{**self._row(draft, now), "mine": draft.session.mine,
+                 "players": [person.name for person in draft.players]}
+                for draft in (self._draft(index, session, reports) for session in chosen[:limit])]
         lost = [saved for name, saved in reports.items() if saved.started and saved.saved
                 and (everything or not saved.hidden) and index.find(name) is None]
         return {"reading": None, "sessions": rows, "total": len(chosen), "found": bool(index.sessions),
                 "lost": [self._lost_row(saved) for saved in reversed(lost)], "accounts": sorted(self.logs.accounts())}
 
-    def _row(self, session: Session, saved: Report, now: datetime) -> dict:
+    def _row(self, draft: _Draft, now: datetime) -> dict:
+        session, saved = draft.session, draft.report
         return {"id": session.id, "start": _iso(session.start), "end": _iso(session.end), "lines": session.lines,
-                "title": saved.title, "hidden": saved.hidden, "live": self._live(session, now),
+                "title": _title(saved, draft.told), "hidden": saved.hidden, "live": self._live(session, now),
                 "state": "done" if saved.done else "draft" if saved.summary or saved.title else "new"}
 
     @staticmethod
     def _lost_row(saved: Report) -> dict:
         view = saved.saved
         return {"id": saved.id, "start": view.get("start", ""), "end": view.get("end", ""), "lines": 0,
-                "title": saved.title, "hidden": saved.hidden, "live": False, "mine": True,
+                "title": _title(saved, view.get("title", "")), "hidden": saved.hidden, "live": False, "mine": True,
                 "players": view.get("players", []), "state": "done" if saved.done else "draft"}
 
     def _live(self, session: Session, now: datetime) -> bool:
@@ -293,21 +301,25 @@ class Sessions:
         present = {detect.key(found.name) for found in (*draft.players, *draft.npcs)}
         guesses = [self._guess(index, nick, session) for nick in draft.cast.unknown]
         fresh = session.lines - int(saved.written.get("lines", session.lines))
-        return {**self._row(session, saved, self._clock()), "date": draft.date, "mine": session.mine,
+        return {**self._row(draft, self._clock()), "date": draft.date, "mine": session.mine,
                 "summary": saved.summary, "notes": saved.notes, "suggested": saved.suggested,
                 "players": [person(found) for found in draft.players], "npcs": [person(found) for found in draft.npcs],
                 "removed": removed, "rewards": draft.rewards, "rewards_edited": saved.rewards is not None,
                 "unknown": [guess for guess in guesses if detect.key(guess["name"]) not in present],
-                "title_idea": self._title_idea(saved), "can_restore": bool(saved.previous),
+                "title_told": bool(draft.told) and not saved.title, "title_ideas": self._title_ideas(saved, draft.told),
+                "can_restore": bool(saved.previous),
                 "fresh_lines": fresh if fresh >= FRESH_LINES and saved.summary else 0,
                 "parts": report.split(text), "length": report.length(text),
                 "done": {"at": saved.done.get("at", ""), "how": saved.done.get("how", ""),
                          "changed": saved.done.get("text") != _digest(text)} if saved.done else None}
 
     @staticmethod
-    def _title_idea(saved: Report) -> str:
-        idea = str(saved.written.get("title", ""))
-        return idea if idea != saved.title else ""
+    def _title_ideas(saved: Report, told: str) -> list[dict]:
+        """Inne tytuły do wyboru: podany w grze i od AI."""
+        ideas = {detect.key(title): {"from": source, "title": title}
+                 for source, title in (("ai", saved.idea), ("game", told)) if title}
+        ideas.pop(detect.key(_title(saved, told)), None)
+        return list(ideas.values())
 
     @staticmethod
     def _guess(index: _Index, nick: str, session: Session) -> dict:
@@ -317,8 +329,8 @@ class Sessions:
     @staticmethod
     def _lost_text(saved: Report) -> str:
         view = saved.saved
-        return report.compose(str(view.get("date", "")), saved.title, view.get("players", []), view.get("npcs", []),
-                              view.get("rewards", []), saved.summary)
+        return report.compose(str(view.get("date", "")), _title(saved, view.get("title", "")), view.get("players", []),
+                              view.get("npcs", []), view.get("rewards", []), saved.summary)
 
     def _lost(self, session: str) -> dict:
         """Raport, którego logów już nie ma. Można go przeczytać, poprawić opis i skopiować."""
@@ -333,8 +345,8 @@ class Sessions:
         return {**self._lost_row(saved), "reading": None, "lost": True, "date": view.get("date", ""),
                 "summary": saved.summary, "notes": saved.notes, "suggested": [],
                 "players": people(view.get("players", [])), "npcs": people(view.get("npcs", [])), "removed": [],
-                "rewards": view.get("rewards", []), "rewards_edited": False, "unknown": [], "title_idea": "",
-                "can_restore": False, "fresh_lines": 0,
+                "rewards": view.get("rewards", []), "rewards_edited": False, "unknown": [], "title_told": False,
+                "title_ideas": [], "can_restore": False, "fresh_lines": 0,
                 "parts": report.split(text), "length": report.length(text), "neighbours": [], "story": [],
                 "done": {"at": saved.done.get("at", ""), "how": saved.done.get("how", ""),
                          "changed": saved.done.get("text") != _digest(text)} if saved.done else None}
@@ -515,7 +527,8 @@ class Sessions:
         plain = report.without_nicks(draft.session, draft.cast, index.names, index.own)
         return ai.Material(draft.date, [plain(person.name) for person in draft.players],
                            [plain(person.name) for person in draft.npcs], [plain(row) for row in draft.rewards],
-                           plain(transcript), words, preferences.style, draft.report.notes)
+                           plain(transcript), words, preferences.style, draft.report.notes,
+                           plain(draft.report.title or draft.told))
 
     def prompt(self, session: str) -> str:
         """Polecenie do wklejenia w dowolnym czacie z AI."""
@@ -570,24 +583,23 @@ class Sessions:
             index, draft = self._open(session)
             old = draft.report
             known = {detect.key(row) for row in draft.rewards}
-            saved = replace(old, summary=description.summary,
-                            suggested=[row for row in description.rewards if detect.key(row) not in known],
-                            written={"at": _iso(self._clock()), "title": description.title, "lines": lines},
-                            previous={"title": old.title, "summary": old.summary} if old.summary else old.previous)
-            if description.title and old.title in ("", old.written.get("title")):
-                saved.title = description.title  # tytuł wpisany ręcznie zostaje, nowy jest tylko podpowiedzią
-            self._changed(index, draft, saved)
+            self._changed(index, draft, replace(
+                old, summary=description.summary,
+                suggested=[row for row in description.rewards if detect.key(row) not in known],
+                written={"at": _iso(self._clock()), "title": description.title or old.idea, "lines": lines},
+                previous={"title": old.idea, "summary": old.summary} if old.summary else old.previous))
 
     def restore(self, session: str) -> dict:
-        """Zamienia opis z poprzednim. Druga zamiana wraca do nowego."""
+        """Zamienia opis i tytuł od AI z poprzednimi. Druga zamiana wraca do nowych."""
         with self._lock:
             index, draft = self._open(session)
             old = draft.report
             if not old.previous:
                 raise SessionError("Nie ma poprzedniego opisu.")
             self._changed(index, draft, replace(
-                old, title=str(old.previous.get("title", "")), summary=str(old.previous.get("summary", "")),
-                previous={"title": old.title, "summary": old.summary}))
+                old, summary=str(old.previous.get("summary", "")),
+                written={**old.written, "title": str(old.previous.get("title", ""))},
+                previous={"title": old.idea, "summary": old.summary}))
         return self.detail(session)
 
     # ---------------------------------------------------------------- gotowy raport
@@ -723,4 +735,5 @@ def _merged(left: _Draft, right: _Draft) -> Report:
         notes="\n".join(filter(None, (one.notes, two.notes))), people={**two.people, **one.people},
         added=one.added + [item for item in two.added if item["name"] not in names],
         rewards=None if one.rewards is None and two.rewards is None else left.rewards + right.rewards,
-        suggested=one.suggested + two.suggested, written={}, previous={}, done={}, sending={}, hidden=False)
+        suggested=one.suggested + two.suggested, written={"title": one.idea or two.idea}, previous={}, done={},
+        sending={}, hidden=False)

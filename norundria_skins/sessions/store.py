@@ -59,7 +59,7 @@ def _write(path: Path, data: Mapping) -> None:
 class Report:
     """Raport z jednej sesji. Uczestnicy i nagrody są tu tylko wtedy, gdy narrator je zmienił."""
     id: str
-    title: str = ""
+    title: str = ""  # wpisany przez narratora; pusty: tytuł podany w grze albo ten od AI
     summary: str = ""
     notes: str = ""  # uwagi dla AI do tego opisu
     people: dict[str, dict] = field(default_factory=dict)  # klucz osoby → {"name", "side", "hidden"}
@@ -67,7 +67,7 @@ class Report:
     rewards: list[str] | None = None  # None: prosto z logów
     suggested: list[str] = field(default_factory=list)  # nagrody zauważone przez AI, jeszcze niedopisane
     written: dict = field(default_factory=dict)  # ostatni opis od AI: {"at", "title", "lines"}
-    previous: dict = field(default_factory=dict)  # {"title", "summary"} sprzed ostatniego opisu od AI
+    previous: dict = field(default_factory=dict)  # poprzedni opis i tytuł od AI: {"title", "summary"}
     done: dict = field(default_factory=dict)  # {"at", "how": "copy" albo "discord", "text": skrót treści}
     sending: dict = field(default_factory=dict)  # przerwana wysyłka: {"text": skrót treści, "sent": ile wiadomości}
     hidden: bool = False  # narrator uznał, że to nie sesja
@@ -77,6 +77,11 @@ class Report:
     def started(self) -> bool:
         """Czy narrator już coś z tym raportem zrobił."""
         return bool(self.title or self.summary or self.done or self.people or self.added or self.rewards is not None)
+
+    @property
+    def idea(self) -> str:
+        """Tytuł od AI."""
+        return str(self.written.get("title", ""))
 
 
 def _report(session: str, data: Mapping) -> Report:

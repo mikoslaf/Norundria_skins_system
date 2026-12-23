@@ -5,7 +5,8 @@ Jedna sesja bywa więc w kilku plikach (rozłączenie, awaria gry, północ), a 
 idą po kolei. Dlatego wszystkie pliki składają się tu w jedną oś czasu, według daty zapisanej w każdej linii.
 
 Zostają wypowiedzi, akcje, narracje i fakty (punkty, przedmioty, walka). Wiadomości prywatne, rozmowy poza
-fabułą (OOC) i komunikaty serwera odpadają już przy odczycie, więc nie trafią ani na stronę, ani do AI.
+fabułą (OOC) i komunikaty serwera odpadają już przy odczycie, więc nie trafią ani na stronę, ani do AI. Z rozmów
+OOC zostaje tylko tytuł sesji, jeśli ktoś go tam podał.
 Program tylko czyta logi. Otwiera je tak, żeby gra mogła w tym czasie dalej pisać i odkładać pliki.
 """
 
@@ -39,7 +40,13 @@ _SAY = re.compile(r"\[([LKS])\]\[([^\]]*)\]\[([^\]]*)\](?:\(([^)]*)\))?: ?(.*)")
 _NARRATION = re.compile(r"\[(Local|Global|Priv)Nar\]\[(.*?)\]?")
 _FACT = re.compile(r"\*\*\[([^\]]+)\] (.*?)\*{0,2}")
 _ACTION = re.compile(r"\*\[([^\]]+)\] (.*?)\*?")
-_POINTS = re.compile(r"Dodałeś (-?\d+) punkt\w* graczowi (\S+?)!.*")  # ujemne to poprawka
+_POINTS = re.compile(r"Dodałeś (-?\d+) punkt\w* graczowi (\S+?)!(.*)")  # ujemne to poprawka
+# Tytuł sesji narrator wpisuje zwykle w komendzie „/punkty dodaj nick ilość opis”. Gra nie zapisuje wpisanych komend,
+# więc widać go tylko wtedy, gdy serwer powtórzy opis po „Dodałeś…!” albo gdy tytuł padnie na czacie: jako ta sama
+# komenda bez ukośnika albo „Tytuł: …” w rozmowie poza fabułą.
+_OOC = re.compile(r"\[OOC\]\[([^\]]*)\]: ?\(?(.*)")
+_AWARD = re.compile(r"[/\-– ]*punkty (?:dodaj|daj|add) \S+ \d+ (.+)", re.IGNORECASE)
+_TITLED = re.compile(r"tytu[łl](?: sesji)? ?[:–-] ?(.+)", re.IGNORECASE)
 _GAVE = re.compile(r"Przekazałeś do (\S+): *(.+)")
 _GOT = re.compile(r"Otrzymałeś od (\S+): *(.+)")
 _PAID = re.compile(r"(\S+) przekazuje do (\S+): *(.+)")
@@ -61,8 +68,9 @@ class Event(NamedTuple):
     """Jedna linia czatu. Rodzaje (kind):
 
     say wypowiedź, me akcja, do fakt o otoczeniu, nar narracja;
-    points punkty dla gracza (text: ile), gave i got przedmiot dany graczowi i dostany od niego (nick),
-    paid przedmiot od gracza (nick) dla gracza (who), renamed zmiana nazwy postaci;
+    title tytuł sesji podany na czacie (nick: przez kogo);
+    points punkty dla gracza (text: ile, how: opis, jeśli serwer go pokazuje), gave i got przedmiot dany graczowi
+    i dostany od niego (nick), paid przedmiot od gracza (nick) dla gracza (who), renamed zmiana nazwy postaci;
     fights ktoś staje do walki, attack atak (who na nick; w walce to nick gracza albo nazwa przeciwnika), hit
     ostatni atak zranił (text: obrażenia; how „back”: to atakowany zranił), faints ktoś pada, over koniec walki;
     start (nick: konto) i stop to włączenie i zamknięcie gry.
@@ -88,11 +96,19 @@ def parse(message: str) -> dict | None:
         if match := _SAY.fullmatch(message):
             how, who, nick, speech, text = match.groups()
             text = clean(text)
+            if award := _AWARD.fullmatch(text):  # komenda, której zabrakło ukośnika, a nie słowa postaci
+                return {"kind": "title", "nick": nick.strip(), "text": award[1]}
             return {"kind": "say", "who": clean(who), "nick": nick.strip(), "text": text, "how": how,
                     "speech": speech or ""} if text else None
         if match := _NARRATION.fullmatch(message):
             text = clean(match[2])
             return {"kind": "nar", "text": text, "how": match[1]} if text else None
+        if match := _OOC.fullmatch(message):
+            text = clean(match[2])
+            if text.count(")") > text.count("("):  # nawias, w którym pisze się poza fabułą
+                text = text.removesuffix(")").rstrip()
+            found = _AWARD.fullmatch(text) or _TITLED.fullmatch(text)
+            return {"kind": "title", "nick": match[1].strip(), "text": found[1]} if found else None
         return None
     if first == "*":
         for kind, pattern in (("do", _FACT), ("me", _ACTION)):  # „**[” pasuje też do akcji, więc najpierw fakt
@@ -101,7 +117,7 @@ def parse(message: str) -> dict | None:
                 return {"kind": kind, "who": clean(match[1]), "text": text} if text else None
         return None
     if match := _POINTS.fullmatch(message):
-        return {"kind": "points", "nick": match[2], "text": match[1]}
+        return {"kind": "points", "nick": match[2], "text": match[1], "how": clean(match[3])}
     if match := _GAVE.fullmatch(message):
         return {"kind": "gave", "nick": match[1], "text": clean(match[2])}
     if match := _GOT.fullmatch(message):

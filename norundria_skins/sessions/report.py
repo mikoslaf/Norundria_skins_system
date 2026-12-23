@@ -1,4 +1,4 @@
-"""Raport z jednej sesji: czytelny zapis rozmowy, nagrody i gotowy tekst na Discorda.
+"""Raport z jednej sesji: czytelny zapis rozmowy, tytuł podany w grze, nagrody i gotowy tekst na Discorda.
 
 Zapis (story) widać na stronie obok szkicu i z niego powstaje tekst dla AI, więc narrator i AI widzą to samo.
 Walka to w logu setki linii z rzutami. Zostaje z niej tylko to, co liczy się w opisie: kto walczył, kto padł
@@ -242,6 +242,37 @@ def without_nicks(session: Session, cast: Cast, names: Names, own: Accounts) -> 
              for nick in (event.nick, event.who) if nick not in own and _holder(cast, names, nick, event.at) == nick}
     pattern = re.compile(rf"(?<!\w)(?:{'|'.join(map(re.escape, sorted(nicks - {''}))) or '(?!)'})(?!\w)")
     return lambda text: pattern.sub("nieznana postać", text)
+
+
+# --------------------------------------------------------------------- tytuł
+
+_LABEL = re.compile(r"^(?:(?:opis|powód|tytuł|(?:za )?sesj[aęi])(?: sesji)?\s*(?:[:–-]\s*|(?=[„”\"«]))|za sesję\s+)",
+                    re.IGNORECASE)
+_WRAPPED = re.compile(r"[„”\"'«»(\[]([^„”\"«»()\[\]]+)[”“\"'«»)\]]")
+_GENERAL = re.compile(r"(?:za )?(?:sesj\w*|udział\w*|aktywność|rp|bonus\w*|poprawk\w*|test\w*)", re.IGNORECASE)
+
+
+def _subject(text: str) -> str:
+    """Tytuł z tego, co narrator wpisał w grze: „sesja: „napad na bramę”.” → „Napad na bramę”. Pusty, gdy to nie tytuł."""
+    text = _LABEL.sub("", text.strip(" :–-"))
+    text = re.sub(r"(?<!\.)\.$", "", text.strip())  # sama kropka na końcu; wielokropek zostaje
+    if wrapped := _WRAPPED.fullmatch(text):
+        text = wrapped[1].strip()
+    if _GENERAL.fullmatch(text) or len(re.findall(r"[^\W\d_]", text)) < 3:
+        return ""
+    return (text[:1].upper() + text[1:])[:200]
+
+
+def title(session: Session, own: Accounts) -> str:
+    """Tytuł, który narrator podał w grze. Z czatu liczy się ostatni, bo mógł go poprawić. Opisy przyznanych punktów
+    bywają różne (np. za dobry pomysł), więc z nich wygrywa najczęstszy."""
+    said = [_subject(event.text) for event in session.events if event.kind == "title" and event.nick in own]
+    if said := [text for text in said if text]:
+        return said[-1]
+    given = Counter(_subject(event.how) for event in session.events
+                    if event.kind == "points" and not event.text.startswith("-"))
+    del given[""]
+    return given.most_common(1)[0][0] if given else ""
 
 
 # -------------------------------------------------------------------- nagrody
