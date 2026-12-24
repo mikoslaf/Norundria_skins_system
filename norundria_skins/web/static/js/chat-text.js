@@ -159,11 +159,65 @@ export function replace({ blocks, index, caret }, id, at, length, word) {
   return settle({ blocks: changed, index, caret });
 }
 
+/** Gdzie po komendzie zaczyna się właściwy tekst. */
+const afterCommand = (text) => command(text).length || (text.startsWith("/") ? text.search(/\s|$/) : 0);
+
 /** Kawałki do sprawdzenia: słowa razem z interpunkcją, bez komendy i gwiazdek. */
 export function chunks(text) {
-  const from = command(text).length || (text.startsWith("/") ? text.search(/\s|$/) : 0);
+  const from = afterCommand(text);
   return [...text.slice(from).matchAll(/[^\s*]+/g)].filter(([word]) => /\p{L}/u.test(word))
     .map((match) => ({ at: from + match.index, text: match[0] }));
+}
+
+/**
+ * Zdania do sprawdzenia w całości, od znaku do znaku (gwiazdka też kończy zdanie). Zdanie, które przeszło do następnego
+ * bloczka, jest tu jedno. at to miejsce zdania w całej wiadomości, a parts mówi, od którego miejsca wiadomości (at) i którego
+ * miejsca w bloczku (from) zaczyna się tekst każdego z bloczków.
+ */
+export function sentences(blocks) {
+  const found = [];
+  for (let i = 0; i < blocks.length;) {
+    let { id, text } = blocks[i];
+    const start = afterCommand(text);
+    const parts = [{ id, at: 0, from: 0 }];
+    while (blocks[++i]?.carried != null) {
+      const glued = glue({ text }, blocks[i]);
+      const at = Math.min(glued.seam && glued.seam + 1, glued.text.length);
+      ({ id, text } = { ...blocks[i], text: glued.text });
+      parts.push({ id, at, from: blocks[i].text.length - (text.length - at) });
+    }
+    for (const match of text.slice(start).matchAll(/[^\s.?!…*][^.?!…*]{0,2999}/g)) {
+      if (/\p{L}.*\s.*\p{L}/u.test(match[0])) found.push({ text: match[0].trimEnd(), at: start + match.index, parts });
+    }
+  }
+  return found;
+}
+
+/** Miejsce w zdaniu jako miejsce w bloczku. */
+export function locate({ at, parts }, offset) {
+  const part = parts.findLast((candidate) => candidate.at <= at + offset);
+  return { id: part.id, at: at + offset - part.at + part.from };
+}
+
+/** Czy kursor w bloczku id stoi w tym zdaniu albo tuż przy nim. */
+export function holds({ text, at, parts }, id, caret) {
+  const part = parts.find((candidate) => candidate.id === id);
+  const offset = part && part.at + caret - part.from - at;
+  return offset >= 0 && offset <= text.length;
+}
+
+/** Podpowiedzi do zdania sprzed zmiany (old), które nadal pasują: stoją przed zmienionym fragmentem albo za nim. */
+export function carry(old, text) {
+  if (!old) return [];
+  const shorter = Math.min(old.text.length, text.length);
+  let head = 0;
+  while (head < shorter && old.text[head] === text[head]) head++;
+  let tail = 0;
+  while (tail < shorter - head && old.text.at(-1 - tail) === text.at(-1 - tail)) tail++;
+  return old.hints.flatMap((hint) => {
+    if (hint.at + hint.length < head) return [hint];
+    return hint.at > old.text.length - tail ? [{ ...hint, at: hint.at + text.length - old.text.length }] : [];
+  });
 }
 
 /** Cofanie i ponawianie. Kolejne zmiany z tym samym group (np. litery jednego słowa) cofają się razem. */

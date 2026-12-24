@@ -1,12 +1,15 @@
 // Zakładka „Pisanie”: pole na to, co postać mówi i robi, z podkreślaniem błędów. Tekst sam dzieli się na bloczki,
 // z których każdy mieści się w jednej wiadomości na czacie (chat-text.js). Nic się nie zapisuje: tekst jest tylko tutaj.
 import { get, postJson } from "./api.js";
-import { History, LIMIT, backspace, chunks, del, empty, enter, replace, settle, tidy } from "./chat-text.js";
+import {
+  History, LIMIT, backspace, carry, chunks, del, empty, enter, holds, locate, replace, sentences, settle, tidy,
+} from "./chat-text.js";
 import { afterClick, h, toast } from "./ui.js";
 
-const PAUSE_MS = 800; // dopiero po takiej przerwie podkreśla słowo, które właśnie się pisze
+const PAUSE_MS = 800; // dopiero po takiej przerwie sprawdza słowo i zdanie, które właśnie się pisze
 const NAMES_MS = 1500; // co tyle pyta od nowa, dopóki program czyta z logów imiona postaci
-const BATCH = 500; // tyle kawałków tekstu naraz idzie do sprawdzenia
+const BATCH = 500; // tyle kawałków tekstu naraz idzie do sprawdzenia …
+const SENTENCES = 40; // … i tyle zdań
 const TYPED = /^(insertText|insertCompositionText|deleteContent(Backward|Forward))$/;
 const SINGLE_WORD = /^\p{L}+(?:[-'’]\p{L}+)*$/u;
 
@@ -15,6 +18,8 @@ const steps = new History(empty()); // przetrwa przejście do innej zakładki, a
 export async function writingView(root) {
   const { spelling, words } = await get("/api/writing");
   const known = new Map(); // sprawdzony kawałek tekstu → błędy w nim
+  const advice = new Map(); // sprawdzone zdanie → brakujące przecinki i słowa, które w nim nie pasują
+  let shown = []; // zdania z ostatniego malowania, z podpowiedziami
   const rows = new Map(); // id bloczka → jego elementy na stronie i podkreślone miejsca
   let typing = false; // słowo przy kursorze jest w trakcie pisania
   let pause = null;
@@ -67,16 +72,22 @@ export async function writingView(root) {
   /** Pod polem leży „kartka” z tym samym tekstem: od niej zależy wysokość pola i na niej są podkreślenia. */
   function paint() {
     const { blocks, index, caret } = steps.state;
+    // Zdanie, które się właśnie pisze, zachowuje podpowiedzi sprzed zmiany: podkreślenia nie migają przy każdej literze.
+    shown = sentences(blocks).map((line, i) => ({ ...line, hints: advice.get(line.text) ?? carry(shown[i], line.text) }));
+    const doubts = shown.flatMap((line) => line.hints.map((hint) => ({ ...hint, ...locate(line, hint.at) })));
     blocks.forEach(({ id, text }, i) => {
       const row = rows.get(id);
       row.count.textContent = `${text.length}/${LIMIT}`;
-      row.mistakes = chunks(text).filter((chunk) => !(typing && i === index && beingTyped(chunk, caret)))
-        .flatMap((chunk) => (known.get(chunk.text) ?? []).map((mistake) => ({ ...mistake, at: chunk.at + mistake.at })))
+      const wrong = chunks(text).filter((chunk) => !(typing && i === index && beingTyped(chunk, caret)))
+        .flatMap((chunk) => (known.get(chunk.text) ?? []).map((mistake) => ({ ...mistake, at: chunk.at + mistake.at })));
+      const apart = (one, other) => one.at + one.length <= other.at || other.at + other.length <= one.at;
+      row.mistakes = [...wrong, ...doubts.filter((doubt) => doubt.id === id && wrong.every((other) => apart(doubt, other)))]
+        .sort((one, other) => one.at - other.at)
         .map((mistake) => ({ ...mistake, id, word: text.slice(mistake.at, mistake.at + mistake.length) }));
       let from = 0;
       const parts = [];
       for (const mistake of row.mistakes) {
-        mistake.mark = h("mark", {}, mistake.word);
+        mistake.mark = h("mark", { class: "comma" in mistake ? "doubt" : null }, mistake.word);
         parts.push(text.slice(from, mistake.at), mistake.mark);
         from = mistake.at + mistake.length;
       }
@@ -144,7 +155,7 @@ export async function writingView(root) {
     if (control && (letter === "z" || letter === "y")) {
       event.preventDefault();
       step(letter === "z" && !event.shiftKey);
-    } else if (control && event.key === " " && spelling) {
+    } else if (control && event.key === " ") {
       event.preventDefault();
       nearestMistake(id);
     } else if (event.key === "Enter") {
@@ -239,23 +250,35 @@ export async function writingView(root) {
     }
   }
 
-  /** Pyta o słowa, których jeszcze nie sprawdzono. Naraz idzie jedno zapytanie. */
+  const finished = () => {
+    const { blocks, index, caret } = steps.state;
+    return new Set(sentences(blocks).filter((line) => !(typing && holds(line, blocks[index].id, caret))).map(({ text }) => text));
+  };
+
+  /** Pyta o słowa i zdania, których jeszcze nie sprawdzono. Naraz idzie jedno zapytanie, słowa mają pierwszeństwo. */
   function check() {
-    if (spelling) checking ??= checkNew().finally(() => { checking = null; });
+    checking ??= checkNew().finally(() => { checking = null; });
     return checking;
   }
 
   async function checkNew() {
     try {
       for (;;) {
-        const fresh = [...written()].filter((text) => !known.has(text));
-        if (!fresh.length) break;
-        await ask(fresh);
+        const words = spelling ? [...written()].filter((text) => !known.has(text)) : [];
+        const lines = [...finished()].filter((text) => !advice.has(text)).slice(0, SENTENCES);
+        if (words.length) {
+          await ask(words);
+        } else if (lines.length) {
+          const { hints } = await postJson("/api/writing/sentences", { sentences: lines });
+          lines.forEach((text, i) => advice.set(text, hints[i]));
+        } else {
+          break;
+        }
         if (root.isConnected) paint();
       }
       problem.hidden = true;
     } catch (error) {
-      problem.textContent = `Nie udało się sprawdzić pisowni. ${error.message}`;
+      problem.textContent = `Nie udało się sprawdzić tekstu. ${error.message}`;
       problem.hidden = false;
     }
   }
@@ -295,19 +318,21 @@ export async function writingView(root) {
   function openMenu(mistake) {
     closeMenu();
     if (!mistake) return false;
-    const { id, at, length, word, hints, mark } = mistake;
+    const { id, at, length, word, hints, comma, mark } = mistake;
+    const doubt = comma !== undefined; // słowo istnieje, ale coś nie gra w zdaniu
     const options = hints.map((hint) => ({ label: hint, run: () => {
       const writing = [...rows.keys()].find((other) => rows.get(other).area === document.activeElement) ?? id;
       steps.state = current(writing);
-      record(replace(steps.state, id, at, length, hint));
+      record(replace(steps.state, id, at, length, comma ? `${word},` : hint)); // podpowiedź pokazuje też następne słowo
     } }));
-    if (SINGLE_WORD.test(word)) {
+    if (!doubt && SINGLE_WORD.test(word)) {
       options.push({ label: `Dodaj „${word}” do słownika`, apart: true, run: () => { closeMenu(); changeWords("", word); } });
     }
     const buttons = options.map(({ label, apart, run }, i) => h("button", {
       type: "button", tabindex: "-1", class: apart ? "apart" : null, onclick: run, onpointerenter: () => choose(i),
     }, label));
     const box = h("div", { class: "hints", onmousedown: (event) => event.preventDefault() }, // pole nie traci kursora
+      doubt && h("p", { class: "muted" }, comma ? "Chyba brakuje przecinka:" : "Chyba miało być:"),
       !hints.length && h("p", { class: "muted" }, "Nie mam podpowiedzi."), buttons);
     const frame = rows.get(id).box;
     frame.append(box);
@@ -372,11 +397,11 @@ export async function writingView(root) {
     h("p", { class: "muted" }, `Jeden bloczek to jedna wiadomość na czacie (do ${LIMIT} znaków). Dłuższy tekst sam przechodzi `
       + "do następnego. Nic się nie zapisuje: tekst jest tu tylko do zamknięcia strony."),
     list, problem,
-    h("p", { class: "muted small" }, spelling
-      ? "Podkreślone słowo poprawisz kliknięciem albo Ctrl+Spacja. Enter zaczyna nową wiadomość."
-      : "W tym Windows nie ma polskiego słownika, więc błędy podkreśla przeglądarka, a podpowiedzi są pod prawym "
-        + "przyciskiem myszy. Słownik dodasz w ustawieniach Windows: Czas i język → Język → Dodaj język → Polski. "
-        + "Enter zaczyna nową wiadomość."),
+    h("p", { class: "muted small" },
+      spelling ? "Czerwone podkreślenie: nie ma takiego słowa. Żółte: " : "Żółte podkreślenie: ",
+      "chyba brakuje przecinka albo pasuje inna forma. Kliknij je albo naciśnij Ctrl+Spacja. Enter zaczyna nową wiadomość.",
+      !spelling && " W tym Windows nie ma polskiego słownika, więc literówki podkreśla przeglądarka, a podpowiedzi do nich są "
+        + "pod prawym przyciskiem myszy. Słownik dodasz w ustawieniach Windows: Czas i język → Język → Dodaj język → Polski."),
     dictionary));
   showWords(words);
   show();

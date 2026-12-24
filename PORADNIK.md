@@ -774,12 +774,12 @@ Logów gry program nie zmienia i nie kopiuje. Gdy stare logi znikną z komputera
 
 ## 19. Pisanie na czat
 
-Zakładka **Pisanie** w galerii to miejsce na kwestie i narrację, zanim wkleisz je do gry. Program podkreśla błędne polskie słowa, podpowiada poprawne i dzieli długi tekst na wiadomości, które mieszczą się na czacie.
+Zakładka **Pisanie** w galerii to miejsce na kwestie i narrację, zanim wkleisz je do gry. Program podkreśla literówki, brakujące przecinki i słowa w złej formie, podpowiada poprawki i dzieli długi tekst na wiadomości, które mieszczą się na czacie.
 
 ### Krok po kroku
 
 1. Otwórz w galerii zakładkę **Pisanie** i pisz. Czynności oddzielaj gwiazdkami jak w grze, np. `Dobrze. *kiwa głową* Ruszajmy.`
-2. Błędne słowo podkreśla się po spacji albo po krótkiej przerwie. Kliknij je i wybierz poprawne. Z klawiatury: **Ctrl+Spacja** otwiera podpowiedzi do ostatniego błędu przed kursorem, strzałki wybierają, a **Enter** wstawia.
+2. Błędy podkreślają się same: na czerwono słowa, których nie ma, a na żółto miejsca, w których chyba brakuje przecinka albo pasuje inna forma. Kliknij podkreślone słowo i wybierz poprawkę. Z klawiatury: **Ctrl+Spacja** otwiera podpowiedzi do ostatniego błędu przed kursorem, strzałki wybierają, a **Enter** wstawia.
 3. Naciśnij **Ctrl+A** i **Ctrl+C**, a w grze otwórz czat i wklej tekst klawiszami **Ctrl+V**. Gdy bloczków jest kilka, do następnego przechodzi **Tab**.
 4. **Wyczyść** opróżnia wszystkie bloczki naraz. Jeśli to pomyłka, **Ctrl+Z** przywraca tekst.
 
@@ -792,10 +792,19 @@ Jeden bloczek to jedna wiadomość: najwyżej 256 znaków razem z komendą, bo t
 - Przerwana czynność dostaje gwiazdkę na końcu bloczka i na początku następnego.
 - **Enter** zaczyna nową wiadomość, a **Backspace** na początku bloczka dołącza go do poprzedniego.
 
+### Żółte podpowiedzi
+
+Program ocenia całe zdanie, więc żółte podkreślenie pojawia się na końcu zdania albo po krótkiej przerwie w pisaniu.
+
+- **Brakujący przecinek**, np. „Wiem że kłamiesz”. Podkreślone jest słowo, za którym powinien stać.
+- **Inna forma słowa**, np. „*wstaje i ruszą do drzwi*”. Takie słowo istnieje, ale tu pasuje „rusza”. Program widzi przede wszystkim pomylone ogonki. Inną złą odmianę, np. „Karczmarz przynoszą”, często przeoczy, bo mówi o niej tylko wtedy, gdy jest prawie pewny.
+
+To domysły, a nie reguły: na próbnych tekstach w stylu RP program znalazł 82% brakujących przecinków i wszystkie pomylone ogonki, a dobrego tekstu czepił się 2 razy na prawie 3 tysiące słów. Zbędnych przecinków nie szuka. Jeśli podpowiedź jest zła, zostaw tekst bez zmian, bo podkreślenia i tak się nie kopiują.
+
 ### Które słowa program zna
 
-- **Zwykłe polskie słowa:** sprawdza je korektor wbudowany w Windows. Program sprawdza, czy słowo istnieje, więc nie zauważy brakującego przecinka ani dobrego słowa użytego w złym miejscu.
+- **Zwykłe polskie słowa:** sprawdza je korektor wbudowany w Windows.
 - **Imiona i nazwy:** imiona postaci i nazwy, które często padają w fabule, program bierze z logów gry na tym komputerze (tylko je czyta), także w odmianie. Pisz je wielką literą.
-- **Twój słownik:** dobre słowo, które jest podkreślone, kliknij i wybierz **Dodaj … do słownika**. Program zapamięta je razem z odmianą. Słownik jest pod bloczkami, a kliknięcie słowa usuwa je z niego.
+- **Twój słownik:** dobre słowo, które jest podkreślone na czerwono, kliknij i wybierz **Dodaj … do słownika**. Program zapamięta je razem z odmianą. Słownik jest pod bloczkami, a kliknięcie słowa usuwa je z niego.
 
 > **Tekst nigdzie się nie zapisuje i nie wychodzi z Twojego komputera.** Znika, gdy odświeżysz albo zamkniesz stronę. Na dysku zostają tylko słowa dodane do słownika (plik `data\slownik.txt`).

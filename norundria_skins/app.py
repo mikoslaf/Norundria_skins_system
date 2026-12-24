@@ -14,6 +14,7 @@ from .account import Account, Vault
 from .catalog import Catalog, repo_owner
 from .config import Settings, load_settings, read_env_file
 from .github_store import GitHubStore
+from .grammar import Grammar
 from .integrity import Registry
 from .sessions.service import Sessions
 from .spelling import Spelling
@@ -86,6 +87,7 @@ class App:
     renamed: bool = False  # bez pliku konta (np. testy) pamiętane tylko tutaj
     sessions: Sessions | None = None  # raporty z sesji (zakładka Sesje); czy ją widać, mówi sessions_on
     spelling: Spelling | None = None  # korektor pisowni (zakładka Pisanie); brak tylko w testach
+    grammar: Grammar = field(default_factory=Grammar)  # przecinki i formy słów (zakładka Pisanie)
 
 
 def build_app(base_dir: Path) -> App:

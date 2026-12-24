@@ -423,6 +423,7 @@ body:has(.report .finish) #toast { bottom: 84px; }
 .messages .message:only-child .paper { min-height: 124px; } /* trzy wiersze zachęty, zanim przybędzie bloczków */
 .messages textarea { background: none; resize: none; overflow: hidden; outline: 0; }
 .messages mark { background: none; color: inherit; text-decoration: underline wavy var(--danger); text-decoration-skip-ink: none; text-underline-offset: 3px; }
+.messages mark.doubt { text-decoration-color: var(--warn); }
 .messages .count { position: absolute; right: 14px; bottom: 6px; color: var(--muted); font-size: 12px; pointer-events: none; }
 .hints { position: absolute; z-index: 4; min-width: 190px; padding: 4px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel-2); box-shadow: 0 8px 24px rgba(0, 0, 0, .5); }
 .hints button { display: block; width: 100%; white-space: nowrap; padding: 5px 12px; border: 0; background: none; text-align: left; }

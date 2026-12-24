@@ -1,0 +1,244 @@
+# Zmyślone kwestie i narracja do testów podpowiedzi (tests/test_grammar.py).
+# [,] to przecinek, którego w teście brakuje, a [źle|dobrze] to słowo podmienione na inne. Reszta jest poprawna.
+
+# brakujące przecinki
+Myślę[,] że powinniśmy już wracać.
+Wiem[,] że kłamiesz.
+Mówiłem ci[,] że to zły pomysł.
+Słyszałem[,] że w kopalni coś się zalęgło.
+Nie wiem[,] czy zdążymy przed zmrokiem.
+Zapytaj go[,] czy widział mój topór.
+Nie mam pojęcia[,] co to było.
+Powiedz mi[,] co się stało.
+Zobacz[,] co znalazłem w skrzyni.
+Nie wiem[,] gdzie podziałem klucze.
+Pokaż mi[,] gdzie to znalazłeś.
+Chciałbym[,] żebyś poszedł ze mną.
+Idę do kuźni[,] żeby naostrzyć miecz.
+Uważaj[,] żeby nie spaść.
+Schowaj to[,] zanim ktoś zobaczy.
+Poczekaj tu[,] aż wrócę.
+Zostań[,] dopóki nie przestanie padać.
+Nie pójdę tam[,] bo jest zbyt niebezpiecznie.
+Zamknij drzwi[,] bo wieje.
+Chętnie pomogę[,] ale najpierw muszę coś zjeść.
+Szukałem wszędzie[,] ale niczego nie znalazłem.
+To dobry wojownik[,] lecz kiepski dowódca.
+Skończyło się piwo[,] więc idziemy do domu.
+To ten krasnolud[,] który ukradł mi sakiewkę.
+Znam miejsce[,] w którym nikt nas nie znajdzie.
+Szukam kogoś[,] kto zna drogę przez góry.
+Miecz[,] który mi dałeś, jest już tępy.
+Jeśli chcesz[,] możemy ruszyć od razu.
+Jeżeli się boisz[,] zostań tutaj.
+Gdy wrócimy[,] opowiem ci wszystko.
+Kiedy skończysz[,] przyjdź do mnie.
+Skoro tak mówisz[,] to musi być prawda.
+Wyglądasz[,] jakbyś zobaczył ducha.
+Zrób to tak[,] jak ci pokazałem.
+Witaj[,] przyjacielu.
+Tak[,] panie, już podaję.
+Nie[,] dziękuję, nie piję.
+Hej[,] ty, chodź no tutaj.
+Proszę[,] siadaj.
+Dobrze[,] już idę.
+*Siada przy stole[,] opierając topór o ścianę.*
+*Wzrusza ramionami[,] nie odrywając wzroku od kufla.*
+*Podchodzi do lady[,] uśmiechając się szeroko.*
+*Spogląda na niego[,] po czym kręci głową.*
+*Siada[,] bierze kufel i wypija go jednym haustem.*
+*Wstaje[,] otrzepuje płaszcz i rusza do drzwi.*
+*Otwiera skrzynię[,] wyciąga z niej zwój i podaje go strażnikowi.*
+*Patrzy na mapę[,] którą ktoś zostawił na stole.*
+*Kiwa głową[,] a potem odwraca się na pięcie.*
+*Zatrzymuje się[,] gdy słyszy kroki za plecami.*
+*Czeka[,] aż strażnik odejdzie.*
+*Zaciska pięści[,] jakby chciał kogoś uderzyć.*
+*Nachyla się[,] żeby podnieść monetę.*
+*Ogląda ostrze[,] szukając szczerb.*
+*Stary[,] siwy krasnolud siedzi przy palenisku.*
+*W karczmie robi się cicho[,] bo do środka wchodzi straż.*
+Im dłużej czekamy[,] tym gorzej dla nich.
+Nie sądziłem[,] że jeszcze cię zobaczę.
+Cieszę się[,] że przyszedłeś.
+Mam nadzieję[,] że się nie mylisz.
+Boję się[,] że to pułapka.
+Chodź[,] pokażę ci coś.
+Słuchaj[,] mam dla ciebie robotę.
+Może i masz rację[,] ale ja tam nie wejdę.
+Nie dość[,] że się spóźniłeś, to jeszcze jesteś pijany.
+Zapłacę ci[,] o ile przyniesiesz mi jego głowę.
+Ten[,] kto to zrobił, zapłaci głową.
+Rób[,] co chcesz.
+Nieważne[,] ile to kosztuje.
+Ciekawe[,] dlaczego nikt tu nie przychodzi.
+Sprawdź[,] ile mamy złota.
+Idź prosto[,] a potem skręć w lewo.
+Nie ma go tu[,] wyszedł godzinę temu.
+Masz[,] napij się.
+Dziękuję[,] mistrzu.
+Panie[,] proszę o wybaczenie.
+No[,] to do roboty.
+Wiesz[,] że nie mogę tego zrobić.
+Wydaje mi się[,] że ktoś nas śledzi.
+Widzisz[,] mówiłem ci.
+
+# zwroty do postaci
+Witaj[,] Baldriku.
+Hej[,] Baldrik, chodź tu na chwilę.
+Dobrze[,] Grumboldzie, zrobimy to po twojemu.
+Chodź tu[,] Zorgin.
+Nie teraz[,] Eldrin.
+Dzięki[,] Torvald.
+Co tam słychać[,] Hildo?
+Słuchaj[,] Morgrim, mam dla ciebie robotę.
+Dobra robota[,] Baldriku.
+Spokojnie[,] Thorgalu.
+Nie wiem[,] Eldrinie.
+Tak[,] Hildo, wszystko gotowe.
+Siadaj[,] Baldrik.
+Do widzenia[,] Morgrimie.
+Baldriku[,] podaj mi młot.
+Zorgin[,] uważaj!
+Grumbold[,] co ty tu robisz?
+Witaj[,] kowalu.
+Dziękuję[,] panie kapitanie.
+Nie[,] mistrzu.
+Chodźcie[,] chłopaki.
+Wstawaj[,] leniu.
+Powiedz mi[,] Eldrinie, gdzie jest twój brat?
+Masz rację[,] Torvaldzie.
+Dobranoc[,] Hildo.
+
+# złe formy
+*Strzepuje śnieg z ramion, rozgląda się powoli po izbie i [ruszą|rusza] prosto do szynkwasu.*
+*Siada przy stole i [patrzą|patrzy] na strażnika.*
+*[Wyciągają|Wyciąga] z torby zwój i podaje go strażnikowi.*
+*Kładzie rękę na [ramie|ramię] towarzysza.*
+*Bierze do ręki [pochodnia|pochodnię] i rusza w głąb tunelu.*
+*Idzie w stronę [karczma|karczmy].*
+*Staje przed [brama|bramą] i czeka.*
+*Wchodzi do karczmy z [torba|torbą] na ramieniu.*
+*Siedzi pod [ściana|ścianą].*
+*Podnosi [ręka|rękę] i macha do strażnika.*
+*Kiwa [głowa|głową].*
+*Kręci [głowa|głową] z niedowierzaniem.*
+*Macha [ręka|ręką] na pożegnanie.*
+*Rzuca na stół [sakiewka|sakiewkę] pełną monet.*
+*Odkłada [książka|książkę] na półkę.*
+*Patrzy na [mapa|mapę].*
+Mam [nadzieje|nadzieję], że się nie mylisz.
+Masz [racje|rację], chodźmy stąd.
+[Dziękuje|Dziękuję] za pomoc.
+Ja tego nie [rozumie|rozumiem].
+Ja [idzie|idę] do kuźni.
+Oni [idzie|idą] do kuźni.
+Strażnicy [stoi|stoją] przy bramie.
+Krasnoludy [pije|piją] piwo.
+Ten krasnolud [piją|pije] od rana.
+Karczmarz [przynoszą|przynosi] dwa kufle.
+*Strażnik [podchodzą|podchodzi] bliżej.*
+*[Wzdychają|Wzdycha] ciężko i siada na ławie.*
+*Krasnolud [siadają|siada] przy ogniu i grzeje dłonie.*
+Nie mam [czas|czasu] na głupoty.
+Idziemy do [kopalnia|kopalni].
+Wracam z [kopalnia|kopalni].
+Byłem w [karczma|karczmie].
+Byłem w [karczmę|karczmie].
+Rozmawiałem ze [strażnik|strażnikiem] przy bramie.
+Idę do [kowal|kowala].
+Daj mi [ten|to] piwo.
+[Ta|Ten] miecz jest tępy.
+[Te|Ta] karczma jest pusta.
+Weź [ta|tę] skrzynię.
+Widziałem [ten|tę] kobietę przy studni.
+To jest [dobra|dobry] miecz.
+Ta karczma jest [pusty|pusta].
+[Duży|Duża] skrzynia stoi w kącie.
+*Patrzy na niego [zimny|zimnym] wzrokiem.*
+*Mówi [cichy|cichym] głosem.*
+*Stoi na środku izby z [ponura|ponurą] miną.*
+*Uśmiecha się pod [nos|nosem].*
+*Zaciska dłoń na [rękojeść|rękojeści] miecza.*
+*Opiera się o [ścianą|ścianę].*
+*Idzie [prosta|prosto] do lady.*
+Pójdę [z|ze] swoim bratem.
+*Wyciąga miecz [z|ze] skórzanej pochwy.*
+[Jest|Są] tu dwa wyjścia.
+Mam dwa [miecz|miecze].
+Daj mi pięć [moneta|monet].
+Daj mi trzy [kufel|kufle] piwa.
+On nie [chcą|chce] z nami iść.
+Ona [mogą|może] nam pomóc.
+Oni [może|mogą] nam pomóc.
+Ktoś [idą|idzie].
+Nikt tego nie [widzieli|widział].
+Mój brat [będą|będzie] tu jutro.
+Tu nie [będą|będzie] bezpiecznie.
+Te drzwi [jest|są] zamknięte.
+*Strażnik [opuszczają|opuszcza] włócznię i cofa się o krok.*
+*[Chowają|Chowa] monety do sakiewki.*
+*Rozgląda się po izbie, po czym [siadają|siada] w kącie.*
+*Staje w progu i [czekają|czeka] na odpowiedź.*
+
+# bez błędów
+*kiwa głową* Dobra, niech będzie.
+*wzdycha* Znowu to samo...
+*Podnosi kufel i upija spory łyk.* Dobre. *Ociera wąsy wierzchem dłoni.* A teraz gadaj, czego chcesz.
+Ha! *śmieje się głośno* Tego się nie spodziewałem.
+*Przez chwilę milczy, wpatrując się w ogień.*
+*W oddali słychać wycie wilków.*
+Ino patrz, żebyś się nie potknął.
+Toć mówię, że nie wiem.
+Na brodę przodków, co tu się stało?
+*Do karczmy wchodzi wysoki człowiek w czarnym płaszczu. Śnieg topnieje na jego ramionach.*
+*Strażnicy spoglądają po sobie, a potem powoli opuszczają włócznie.*
+*Krasnoludy śpiewają przy ogniu, a karczmarz dolewa im piwa.*
+Bierz topór i chodź.
+Sto monet? Oszalałeś chyba!
+*Kowal uderza młotem w rozgrzaną stal, aż lecą iskry.*
+Nie mam czasu na głupoty, robota czeka.
+*Z komina unosi się dym, a w środku pachnie pieczonym mięsem.*
+Dajcie mi spokój, dopiero wstałem.
+*Rzuca na ladę kilka monet i odchodzi bez słowa.*
+Jak tam sobie chcesz, twoja sprawa.
+*Drzwi otwierają się z hukiem.*
+Stać! Kto idzie?
+*Dwaj strażnicy zagradzają mu drogę.*
+Pokój z tobą, wędrowcze.
+*Siedzi w kącie, z dala od innych, i ostrzy nóż.*
+Trzymaj, to dla ciebie. *podaje mu zawiniątko*
+*Pochyla się nad mapą i wodzi palcem wzdłuż rzeki.*
+Tędy nie przejdziemy, most jest zerwany.
+*Zdejmuje kaptur, odsłaniając pokrytą bliznami twarz.*
+Pamiętasz, co ci mówiłem o tym miejscu?
+*Kręci głową z niedowierzaniem.* Naprawdę w to wierzysz?
+*Nagle gasną wszystkie świece.*
+Jutro o świcie, przy północnej bramie.
+*Chwyta za rękojeść miecza, lecz nie wyciąga go z pochwy.*
+Mówisz jak mój dziad.
+*Karczmarz stawia przed nim miskę gorącej zupy.*
+Ile za ten płaszcz?
+*Śnieg skrzypi pod jego butami.*
+Nie słuchaj go, pijany jest.
+*Odwraca się powoli i mierzy go wzrokiem od stóp do głów.*
+Zostało nam jedzenia na trzy dni, może na cztery.
+*Mruczy coś pod nosem i wraca do pracy.*
+Niech cię licho porwie!
+*Wsuwa list za pazuchę, rozgląda się i znika w ciemnej uliczce.*
+Kto pierwszy, ten lepszy.
+*Oboje milkną, gdy na schodach rozlegają się kroki.*
+*Kilku górników wraca z szychty, ich twarze są czarne od pyłu.*
+Zanim wejdziesz, wytrzyj buty.
+*Wiatr przynosi zapach dymu i mokrej ziemi.*
+Oddaj mi to albo pożałujesz.
+*Uśmiecha się krzywo.* No proszę, kogo my tu mamy.
+*Goście przy sąsiednim stole wybuchają śmiechem.*
+Wczoraj widziałem tu jakiegoś elfa.
+*Opiera łokcie na stole i splata palce.*
+Mam złoto, dużo złota.
+*Stara kobieta wyciąga drżącą dłoń i dotyka jego policzka.*
+Nic mi nie jest, to tylko draśnięcie.
+*Kopie kamień, który toczy się w dół zbocza.*
+Skoro nie chcesz gadać, to nie gadaj.
+*Bierze głęboki oddech, przekracza próg i zamyka za sobą drzwi.*

@@ -290,24 +290,26 @@ export const GUIDE = [
   },
   {
     id: "pisanie",
-    title: "Pisanie: tekst na czat bez literówek",
+    title: "Pisanie: tekst na czat bez błędów",
     hint: "Miejsce na kwestie i narrację, zanim wkleisz je do gry.",
     body: [
       { steps: [
-        "Otwórz zakładkę [Pisanie](#/write) i pisz. Błędne słowa podkreślają się po spacji albo po krótkiej przerwie.",
-        "Kliknij podkreślone słowo i wybierz poprawne. Z klawiatury: [[Ctrl+Spacja]], a potem [[Enter]].",
+        "Otwórz zakładkę [Pisanie](#/write) i pisz. Błędy podkreślają się same, gdy skończysz słowo albo zdanie i gdy zrobisz krótką przerwę.",
+        "Kliknij podkreślone słowo i wybierz poprawkę. Z klawiatury: [[Ctrl+Spacja]], a potem [[Enter]].",
         "Zaznacz bloczek klawiszami [[Ctrl+A]], skopiuj [[Ctrl+C]] i wklej na czacie w grze [[Ctrl+V]]. Do następnego bloczka przechodzi [[Tab]].",
         "**Wyczyść** opróżnia wszystkie bloczki naraz. Jeśli to pomyłka, [[Ctrl+Z]] przywraca tekst.",
       ] },
       { pairs: [
+        ["Czerwone podkreślenie", "nie ma takiego słowa"],
+        ["Żółte podkreślenie", "za tym słowem chyba brakuje przecinka albo pasuje tu inna forma, np. „rusza” zamiast „ruszą”"],
         ["Długi tekst", "jeden bloczek to jedna wiadomość, do 256 znaków razem z komendą. Gdy brakuje miejsca, tekst sam przechodzi do następnego, a przerwana czynność dostaje gwiazdkę na końcu i na początku dalszego ciągu"],
         ["Komenda, np. `/nar 25`", "wpisz ją na początku. Dalszy ciąg w następnym bloczku zaczyna się od tej samej komendy"],
         ["[[Enter]]", "zaczyna nową wiadomość"],
         ["Imiona i nazwy", "program zna z logów gry imiona postaci i nazwy, które często w nich padają, także w odmianie. Pisz je wielką literą"],
-        ["Dobre słowo jest podkreślone", "kliknij je i wybierz **Dodaj … do słownika**. Twój słownik jest pod bloczkami: kliknięcie słowa usuwa je z niego"],
+        ["Dobre słowo jest podkreślone na czerwono", "kliknij je i wybierz **Dodaj … do słownika**. Twój słownik jest pod bloczkami: kliknięcie słowa usuwa je z niego"],
       ] },
       "Tekst nigdzie się nie zapisuje i nie wychodzi z tego komputera. Znika, gdy odświeżysz albo zamkniesz stronę.",
-      { note: "Program sprawdza, czy słowo istnieje. Nie zauważy brakującego przecinka ani dobrego słowa użytego w złym miejscu." },
+      { note: "Żółte podpowiedzi to domysł: program znajduje większość brakujących przecinków, ale nie wszystkie, i czasem się myli. Zbędnych przecinków nie szuka." },
     ],
   },
   {

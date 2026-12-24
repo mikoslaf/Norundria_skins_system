@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import {
-  History, LIMIT, backspace, chunks, cut, del, empty, enter, isEmpty, replace, settle, tidy,
+  History, LIMIT, backspace, carry, chunks, cut, del, empty, enter, holds, isEmpty, locate, replace, sentences, settle, tidy,
 } from "../../norundria_skins/web/static/js/chat-text.js";
 
 /** Wpisuje tekst w miejscu kursora: po literze jak z klawiatury albo naraz jak ze schowka. */
@@ -205,9 +205,54 @@ test("podpowiedź zastępuje słowo, a kursor zostaje tam, gdzie się pisało", 
 
 test("do sprawdzenia idą słowa bez komendy i gwiazdek", () => {
   assert.deepEqual(chunks("/nar 25 *Drzwi, 3 okna*...").map(({ text, at: place }) => [place, text]), [[9, "Drzwi,"], [18, "okna"]]);
-  assert.deepEqual(chunks("/msg Baldrk Hej!").map(({ text }) => text), ["Hej!"]);
+  assert.deepEqual(chunks("/msg Baldrik Hej!").map(({ text }) => text), ["Hej!"]);
   assert.deepEqual(chunks("/nar"), []);
   assert.deepEqual(chunks("„Tak”, rzekł.").map(({ text }) => text), ["„Tak”,", "rzekł."]);
+});
+
+/** Każde słowo zdania musi leżeć dokładnie tam, gdzie wskazuje locate. */
+const inPlace = ({ blocks }) => sentences(blocks).forEach((line) => {
+  for (const { 0: word, index } of line.text.matchAll(/\S+/g)) {
+    const { id, at: from } = locate(line, index);
+    assert.equal(blocks.find((block) => block.id === id).text.slice(from, from + word.length), word);
+  }
+});
+
+test("zdania kończą się na znakach i gwiazdkach, bez komendy i pojedynczych słów", () => {
+  const state = paste("/nar 25 *Kiwa głową, po czym siada* Dobrze. „Wiem że to on”… Idziemy!\nCo tam? Nie teraz");
+  assert.deepEqual(sentences(state.blocks).map(({ text }) => text),
+    ["Kiwa głową, po czym siada", "„Wiem że to on”", "Co tam", "Nie teraz"]);
+  inPlace(state);
+  assert.deepEqual(sentences(paste("/msg Baldrik").blocks), []);
+  assert.deepEqual(sentences(paste("a ".repeat(4000)).blocks).map(({ text }) => text.length), [2999, 2999, 1999]);
+});
+
+test("zdanie, które przeszło do następnego bloczka, jest nadal jedno", () => {
+  const state = type(empty(), `/nar 25 *${words(230)} idzie powoli do starej karczmy* Witaj, kowalu.`);
+  const [first, second] = state.blocks;
+  const lines = sentences(state.blocks);
+  assert.deepEqual(lines.map(({ text }) => text), [`${words(230)} idzie powoli do starej karczmy`, "Witaj, kowalu"]);
+  inPlace(state);
+  assert.deepEqual(locate(lines[0], lines[0].text.indexOf("karczmy")), { id: second.id, at: second.text.indexOf("karczmy") });
+  assert.equal(holds(lines[0], first.id, 20), true);
+  assert.equal(holds(lines[0], second.id, second.text.indexOf("karczmy")), true);
+  assert.equal(holds(lines[1], second.id, second.text.length - 1), true); // tuż za ostatnim słowem
+  assert.equal(holds(lines[1], second.id, second.text.length), false); // za kropką zdanie jest już skończone
+  assert.equal(holds(lines[1], first.id, 20), false);
+  // Osobna wiadomość to zawsze osobne zdanie, nawet bez kropki.
+  assert.deepEqual(sentences(paste("Witaj kowalu\ndobry dzień").blocks).map(({ text }) => text), ["Witaj kowalu", "dobry dzień"]);
+});
+
+test("podpowiedzi zostają w niezmienionej części zdania", () => {
+  const hint = (at, length) => ({ at, length, comma: true, hints: [] });
+  const old = { text: "Wiem że krasnolud ruszą do kuźni bo wieje", hints: [hint(0, 4), hint(18, 5), hint(27, 5)] };
+  const places = (text) => carry(old, text).map(({ at, length }) => text.slice(at, at + length));
+  assert.deepEqual(places(`${old.text} mocno`), ["Wiem", "ruszą", "kuźni"]); // pisze się dalej
+  assert.deepEqual(places("Wiem że stary krasnolud ruszą do kuźni bo wieje"), ["Wiem", "ruszą", "kuźni"]);
+  assert.deepEqual(places("Wiem, że krasnolud ruszą do kuźni bo wieje"), ["ruszą", "kuźni"]); // przecinek już jest
+  assert.deepEqual(places("Wiem że krasnolud rusza do kuźni bo wieje"), ["Wiem", "kuźni"]);
+  assert.deepEqual(places("Coś zupełnie innego"), []);
+  assert.deepEqual(carry(undefined, "Wiem że"), []);
 });
 
 test("słowo dłuższe niż wiadomość dzieli się w środku, ale nie w środku emotki", () => {
@@ -258,6 +303,7 @@ test("przypadkowe pisanie: nic nie ginie, a każdy bloczek mieści się w wiadom
       expected = expected.slice(0, place) + added + expected.slice(place);
       state = random(2) ? type(state, piece) : insert(state, piece);
       assert.equal(plain(state), expected);
+      inPlace(state);
       assert.ok(texts(state).every((text) => text.length <= LIMIT));
       const written = plain({ blocks: [...state.blocks.slice(0, state.index),
         { text: state.blocks[state.index].text.slice(0, state.caret) }] });

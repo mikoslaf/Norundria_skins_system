@@ -1,6 +1,7 @@
-"""API zakładki Pisanie: sprawdzanie pisowni i własny słownik. Tekst przychodzi tu tylko do sprawdzenia, po kawałku,
-i nigdzie nie zostaje."""
+"""API zakładki Pisanie: sprawdzanie słów i całych zdań oraz własny słownik. Tekst przychodzi tu tylko do sprawdzenia,
+po kawałku, i nigdzie nie zostaje."""
 
+import re
 from typing import Annotated
 
 from fastapi import APIRouter, FastAPI
@@ -10,9 +11,15 @@ from pydantic import BaseModel, Field
 from ..app import App
 from ..spelling import SpellingError, Unavailable
 
+_EMOJI = re.compile(r"[^\x00-\uffff]")
+
 
 class Chunks(BaseModel):
     chunks: list[Annotated[str, Field(min_length=1, max_length=300)]] = Field(max_length=2000)
+
+
+class Sentences(BaseModel):
+    sentences: list[Annotated[str, Field(min_length=1, max_length=3000)]] = Field(max_length=100)
 
 
 class Word(BaseModel):
@@ -40,6 +47,12 @@ def add(api: FastAPI, app: App) -> None:
     def check(body: Chunks):
         mistakes, complete = spelling.check(body.chunks)
         return {"mistakes": [[mistake._asdict() for mistake in found] for found in mistakes], "complete": complete}
+
+    @routes.post("/sentences")
+    def sentences(body: Sentences):
+        # Emotka to w przeglądarce dwa znaki, a w Pythonie jeden. Bez zamiany przesunęłaby wszystkie podkreślenia za sobą.
+        texts = [_EMOJI.sub("••", sentence) for sentence in body.sentences]
+        return {"hints": [[hint._asdict() for hint in app.grammar.check(text)] for text in texts]}
 
     @routes.post("/words")
     def word_add(body: Word):
