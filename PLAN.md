@@ -1,10 +1,26 @@
 # Norundria Skins — plan projektu
 
-> **Status:** Fazy 1–7, skrót klawiszowy, migracja świata, edytor HD z autozapisem, grupy osób w galerii, konto na komputerze, migracja w galerii, aktualizacja programu z galerii, naprawa klonów, przebarwianie w edytorze, zamykanie programu z galerii, zakładka „Poradnik”, zabezpieczenia z przeglądu bezpieczeństwa, nick wpisywany raz, skiny mobów, raporty z sesji RP i pisanie na czat zbudowane; pierwsze wydanie (1.0.0) opublikowane; test w grze (Faza 0) i pierwszy opis od prawdziwego Claude czekają na właściciela · **Wersja planu:** 1.19 · **Data:** 2026-12-23
+> **Status:** Fazy 1–7, skrót klawiszowy, migracja świata, edytor HD z autozapisem, grupy osób w galerii, konto na komputerze, migracja w galerii, aktualizacja programu z galerii, naprawa klonów, przebarwianie w edytorze, zamykanie programu z galerii, zakładka „Poradnik”, zabezpieczenia z przeglądu bezpieczeństwa, nick wpisywany raz, skiny mobów, raporty z sesji RP i pisanie na czat (z podpowiedziami do całych zdań) zbudowane; pierwsze wydanie (1.0.0) opublikowane; test w grze (Faza 0) i pierwszy opis od prawdziwego Claude czekają na właściciela · **Wersja planu:** 1.20 · **Data:** 2026-12-24
 > **Repozytorium skinów:** [mikoslaf/Norundria_skins](https://github.com/mikoslaf/Norundria_skins)
 > **Powiązane pliki:** [PORADNIK.md](PORADNIK.md) (dla użytkowników) · [.env.example](.env.example) (wzór ustawień)
 
 Ten dokument opisuje, **co** budujemy, **jak** to działa i **w jakiej kolejności** powstaje. Otwarte pytania są w [rozdziale 18](#18-decyzje-i-otwarte-pytania).
+
+## Co się zmieniło w wersji 1.20 (przecinki i formy słów)
+
+| Temat | Jak jest zbudowane |
+|---|---|
+| Cel | zakładka „Pisanie” zauważa też to, czego nie widać w pojedynczych słowach: brakujący przecinek („Wiem że kłamiesz”) i słowo, które istnieje, ale tu nie pasuje („wstaje i ruszą do drzwi”). Te miejsca są podkreślone na żółto, a literówki, jak dotąd, na czerwono |
+| Bez internetu | wszystko liczy się na komputerze użytkownika (`norundria_skins/grammar/`), bez nowych bibliotek. Pliki zajmują 4,4 MB (paczka rośnie z 1,1 do 4,6 MB), wczytują się przy pierwszym zdaniu w 0,2 s i zajmują kilkanaście MB pamięci. Zwykła wiadomość sprawdza się w około 5 ms |
+| Słownik form | `lexicon.py` czyta słownik Morfologik (ponad 4 mln form, licencja BSD) prosto z pliku, bez rozpakowywania. Mówi, czym jest słowo: część mowy, liczba, przypadek, rodzaj, osoba. Obok leżą dwie listy policzone z tekstów: których znaczeń naprawdę się używa („boi” to „bać się”, a nie „boja”) i jakie formy warto ze sobą porównywać |
+| Modele | `model.py`: trzy sumy wag, osobno dla przecinków, pomylonych ogonków („ruszą” i „rusza”) i odmiany („karczma” i „karczmy”). Waga należy do kawałka otoczenia, np. do dwóch słów przy luce, najbliższego czasownika albo przyimka |
+| Nauka | `tools/train_grammar.py`: 426 książek z domeny publicznej (Wolne Lektury) i 140 tys. polskich zdań z Tatoeba, razem 13,6 mln słów, około 6 minut. Dialogi i zdania w czasie teraźniejszym liczą się mocniej, bo tak pisze się w grze. **Logi z gry nie biorą udziału w nauce** |
+| Wyniki | na 2873 słowach zmyślonych kwestii i opisów w stylu RP: 82% brakujących przecinków, 12 z 12 pomylonych ogonków i 18 z 57 innych złych form, a na dobrej wersji tych samych tekstów 2 pomyłki. Na tekstach odłożonych przed nauką: przecinki 65–84% (5–7 pomyłek na 1000 słów, bo książki mają też dawną interpunkcję), ogonki 78–86% (0,4–0,6), odmiana 24–40% (0,2–0,5) |
+| Pewność | progi `COMMA_FROM`, `LOOKALIKE_FROM` i `INFLECTION_FROM` są tak dobrane, żeby program rzadko czepiał się dobrego tekstu. Dlatego o złej odmianie mówi tylko wtedy, gdy jest prawie pewny, a słów z dwoma znaczeniami („ostrzy”) nie rusza |
+| Strona | zdanie idzie do sprawdzenia, gdy kończy je znak albo gwiazdka, a to, które się pisze, po 0,8 s przerwy. Zdanie, które przeszło do następnego bloczka, sprawdza się w całości. Podpowiedzi zostają w niezmienionej części zdania, więc podkreślenia nie migają. Gdy w jednym miejscu jest i literówka, i podpowiedź do zdania, widać literówkę |
+| Odrzucone | LanguageTool na komputerze: wymaga Javy 17 i 250 MB plików, zajmował do 900 MB pamięci, a „ruszą” zamiast „rusza” nie zauważył. Jego publiczny serwer albo AI: tekst wychodziłby z komputera przy każdym zdaniu |
+| Granice | nie szuka zbędnych przecinków, złego szyku ani powtórzeń. Nie widzi większości błędów odmiany i przecinków, przy których decyduje sens, a nie budowa zdania |
+| Testy | `tests/test_grammar.py` z 244 wierszami zmyślonych zdań (`tests/rp_sentences.txt`; pilnują, żeby skuteczność nie spadła), Node, Edge (rozdział 15) i prawdziwe logi właściciela, bez wypisywania treści |
 
 ## Co się zmieniło w wersji 1.19 (pisanie na czat)
 
@@ -19,7 +35,7 @@ Ten dokument opisuje, **co** budujemy, **jak** to działa i **w jakiej kolejnoś
 | Bloczki | jeden bloczek to jedna wiadomość: 256 znaków, tyle co pole czatu, razem z komendą. Nadmiar sam przechodzi do następnego, zawsze całymi słowami. Dalszy ciąg zaczyna się od tej samej komendy (np. `/nar 25`), a przerwana czynność dostaje gwiazdkę na końcu i na początku. Wklejone wiersze to osobne wiadomości |
 | Klawisze | Enter zaczyna nową wiadomość, Backspace na początku i Delete na końcu bloczka łączą dwa, strzałki przechodzą między nimi, Ctrl+Spacja otwiera podpowiedzi do ostatniego błędu przed kursorem, Ctrl+Z cofa słowo po słowie, także „Wyczyść” |
 | Strona | `js/chat-text.js` (podział, łączenie i cofanie, bez DOM) i `js/writing.js` (pole i podpowiedzi). Przezroczyste pole leży na „kartce” z tym samym tekstem: od niej ma wysokość, a na niej są podkreślenia. Słowo, które właśnie się pisze, jest sprawdzane dopiero po 0,8 s przerwy. Dopóki program czyta logi, strona co chwilę pyta od nowa o podkreślone słowa |
-| Granice | program sprawdza, czy słowo istnieje, więc nie widzi braku przecinka ani dobrego słowa w złym miejscu |
+| Granice | program sprawdza, czy słowo istnieje, więc nie widzi braku przecinka ani dobrego słowa w złym miejscu (zmienione w 1.20) |
 | Testy | pytest (`tests/test_spelling.py`, imiona i nazwy w `tests/test_session_service.py`), Node (`tests/js/writing.test.mjs`), Edge (rozdział 15) i prawdziwe logi właściciela |
 
 ## Co się zmieniło w wersji 1.18 (raporty z sesji RP)
@@ -649,6 +665,11 @@ Norundria_skins_system/
 │   ├── background.py                   # menu ikonki, autostart, tryb w tle, pilnowanie końca sesji
 │   ├── games.py                        # foldery gry na tym komputerze (migracja i sesje)
 │   ├── spelling.py                     # korektor polskiej pisowni (Windows), słownik i odmiana (wersja 1.19)
+│   ├── grammar/                        # brakujące przecinki i złe formy słów (wersja 1.20)
+│   │   ├── __init__.py                 # zdanie → podpowiedzi, progi pewności
+│   │   ├── lexicon.py                  # czym jest słowo i z czym można je pomylić (słownik Morfologik)
+│   │   ├── model.py                    # cechy miejsca w zdaniu i sumy wag
+│   │   └── files/                      # słownik, listy i wagi + LICENCJE.txt
 │   ├── sessions/                       # raporty z sesji RP (wersja 1.18)
 │   │   ├── logs.py                     # logi gry → jedna oś czasu, tylko fabuła i fakty
 │   │   ├── detect.py                   # granice sesji, kto prowadził, gracze i NPC
@@ -682,6 +703,7 @@ Norundria_skins_system/
 │   └── .github/workflows/append-only-guard.yml
 ├── tools/
 │   ├── setup_skins_repo.py             # wgrywa szablon, zakłada ruleset
+│   ├── train_grammar.py                # uczy modele z grammar/ (potrzebne tylko do ich zmiany)
 │   └── test_*_live.py                  # testy na prawdziwym GitHubie (gałęzie test-*)
 ├── tests/
 └── data/                               # w .gitignore: cache, rejestr, historia, kopie, raporty, szkice, sesje, słownik, konto.bin
@@ -948,6 +970,7 @@ Panel „Naprawa klonów” naprawia klony, po których postawieniu NPC znika (t
 | POST | `/api/sessions/{id}/copied` · `/send` | raport skopiowany albo wysłany przez webhook: sesja jest gotowa |
 | GET | `/api/writing` | zakładka „Pisanie”: `spelling` (czy w Windows jest polski korektor) i `words` (własny słownik) |
 | POST | `/api/writing/check` | `chunks`: słowa z interpunkcją, najwyżej 2000 naraz; zwraca `mistakes` (dla każdego kawałka lista `at`, `length`, `hints`) i `complete` (`false`, dopóki program czyta imiona i nazwy z logów) |
+| POST | `/api/writing/sentences` | `sentences`: najwyżej 100 zdań naraz; zwraca `hints` (dla każdego zdania lista `at`, `length`, `comma`, `hints`; `comma` mówi, że za słowem brakuje przecinka) |
 | POST | `/api/writing/words` · `/words/remove` | słowo `word` do słownika albo ze słownika; zwraca `words` |
 | GET | `/api/drafts` | szkice edytora z dysku, bez pikseli, najnowszy pierwszy |
 | GET | `/api/drafts/{id}` | szkic z pikselami (base64); 404, gdy go nie ma |
@@ -1104,7 +1127,7 @@ Przy kolejnych uruchomieniach konsola jest gotowa po około sekundzie. Nie ma me
   - webhook przyjmuje tylko adresy Discorda, a identyfikator sesji z adresu strony musi być datą, więc nie wskaże innego pliku;
   - regulamin Gemini API (sprawdzony 2026-12-23): dane osób z Europejskiego Obszaru Gospodarczego nie służą do ulepszania produktów także przy darmowym limicie, API jest od 18 lat, a program udostępniany innym w EOG wymaga płatnego planu;
   - zasady API Anthropic (sprawdzone 2026-12-23): teksty nie służą do uczenia modeli i są usuwane w ciągu 30 dni (oznaczone jako naruszenie zasad: do 2 lat). Claude Opus 5.6 działa tylko na kontach, które mają to przechowywanie przez 30 dni, czyli na wszystkich zwykłych.
-- **Pisanie na czat:** tekst idzie tylko do programu na tym komputerze, po kawałku i w treści zapytania, więc nie ma go na dysku, w dzienniku błędów ani w historii przeglądarki. Korektor Windows działa bez internetu. Na dysku zostają tylko słowa dodane do słownika (`data\slownik.txt`).
+- **Pisanie na czat:** tekst idzie tylko do programu na tym komputerze, po kawałku i w treści zapytania, więc nie ma go na dysku, w dzienniku błędów ani w historii przeglądarki. Korektor Windows i modele zdań działają bez internetu, a w plikach modeli są tylko liczby i pojedyncze słowa z publicznych tekstów. Na dysku zostają tylko słowa dodane do słownika (`data\slownik.txt`).
 - **Prywatność:** do publicznego repo trafiają tylko obraz, nazwa, nick, link źródłowy i nazwa pliku NPC. Nie trafiają tam adresy IP, e-maile ani nazwy kont systemowych.
 
 ---
@@ -1138,9 +1161,10 @@ Przy kolejnych uruchomieniach konsola jest gotowa po około sekundzie. Nie ma me
   - prawdziwe logi właściciela (bez wypisywania treści): 104 sesje, najdłuższy raport 42 ms, bez błędów; prawdziwe odmowy Google, Anthropic i Discorda przy zmyślonym kluczu i adresie; prawdziwe opisy od Gemini i wiadomości przez webhook (opis wersji 1.18 na początku planu).
 - **Pisanie na czat:**
   - pisownia z udawanym korektorem: odmiana imion, kolejność podpowiedzi, słowa pisane razem, imiona doczytane później, nazwy, które padają często i rzadko, słownik (powtórzenia, plik poprawiony w Notatniku, błąd zapisu i odczytu niczego nie kasuje), trasy. Prawdziwy korektor Windows w osobnym procesie, z kilku wątków, aż do końca programu (pomijany, gdy w systemie nie ma polskiego);
-  - bloczki w Node: podział z komendą i czynnością, łączenie, Enter, wklejanie, puste bloczki, cofanie i 60 losowych ciągów pisania po 120 kroków, w których nic nie może zginąć, a każdy bloczek musi mieścić się w wiadomości;
-  - w Edge (skrypt poza repo, prawdziwe klawisze i schowek przeglądarki, zmyślone logi): polskie litery z prawym Altem, podkreślanie i poprawianie myszą i z klawiatury, słownik, imiona wczytane z opóźnieniem, strzałki między bloczkami, wklejanie i kopiowanie, zmiana zakładki, odświeżenie, wyłączony program, Windows bez korektora, szerokości od 420 do 1920 px; litera przy 10 bloczkach zajmuje ok. 1 ms, a przy 150 ok. 14 ms;
-  - prawdziwe logi właściciela (bez wypisywania treści): z 45 tys. słów napisanych w grze podkreślone jest 2,7% (przed nazwami z logów 3,3%).
+  - podpowiedzi do zdań: słownik form (także dziwne słowa), znaki i gwiazdki, imiona, miejsce podpowiedzi, długi tekst bez znaków, kilka zapytań naraz, trasa. Na zmyślonych zdaniach w stylu RP test wymaga co najmniej 80% przecinków i ogonków przy najwyżej 4 pomyłkach na dobrym tekście. `uv run tools/train_grammar.py KATALOG porównaj` sprawdza, czy program liczy dokładnie to samo co skrypt uczący;
+  - bloczki w Node: podział z komendą i czynnością, łączenie, Enter, wklejanie, puste bloczki, cofanie i 60 losowych ciągów pisania po 120 kroków, w których nic nie może zginąć, każdy bloczek musi mieścić się w wiadomości, a każde słowo zdania leżeć tam, gdzie pokaże je podkreślenie;
+  - w Edge (skrypt poza repo, prawdziwe klawisze i schowek przeglądarki, zmyślone logi): polskie litery z prawym Altem, podkreślanie i poprawianie myszą i z klawiatury, słownik, imiona wczytane z opóźnieniem, strzałki między bloczkami, wklejanie i kopiowanie, zmiana zakładki, odświeżenie, wyłączony program, Windows bez korektora, szerokości od 420 do 1920 px, żółte podpowiedzi (przecinek, forma, zdanie przez dwa bloczki, brak migania, 30 wiadomości naraz); litera przy 10 bloczkach zajmuje ok. 1 ms, a przy 150 ok. 14 ms;
+  - prawdziwe logi właściciela (bez wypisywania treści): z 45 tys. słów napisanych w grze podkreślone jest 2,7% (przed nazwami z logów 3,3%). Podpowiedzi do zdań: na każde 1000 słów 27 brakujących przecinków, 6 pomylonych ogonków i 2 inne formy, a 65% wiadomości nie ma żadnej.
 - **Migracja:**
   - przygotowane pliki klonów w formacie NBT-tekst: próba na sucho niczego nie zmienia;
   - kopia powstaje przed zmianami;
@@ -1214,6 +1238,7 @@ Przy kolejnych uruchomieniach konsola jest gotowa po około sekundzie. Nie ma me
 | **Dodatek: poradnik w galerii** | zakładka „Poradnik”, `js/guide.js`, `js/guide-text.js` | krótka instrukcja strony i konsoli w samym programie, tematy rozwijane | ✔ testy i Edge |
 | **Dodatek: raporty z sesji** | zakładka „Sesje”, `sessions/`, `games.py`, `web/session_routes.py`, `js/session*.js` | po sesji powiadomienie, gotowy szkic do poprawienia i raport skopiowany na Discorda | ✔ testy, Edge, prawdziwe logi, Gemini i webhook; opis od prawdziwego Claude czeka na Twój klucz |
 | **Dodatek: pisanie na czat** | zakładka „Pisanie”, `spelling.py`, `web/writing_routes.py`, `js/writing.js`, `js/chat-text.js` | tekst bez literówek, podzielony na wiadomości, skopiowany do gry | ✔ testy, Edge i prawdziwe logi |
+| **Dodatek: przecinki i formy słów** | `grammar/`, `tools/train_grammar.py`, `/api/writing/sentences`, żółte podpowiedzi w `js/writing.js` | „Wiem że” i „ruszą” zamiast „rusza” podkreślone, dobry tekst zostaje w spokoju | ✔ testy, Edge i prawdziwe logi |
 | **8. Opcje** | tryb pancerny, `.exe`, malowanie po modelu 3D, pędzel w 64×64 | według potrzeb | — |
 
 - **MVP to Fazy 0–3.** Wersja 1.0 to Fazy 0–7.
@@ -1249,6 +1274,7 @@ Przy kolejnych uruchomieniach konsola jest gotowa po około sekundzie. Nie ma me
 | Google albo Anthropic zmieni modele, limity lub regulamin | opis się nie napisze | kilka darmowych modeli w zapasie, druga firma do wyboru, komunikat mówiący, co zrobić, i „Kopiuj polecenie”, które działa z każdym czatem. Lista modeli jest w jednym miejscu, na początku `sessions/ai.py` |
 | AI coś zmyśli albo przekręci | nieprawda w raporcie | polecenie zabrania dopisywania, rozmowa stoi obok opisu, nagrody od AI wymagają kliknięcia, a raport wychodzi dopiero po kliknięciu |
 | Windows bez polskiego korektora | zakładka „Pisanie” nie podkreśla błędów | podkreśla je wtedy przeglądarka, a strona mówi, gdzie szukać podpowiedzi i jak dodać słownik w Windows; podział na wiadomości działa bez zmian |
+| Żółta podpowiedź jest zła | ktoś zepsuje dobre zdanie | progi ustawione na rzadkie pomyłki, podpis „Chyba…”, nic nie zmienia się bez kliknięcia, a Ctrl+Z cofa poprawkę |
 | Nowy komputer, reinstalacja Windows albo inne konto | zapisany klucz się nie odczyta | program usuwa plik, wyjaśnia dlaczego i prosi o klucz; ten sam klucz od administratora można wpisać ponownie |
 
 ---
@@ -1291,6 +1317,7 @@ Przy kolejnych uruchomieniach konsola jest gotowa po około sekundzie. Nie ma me
 | Szkic pisany sam po sesji | domyślnie wyłączony, bo wysyła zapis sesji do AI bez kliknięcia, a z modelem Claude każdy taki szkic kosztuje |
 | Pisanie na czat | osobna zakładka, dla każdego; tekst jest w niej tylko na chwilę i nigdzie się nie zapisuje (wersja 1.19) |
 | Słowa znane przy pisaniu | własny słownik, imiona postaci i często padające nazwy z logów |
+| Przecinki i formy słów | małe modele w programie, uczone tylko na publicznych tekstach; bez serwera, bez AI i bez Javy (wersja 1.20) |
 | Komenda przy pisaniu | wpisywana w polu razem z tekstem; dalszy ciąg w następnym bloczku program zaczyna od niej sam |
 | Tekst po wklejeniu do gry | zostaje w bloczkach aż do „Wyczyść”, a Ctrl+Z go przywraca |
 
@@ -1312,3 +1339,4 @@ Przy kolejnych uruchomieniach konsola jest gotowa po około sekundzie. Nie ma me
 - GitHub: [Git Data API: drzewa](https://docs.github.com/en/rest/git/trees)
 - [skinview3d](https://github.com/bs-community/skinview3d): podgląd 3D skinów (MIT)
 - [uv](https://docs.astral.sh/uv/): instalacja Pythona i bibliotek
+- [Morfologik](https://github.com/morfologik/morfologik-stemming): słownik form polskich słów (BSD); [Tatoeba](https://tatoeba.org/pl/downloads) (CC BY 2.0 FR) i [Wolne Lektury](https://wolnelektury.pl): teksty do nauki modeli

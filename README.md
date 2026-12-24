@@ -15,7 +15,7 @@ zasada **tylko dodawanie**: niczego nie da się podmienić, a usunięte pliki s�
 - **Naprawa klonów** (w galerii: Narzędzia): klony z Mob Clonera, po których postawieniu NPC znika (wraca tam, gdzie go sklonowano, przez opcję `fix_mc-2025` moda RandomPatches). Program usuwa z nich zapamiętany obrys `BoundingBox`, bajt w bajt i z kopią folderu.
 - **Konsola:** link albo plik → link z GitHuba w schowku; narzędzia z galerii (poza naprawą klonów), w tym migracja NPC.
 - **Raporty z sesji RP** (zakładka „Sesje”; widać ją u właściciela repozytorium albo po wpisaniu `SESSION_REPORTS=true` w `.env`): program znajduje sesje w logach Minecrafta, także rozbite na kilka plików i dni, i układa raport na Discorda: uczestników, NPC, nagrody i straty. Opis akcji pisze AI z własnym kluczem (darmowe Gemini albo płatny Claude, model do wyboru) albo dowolny czat przez „Kopiuj polecenie”. Raport się kopiuje albo wysyła przez webhook.
-- **Pisanie na czat** (zakładka „Pisanie”): pole na kwestie i narrację, które podkreśla błędy w polskim tekście i podpowiada poprawne słowa (korektor Windows, bez internetu; zna też własny słownik oraz imiona i częste nazwy z logów gry). Tekst sam dzieli się na wiadomości do 256 znaków, z powtórzoną komendą i gwiazdkami, i nigdzie się nie zapisuje.
+- **Pisanie na czat** (zakładka „Pisanie”): pole na kwestie i narrację, które podkreśla literówki, brakujące przecinki i źle odmienione słowa i podpowiada poprawne. Działa bez internetu: słowa sprawdza korektor Windows, a zdania małe modele dołączone do programu. Zna też własny słownik oraz imiona i częste nazwy z logów gry. Tekst sam dzieli się na wiadomości do 256 znaków, z powtórzoną komendą i gwiazdkami, i nigdzie się nie zapisuje.
 - **Skrót klawiszowy (Windows):** skopiuj adres obrazka, naciśnij Ctrl+Alt+V → link w schowku. Także w tle, z ikonką przy zegarze.
 - **Pilnowanie zasady „nic nie znika”:** strażnik w repozytorium, rejestr skinów, przywracanie, kopie zapasowe.
 - **Aktualizacja jednym przyciskiem:** w galerii (Narzędzia → Aktualizacja programu) program sprawdza najnowsze wydanie na GitHubie, podmienia tylko zmienione pliki (z kopią i wycofaniem po błędzie) i sam uruchamia się ponownie. Klucz, nick, ustawienia i dane zostają.
@@ -43,5 +43,7 @@ Klucz i nick: `data\konto.bin` (DPAPI; poza Windows `~/.config/norundria-skins/k
 
 Wydanie paczki dla użytkowników: podnieś wersję (`__version__` w `norundria_skins/__init__.py` i `version` w `pyproject.toml`, potem `uv lock`), wypchnij zmiany i tag `v<wersja>` (np. `v1.0.1`). Workflow odrzuci tag niezgodny z `__version__`. Z tego wydania programy użytkowników zaktualizują się przyciskiem w galerii. Próbne zbudowanie paczki bez publikacji: `gh workflow run release.yml`.
 Ikona: `uv run python tools/make_icon.py` (tworzy `ikona.ico` z logo w `web/static/logo.png`).
+
+Podpowiedzi do zdań w zakładce „Pisanie”: `uv run tools/train_grammar.py KATALOG` liczy modele od nowa. Skąd wziąć teksty, mówi początek skryptu, a skąd są gotowe pliki, `norundria_skins/grammar/files/LICENCJE.txt`.
 
 Architektura i etapy prac: [PLAN.md](PLAN.md). Szablon strażnika: [skins_repo/](skins_repo/).
