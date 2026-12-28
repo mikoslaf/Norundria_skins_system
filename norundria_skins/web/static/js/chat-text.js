@@ -238,6 +238,10 @@ export class History {
     this.state = state;
   }
 
+  get canUndo() {
+    return this.#past.length > 0;
+  }
+
   undo() {
     return this.#move(this.#past, this.#future);
   }

@@ -435,3 +435,125 @@ body:has(.report .finish) #toast { bottom: 84px; }
 .writing .dictionary { margin-top: 16px; }
 .writing .dictionary summary { width: max-content; color: var(--accent); font-size: 13px; cursor: pointer; }
 .writing .dictionary p { margin: 8px 0; font-size: 13px; }
+
+/* Pancerze: zestawy, postać z miejscami na pancerz, przedmioty do wybranego miejsca i liczby do gry przyklejone na dole. */
+main:has(> div > .armour) { max-width: 1640px; }
+body:has(.armour) #toast { bottom: 116px; }
+.armour { display: grid; grid-template: "builds model choices" auto "numbers numbers numbers" auto / 210px minmax(574px, 1fr) minmax(476px, 584px); gap: 16px; align-items: start; --bar: 93px; }
+.armour > :not(.numbers) :is(button, input) { scroll-margin-bottom: var(--bar); } /* to, co wybiera się klawiaturą, nie chowa się pod paskiem z liczbami */
+.armour > .builds { grid-area: builds; }
+.armour > .model { grid-area: model; container-type: inline-size; }
+.armour > .choices { grid-area: choices; }
+.armour > :is(.builds, .choices) { position: sticky; top: 72px; max-height: calc(100vh - 176px); overflow: auto; }
+.armour > .builds { scroll-padding-top: 100px; } /* wiersze wybierane klawiaturą nie chowają się pod przyklejonym nagłówkiem */
+.armour > .choices { scroll-padding-top: 40px; }
+.armour .title { display: flex; justify-content: space-between; align-items: center; gap: 8px; min-height: 32px; }
+.armour .title button { padding: 3px 10px; font-size: 13px; }
+.armour h2 { margin: 0; }
+.armour p { margin: 6px 0; font-size: 13px; }
+.armour [data-quality="beznadziejna"] { --quality: #f0766c; }
+.armour [data-quality="slaba"] { --quality: #e6ac3c; }
+.armour [data-quality="standardowa"] { --quality: #b4bcc8; }
+.armour [data-quality="dobra"] { --quality: #6fcf7a; }
+.armour [data-quality="wysmienita"] { --quality: #b199f0; }
+.armour [data-quality="unikatowa"] { --quality: #62b0f2; }
+
+.armour .head { flex-wrap: wrap; }
+.armour .head > input { flex: 2 1 200px; }
+.armour .head > .labels { flex: 1 1 170px; }
+.armour .about { flex-wrap: wrap; gap: 0 12px; align-items: baseline; }
+.armour .about .link { font-size: 13px; }
+.armour .versions { max-height: 108px; margin: 4px 0 10px; overflow: auto; }
+.armour .versions button { font-size: 12px; }
+.armour .find { position: sticky; top: -16px; z-index: 1; margin: -16px -16px 0; padding: 16px 16px 8px; background: var(--panel); }
+.armour .find [type="search"] { width: 100%; margin-top: 8px; padding: 5px 10px; font-size: 14px; }
+.armour .builds .chips { gap: 4px; margin: 0; }
+.armour .builds .chips button { padding: 1px 9px; font-size: 12px; }
+
+.armour .listed h3 { margin: 12px 0 2px; font-size: 13px; font-weight: 600; color: var(--muted); overflow-wrap: anywhere; }
+.armour .listed ul { list-style: none; margin: 0 -8px; padding: 0; }
+.armour .listed li { display: flex; border-radius: 6px; }
+.armour .listed li:is(:hover, .current) { background: var(--panel-2); }
+.armour .listed li button { padding: 4px 8px; border: 0; background: none; text-align: left; font-size: 14px; }
+.armour .listed .open { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.armour .listed .tags { display: block; font-size: 12px; font-weight: 400; color: var(--muted); }
+.armour .listed .current .open { color: var(--accent); font-weight: 600; }
+.armour .listed .remove { color: var(--muted); }
+.armour .listed .remove:hover { color: var(--danger); }
+
+/* Postać: miejsca ułożone jak na ekwipunku w grze, prawa strona postaci po lewej. Gdy jest wąsko, dłonie schodzą pod ręce. */
+.doll { display: grid; gap: 8px; margin-top: 14px; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-rows: minmax(68px, auto);
+  grid-template-areas: "whole head2 ." "whole head1 ." "right-arm2 torso3 left-arm2" "right-hand torso2 left-hand" "right-leg3 torso1 left-leg3" "right-foot trousers left-foot"; }
+@container (min-width: 540px) {
+  .doll { grid-template-columns: repeat(5, minmax(0, 1fr));
+    grid-template-areas: "whole . head2 . ." "whole . head1 . ." "right-hand right-arm2 torso3 left-arm2 left-hand" ". . torso2 . ." ". right-leg3 torso1 left-leg3 ." ". right-foot trousers left-foot ."; }
+}
+.doll .whole { grid-area: whole; align-self: start; display: grid; gap: 6px; }
+.doll .whole h3 { margin: 0; font-size: 12px; font-weight: 600; text-align: center; color: var(--muted); }
+.doll .whole button { padding: 5px 4px; font-size: 13px; }
+.doll .slot { display: flex; flex-direction: column; justify-content: flex-start; padding: 5px 6px; border-left: 3px solid var(--quality, var(--line)); background: var(--bg); text-align: left; font-size: 13px; line-height: 1.3; overflow-wrap: anywhere; }
+.doll .slot[aria-pressed="true"] { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); border-left-color: var(--quality, var(--accent)); }
+.doll .slot.also { border-color: var(--accent); border-style: dashed; border-left: 3px solid var(--quality, var(--accent)); }
+.doll .slot .place { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 4px; margin-bottom: 2px; font-size: 11.5px; color: var(--muted); }
+.doll .slot .quality { color: var(--quality); font-size: 12px; }
+.doll .slot.empty .worn { color: var(--muted); }
+
+.choices .check { margin: 8px 0; font-size: 13px; }
+.choices .grades { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px; }
+.choices .names { position: sticky; top: -16px; margin: 8px -16px 0; padding: 6px 16px; background: var(--panel); border-bottom: 1px solid var(--line); font-size: 11.5px; text-align: center; color: var(--quality); }
+.choices .names span { color: var(--quality); }
+.choices .item { padding: 7px 0 8px; border-bottom: 1px solid var(--line); }
+.choices .item h3 { display: flex; justify-content: space-between; gap: 8px; margin: 0 0 4px; font-size: 14px; font-weight: 600; }
+.choices .item h3 span { font-size: 12px; font-weight: 400; }
+.choices .grades button { padding: 4px 0; font-size: 11.5px; line-height: 1.4; font-variant-numeric: tabular-nums; color: var(--quality); }
+.choices .grades button:hover { border-color: var(--quality); }
+.choices .grades button[aria-pressed="true"] { background: var(--quality); border-color: var(--quality); color: var(--bg); font-weight: 600; }
+.choices .grades .price { display: block; color: var(--muted); }
+.choices .grades [aria-pressed="true"] .price { color: inherit; }
+
+/* Podpisy stref i dokładne sumy są w ::before i ::after, więc zaznaczenie wiersza myszą kopiuje same liczby. */
+.armour .numbers { grid-area: numbers; position: sticky; bottom: 0; z-index: 2; display: flex; gap: 8px 24px; align-items: center; justify-content: center; padding: 10px 16px; border-color: var(--muted); }
+.armour .numbers p { margin: 0; text-align: center; font-size: 18px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.armour .numbers .sums { padding-left: 16px; border-left: 1px solid var(--line); white-space: nowrap; user-select: none; }
+.armour .numbers .zone { display: inline-block; min-width: 108px; vertical-align: top; line-height: 1.35; }
+.armour .numbers .zone::before { content: attr(data-label); display: block; font-size: 12px; font-weight: 400; color: var(--muted); }
+.armour .numbers .zone::after { content: attr(data-exact); display: block; min-height: 15px; font-size: 11px; font-weight: 400; color: var(--muted); }
+.armour .fortress { text-align: center; white-space: nowrap; }
+.armour .fortress button { width: 25px; padding: 2px 0; border-radius: 0; font-size: 13px; line-height: 1.35; }
+.armour .fortress button + button { margin-left: -1px; }
+.armour .fortress button:first-child { border-radius: 6px 0 0 6px; }
+.armour .fortress button:last-child { border-radius: 0 6px 6px 0; }
+.armour .fortress button[aria-pressed="true"] { background: var(--line); font-weight: 600; }
+.armour .fortress:not([data-exact=""]) button[aria-pressed="true"] { border-color: var(--accent); background: var(--accent); color: var(--accent-text); }
+.armour .numbers .fortress::after { color: var(--accent); }
+
+@media (max-width: 1356px) {
+  .armour { grid-template: "model choices" auto "builds choices" 1fr "numbers numbers" auto / minmax(574px, 1fr) minmax(0, 584px); }
+  .armour > .builds { position: static; max-height: none; }
+}
+@media (max-width: 1280px) {
+  .armour .numbers .zone { min-width: 90px; }
+}
+@media (max-width: 1160px) {
+  .armour { --bar: 157px; } /* pasek ma tu dwa rzędy, a niżej trzy i cztery */
+  .armour .numbers { flex-wrap: wrap; }
+  .armour .numbers .line { flex-basis: 100%; }
+}
+@media (max-width: 1080px) {
+  .armour { grid-template: "model" auto "choices" auto "builds" auto "numbers" auto / minmax(0, 1fr); }
+  .armour > .choices { position: static; max-height: none; }
+  .choices .names { position: static; }
+}
+@media (max-width: 680px) {
+  .armour { --bar: 202px; }
+  .armour .numbers { gap: 8px 10px; }
+  .armour .numbers p { font-size: 15px; }
+  .armour .numbers .line .zone { min-width: 31%; }
+  .armour .numbers .sums { padding-left: 12px; }
+  .armour .numbers .sums .zone { min-width: 68px; }
+  .armour .numbers .fortress::before { font-size: 11px; }
+  .armour .fortress button { width: 20px; }
+}
+@media (max-width: 420px) {
+  .armour { --bar: 262px; }
+}

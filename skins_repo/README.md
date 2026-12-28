@@ -6,6 +6,7 @@ Skiny NPC serwera Norundria (mod CustomNPC). Pliki dodaje program
 ## Zasada: tylko dodawanie
 
 Raz dodanego skina **nie wolno usunąć ani podmienić**, bo link do niego może być użyty w grze.
+Pliki zestawów pancerzy mają tę samą ochronę.
 
 - Automat (strażnik w GitHub Actions) przywraca usunięte i zmienione pliki.
 - Historii tego repozytorium nie da się przepisać.
@@ -15,9 +16,11 @@ Raz dodanego skina **nie wolno usunąć ani podmienić**, bo link do niego może
 ```
 skins/<folder>/<nazwa>--<id>.png   skin; w pliku zapisane są nazwa, model, data, autor i źródło
 skins/.hidden/<id>.json            skin ukryty w galerii (plik i link zostają)
+skins/.pancerze/<id>-<wersja>.json zestaw pancerza NPC: części i ich jakość
 ```
 
-`<id>` to skrót pikseli obrazu, więc ten sam skin ma zawsze ten sam identyfikator.
+`<id>` skina to skrót pikseli obrazu, więc ten sam skin ma zawsze ten sam identyfikator.
+Zestaw pancerza po każdej zmianie dostaje nowy plik z wyższym numerem wersji. Liczy się najwyższy.
 
 ## Link do gry
 

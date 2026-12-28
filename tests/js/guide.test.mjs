@@ -4,7 +4,7 @@ import { test } from "node:test";
 
 import { ESSENTIALS, GUIDE, blockTexts, inlineParts, visibleGroups } from "../../norundria_skins/web/static/js/guide-text.js";
 
-const PAGES = /^#\/(add|tools|sessions|write|help(\/[a-z0-9-]+)?)?$/; // strony, które ma program (app.js)
+const PAGES = /^#\/(add|tools|sessions|write|armour|help(\/[a-z0-9-]+)?)?$/; // strony, które ma program (app.js)
 
 function allTexts() {
   const texts = [...ESSENTIALS];

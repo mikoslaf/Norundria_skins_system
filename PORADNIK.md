@@ -8,6 +8,7 @@ Z tego poradnika dowiesz się, jak uruchomić program **Norundria Skins** i jak 
 - **Skrót klawiszowy:** kopiujesz adres obrazka w przeglądarce, naciskasz **Ctrl+Alt+V** i po 2 sekundach link z GitHuba jest w schowku. Bez przełączania okien.
 - **Konsola (czarne okno, dla chętnych):** wklejasz link i dostajesz link z GitHuba. Stare linki u NPC zamienia też polecenie `:migruj`.
 - **Pisanie na czat:** piszesz kwestie i narrację w przeglądarce, a program podkreśla błędy i dzieli tekst na wiadomości, które mieszczą się na czacie Minecrafta (rozdział 19).
+- **Zestawy pancerzy NPC:** wybierasz, co NPC ma na sobie i jakiej jakości, a program liczy punkty pancerza do wklejenia w grze i cenę zestawu. Zapisane zestawy widzą wszyscy (rozdział 20).
 - **Raporty z sesji RP (dla osób, które prowadzą sesje):** program czyta logi gry i układa z nich raport do wklejenia na Discordzie (rozdział 18).
 
 > **Najważniejsza zasada: skinów nie da się usunąć ani podmienić.**
@@ -34,6 +35,7 @@ Z tego poradnika dowiesz się, jak uruchomić program **Norundria Skins** i jak 
 17. Dla administratora: jak przygotować klucz dostępu
 18. Raporty z sesji RP
 19. Pisanie na czat
+20. Zestawy pancerzy NPC
 
 ---
 
@@ -363,6 +365,7 @@ W galerii możesz:
 - **wkleić link** (**Ctrl+V**) w dowolnym miejscu strony albo **przeciągnąć plik PNG** na stronę, żeby dodać nowy skin (rozdział 10);
 - w **Narzędziach** zamienić stare linki u NPC w świecie i w klonach, naprawić znikające klony (rozdział 7), przejrzeć historię wysyłek (rozdział 13) i zaktualizować program jednym przyciskiem (rozdział 14);
 - w zakładce **Pisanie** napisać tekst na czat bez literówek (rozdział 19);
+- w zakładce **Pancerze** ułożyć zestaw pancerza dla NPC i skopiować jego liczby (rozdział 20);
 - w zakładce **Sesje**, jeśli ją masz, zrobić raport z sesji RP (rozdział 18).
 
 Przy każdym skinie widać jego wymiary (**64×64**, **64×32** albo **HD**) i nick osoby, która go dodała. Skin moba ma pod nazwą znaczek z nazwą moba, np. **Świnia**. Wyszukiwarka znajduje skiny także po tej nazwie.
@@ -621,6 +624,8 @@ W obu sposobach Twój klucz i nick (plik `data\konto.bin`), ustawienia (plik `.e
 | Sesje: nie ma powiadomienia po sesji | Program musi działać w tle (ikonka przy zegarze). Powiadomienie przychodzi kilka minut po zamknięciu gry, a gdy gra zostaje włączona, 45 minut po ostatniej wypowiedzi. Raport zrobisz też bez niego, w zakładce **Sesje** (rozdział 18). |
 | Sesje: na liście nie ma mojej sesji | Zaznacz **Pokaż też sesje, których nie prowadzę, i ukryte**. Jeśli prowadzisz z innego konta Minecrafta, dopisz jego nick w **Ustawieniach** zakładki **Sesje**. Program widzi tylko logi gry z tego komputera. |
 | Pisanie: „W tym Windows nie ma polskiego słownika” | Dodaj w Windows język polski: **Ustawienia → Czas i język → Język** (w Windows 11: **Język i region**) **→ Dodaj język**, a potem uruchom program ponownie. Do tego czasu błędy podkreśla przeglądarka, a niektóre przeglądarki sprawdzają pisownię w internecie. |
+| Pancerze: „Tych części program nie liczy” | Zestaw ma rzeczy, których nie ma w cenniku Twojej wersji programu. Jeśli ktoś ułożył go w nowszej wersji, zaktualizuj swoją (rozdział 14). Jeśli wycofano je z systemu, kliknij **Usuń je z zestawu** i zapisz zestaw jeszcze raz. |
+| Pancerze: „Ten zestaw ma już nowszą wersję” | Zestaw zmienił się w innym oknie albo na innym komputerze. Otwórz go z listy jeszcze raz. Swoje zmiany możesz wcześniej zapisać osobno przyciskiem **Klonuj**. |
 | Galeria pokazuje skin na złym modelu | Program źle rozpoznał model. Na stronie skina wybierz właściwy w **Pokaż na modelu** (rozdział 9). W grze liczy się tylko model ustawiony u NPC. |
 
 ---
@@ -808,3 +813,79 @@ To domysły, a nie reguły: na próbnych tekstach w stylu RP program znalazł 82
 - **Twój słownik:** dobre słowo, które jest podkreślone na czerwono, kliknij i wybierz **Dodaj … do słownika**. Program zapamięta je razem z odmianą. Słownik jest pod bloczkami, a kliknięcie słowa usuwa je z niego.
 
 > **Tekst nigdzie się nie zapisuje i nie wychodzi z Twojego komputera.** Znika, gdy odświeżysz albo zamkniesz stronę. Na dysku zostają tylko słowa dodane do słownika (plik `data\slownik.txt`).
+
+---
+
+## 20. Zestawy pancerzy NPC
+
+Zakładka **Pancerze** w galerii liczy punkty, cenę i wagę pancerza według „Cennika 3.0”. Wybierasz, co NPC ma na sobie, a program podaje liczby do wklejenia w grze.
+
+### Krok po kroku
+
+1. Kliknij miejsce na postaci, np. **G. głowa**. Po prawej pojawi się lista przedmiotów, które można tam założyć.
+2. Przy przedmiocie kliknij jakość: od **Beznadziejnej** do **Unikatu**. Na przyciskach są punkty cięte/kolne/obuchowe, a pod nimi cena w arjonach (₳). **Zdejmij** opróżnia miejsce.
+3. Rzeczy na ręce, dłonie, nogi i stopy zakładają się i schodzą od razu po obu stronach. Drugie miejsce ma wtedy przerywaną ramkę. Jeśli strony mają się różnić, odznacz **Obie strony naraz** nad listą.
+4. Chcesz mocniejszą albo słabszą wersję całego zestawu? Przyciski **▲ Wyższa** i **▼ Niższa** obok głowy zmieniają jakość wszystkich części naraz o jeden stopień. Część, która ma już skrajną jakość, przy niej zostaje.
+5. Pomyłkę wycofa **↶ Cofnij** obok nazwy albo **Ctrl+Z**. **Ctrl+Y** przywraca to, co się cofnęło.
+6. Liczby na dole zmieniają się od razu. **Kopiuj** daje całą linijkę, np. `34/26/32 27/18/13 30/20/16 30/20/16 18/12/18 18/12/18`. Kolejne trójki to: głowa, tułów, lewa ręka, prawa ręka, lewa noga, prawa noga. Obok widać **wagę** i **cenę** całego zestawu.
+7. Postać ma specjalizację **Chodząca twierdza**? Kliknij jej poziom (1–4) obok liczb. Każdy dodaje 15% do punktów pancerza, więc czwarty daje 60%. **Kopiuj** bierze wtedy powiększone liczby.
+8. Jeśli chcesz wrócić do zestawu później, wpisz nazwę i kliknij **Zapisz**. Obok nazwy możesz dodać etykiety, np. `Straż, Brama`: łatwiej go potem znajdziesz.
+
+### Szablony
+
+Nie musisz układać zestawu od zera. Na liście po lewej jest osiem szablonów, od najlżejszego i najtańszego do najcięższego, a wszystko w nich ma jakość standardową:
+
+| Szablon | Co ma na sobie |
+|---|---|
+| Bandyta | kirys skórzany na przeszywanicy, bez hełmu |
+| Zwiadowca | cała zbroja skórzana |
+| Łucznik | łebka, kolcza kamizelka na przeszywanicy i skórzane naręczaki |
+| Piechur | hełm stożkowy, kolczuga na przeszywanicy, a na nogach skóra |
+| Strażnik miejski | kapalin z kapturem kolczym, brygantyna na przeszywanicy, a na rękach i nogach skóra |
+| Najemnik | barbuta i zbroja brygantynowa, a pod nią kolcza kamizelka |
+| Rycerz | armet i cała zbroja płytowa, a pod nią kolczuga |
+| Rycerz zakonny | hełm garnczkowy, kirys i naręczaki na długiej kolczej tunice, a na nogach kolcze nogawice |
+
+Kliknij szablon, a liczby na dole są od razu gotowe do skopiowania. Możesz go też potraktować jako początek własnego zestawu: zmień jakość albo części, kliknij **Klonuj**, wpisz nazwę i kliknij **Zapisz**. Sam szablon zostaje wtedy bez zmian.
+
+### Miejsca na postaci
+
+**P.** i **L.** to prawa i lewa strona postaci. Postać stoi przodem do Ciebie, więc jej prawa strona jest po lewej stronie ekranu. **G.**, **Ś.** i **D.** to górna, środkowa i dolna warstwa: górna jest na wierzchu, a dolna przy ciele.
+
+| Miejsce | Co się tam zakłada |
+|---|---|
+| G. głowa | hełm |
+| D. głowa | kaptur kolczy albo czepiec pikowany |
+| G. tors | kirys, brygantyna albo kirys skórzany |
+| Ś. tors | kolcza kamizelka, kolczuga albo kolcza tunika |
+| D. tors | kamizelka przeszywana, przeszywanica albo tunika przeszywana |
+| Ręka i dłoń | naręczak i rękawica, osobno na każdą stronę |
+| Noga i stopa | bigwant i trzewik, osobno na każdą stronę |
+| Spodnie | nogawice kolcze albo pikowane, jedne na obie nogi |
+
+Miejsca stoją tak jak na ekwipunku w grze. Spodni tam nie ma, ale są w cenniku, więc mają pole między stopami.
+
+### Jak program liczy
+
+- Punkty wszystkich przedmiotów, które chronią daną część ciała, dodają się. Niektóre chronią kilka naraz, np. kolcza tunika: tors, ręce i nogi. Widać to przy nazwie przedmiotu na liście. Rękawica liczy się do ręki, a trzewik do nogi.
+- Gra przyjmuje tylko całe liczby, więc gotowa suma jest zaokrąglona **w dół**. Dokładna suma stoi pod spodem małymi cyframi.
+- **Chodząca twierdza** powiększa dokładną sumę, a w dół zaokrągla się dopiero wynik. Pod spodem zostaje wtedy suma bez specjalizacji. Cena i waga się nie zmieniają. Poziom nie zapisuje się w zestawie: gdy otworzysz inny zestaw albo odświeżysz stronę, wraca do 0.
+- **Cena** to suma cen wszystkich rzeczy na postaci, w arjonach (₳). Cena każdej z nich stoi przy jej miejscu.
+- **Waga** to suma wag tych rzeczy. Od jakości dobrej wzwyż są w cenniku lżejsze.
+- Naręczaki, rękawice, bigwanty i trzewiki są w cenniku na sztuki, więc para kosztuje i waży dwa razy tyle. Spodnie i ubrania z rękawami albo nogawkami liczą się raz.
+- Ceny i wagi nie wkleja się do gry, dlatego **Kopiuj** ich nie bierze.
+
+### Zapisane zestawy
+
+Lista zestawów jest po lewej: najpierw Twoje, potem szablony, a pod nimi zestawy innych osób.
+
+- **Zestawy są wspólne.** Każdy, kto ma ten program, widzi je razem z Twoim nickiem.
+- **Zmienić albo usunąć** zestaw może tylko jego autor. Usuwa go **×** przy nazwie.
+- **Klonuj** robi z otwartego zestawu osobną kopię. Tak przerobisz cudzy zestaw albo zrobisz podobny do własnego.
+- **Szukaj zestawu** nad listą sprawdza nazwy, nicki i etykiety. Polskie znaki i wielkość liter nie mają znaczenia.
+- **Etykiety** oddzielasz przecinkami, a w jednym zestawie może ich być najwyżej 8. Kliknij etykietę nad listą, żeby zostały na niej tylko zestawy, które ją mają. Drugie kliknięcie pokazuje znowu wszystkie.
+- **Starsze wersje** pod nazwą to daty poprzednich zapisów zestawu (najwyżej 50 ostatnich). Kliknij datę, a tamta wersja pokaże się na postaci. Chcesz do niej wrócić? Kliknij **Zapisz**. W cudzym zestawie zamiast tego kliknij **Klonuj**.
+- Zestaw pamięta **części i ich jakość, a nie liczby**. Gdy zmienią się punkty albo ceny w cenniku, po aktualizacji programu wszystkie zestawy same pokażą nowe.
+- Niezapisane zmiany przetrwają odświeżenie strony i zamknięcie przeglądarki, ale nie da się ich już wtedy cofnąć przyciskiem **↶ Cofnij**. Zanim otworzysz inny zestaw, program zapyta, czy je porzucić.
+
+> **Zestawy są publiczne, tak jak skiny.** Leżą w tym samym miejscu na GitHubie, a ich poprzednie i usunięte wersje zostają tam na zawsze. Nie zdradzaj więc w nazwach i etykietach niczego, o czym gracze nie powinni wiedzieć.

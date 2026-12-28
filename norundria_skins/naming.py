@@ -8,6 +8,7 @@ _POLISH = str.maketrans("ąćęłńóśźżĄĆĘŁŃÓŚŹŻ", "acelnoszzACELNO
 _SEGMENT = re.compile(r"[a-z0-9_-]{1,32}")
 _ID_SUFFIX = re.compile(r"^(?P<slug>.*?)--(?P<id>[0-9a-f]{12})$")
 HIDDEN_PREFIX = "skins/.hidden/"
+ARMOUR_PREFIX = "skins/.pancerze/"
 
 
 def slugify(text: str, max_length: int = 32) -> str:
@@ -46,6 +47,11 @@ def skin_path(folder: str, slug: str, skin_id: str) -> str:
 
 def hidden_path(skin_id: str) -> str:
     return f"{HIDDEN_PREFIX}{skin_id}.json"
+
+
+def armour_path(build_id: str, version: int) -> str:
+    """Zestaw pancerza. Plików nie da się zmieniać, więc każdy zapis zestawu to następna wersja w nowym pliku."""
+    return f"{ARMOUR_PREFIX}{build_id}-{version}.json"
 
 
 def parse_skin_path(path: str, blob_sha: str) -> tuple[str, str, str]:

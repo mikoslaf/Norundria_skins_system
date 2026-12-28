@@ -32,7 +32,7 @@ from ..drafts import Draft, DraftError, Drafts
 from ..github_store import GitHubError
 from ..naming import github_page
 from ..uploader import NO_KEY, Result, UnusualSize, UploadError, own_entity
-from . import migration, repair, security, session_routes, thumbnails, writing_routes
+from . import armour_routes, migration, repair, security, session_routes, thumbnails, writing_routes
 
 APP_ID = "norundria-skins"
 STATIC = Path(__file__).parent / "static"
@@ -667,4 +667,5 @@ def create_app(app: App) -> FastAPI:
 
     session_routes.add(api, app)
     writing_routes.add(api, app)
+    armour_routes.add(api, app)
     return api

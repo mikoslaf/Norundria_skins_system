@@ -27,6 +27,7 @@ _PENDING_SECONDS = 600  # tyle pamiętamy świeżo dodany plik, którego drzewo 
 _ZIPBALL_THRESHOLD = 20
 _ZIPBALL_LIMIT = 200_000_000  # bajtów: wielokrotność całego repo skinów; większe pobieramy plik po pliku
 INVALID_SKIN = "Ten plik nie może być skinem (za duży albo ma za duże wymiary), więc program go nie pokazuje."
+DIFFERENT = "Pobrany plik różni się od tego w repozytorium. Spróbuj za kilka minut."
 WORLD = "world"  # source.type skinów z NPC postawionych w świecie (:migruj z folderem świata)
 WORLD_SUFFIX = "(ze świata)"
 GUESSES = "moby.json"
@@ -100,6 +101,8 @@ class Catalog:
         self.cache_dir = data_dir / "cache"
         self.registry = registry
         self._lock = threading.RLock()
+        self._files: dict[str, str] = {}  # wszystko w skins/ z ostatniego drzewa GitHuba: ścieżka → suma git
+        self._pending_files: dict[str, tuple[float, str]] = {}  # świeżo dodane pliki, które nie są skinami
         self._skins: dict[str, Skin] = {}
         self._pending: dict[str, tuple[float, Skin]] = {}
         self._pending_hidden: set[str] = set()
@@ -121,7 +124,8 @@ class Catalog:
             if changed:
                 self._repo_bytes = sum(entry.size for entry in tree)
                 too_big = {entry.path for entry in tree if entry.size > MAX_SKIN_BYTES}  # takich nie pobieramy
-                self._rebuild({entry.path: entry.sha for entry in tree if entry.path.startswith("skins/")}, too_big)
+                self._files = {entry.path: entry.sha for entry in tree if entry.path.startswith("skins/")}
+                self._rebuild(self._files, too_big)
 
     def _rebuild(self, files: dict[str, str], too_big: set[str] = frozenset()) -> None:
         hidden = {path.removeprefix(HIDDEN_PREFIX).removesuffix(".json")
@@ -178,16 +182,44 @@ class Catalog:
                 if skin.id == skin_id:
                     skin.hidden = True
 
-    # ---------------------------------------------------------------- pliki
+    # ---------------------------------------------------------------- pliki, które nie są skinami
 
-    def cache_file(self, sha: str) -> Path:
-        return self.cache_dir / f"{sha}.png"
+    def files(self, prefix: str) -> dict[str, str]:
+        """Pliki o ścieżce zaczynającej się od prefix (np. zestawy pancerzy): ścieżka → suma git."""
+        with self._lock:
+            now = time.monotonic()
+            self._pending_files = {path: (added, sha) for path, (added, sha) in self._pending_files.items()
+                                   if path not in self._files and now - added < _PENDING_SECONDS}
+            fresh = {path: sha for path, (_, sha) in self._pending_files.items()}
+            return {path: sha for path, sha in (self._files | fresh).items() if path.startswith(prefix)}
 
-    def _write_cache(self, sha: str, data: bytes) -> None:
+    def add_file(self, path: str, sha: str, data: bytes) -> None:
+        """Plik właśnie dodany do repozytorium: widać go w files() od razu."""
+        self._write_cache(sha, data, ".json")
+        with self._lock:
+            self._pending_files[path] = (time.monotonic(), sha)
+
+    def file(self, path: str, sha: str, limit: int) -> bytes:
+        """Treść takiego pliku: z cache albo z repozytorium (najwyżej limit bajtów)."""
+        cached = self.cache_file(sha, ".json")
+        if cached.is_file():
+            return cached.read_bytes()
+        data = self.store.download_raw(path, limit=limit)
+        if git_blob_sha(data) != sha:
+            raise GitHubError(DIFFERENT)
+        self._write_cache(sha, data, ".json")
+        return data
+
+    # ---------------------------------------------------------------- pliki skinów
+
+    def cache_file(self, sha: str, suffix: str = ".png") -> Path:
+        return self.cache_dir / f"{sha}{suffix}"
+
+    def _write_cache(self, sha: str, data: bytes, suffix: str = ".png") -> None:
         self.cache_dir.mkdir(parents=True, exist_ok=True)
         temporary = self.cache_dir / f"{sha}.{threading.get_ident()}.tmp"
         temporary.write_bytes(data)
-        temporary.replace(self.cache_file(sha))
+        temporary.replace(self.cache_file(sha, suffix))
 
     def png(self, skin: Skin) -> bytes:
         if skin.sha in self._invalid:
@@ -196,7 +228,7 @@ class Catalog:
         fresh = not cached.is_file()
         data = self.store.download_raw(skin.path, limit=MAX_SKIN_BYTES) if fresh else cached.read_bytes()
         if fresh and git_blob_sha(data) != skin.sha:
-            raise GitHubError("Pobrany plik różni się od tego w repozytorium. Spróbuj za kilka minut.")
+            raise GitHubError(DIFFERENT)
         if not is_skin_png(data):
             self._invalid.add(skin.sha)  # treść zgadza się z sumą git, więc to na pewno ten plik
             raise InvalidSkin(INVALID_SKIN)

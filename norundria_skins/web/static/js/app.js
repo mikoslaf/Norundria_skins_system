@@ -3,6 +3,7 @@
 // Przycisk „Zamknij program” w prawym górnym rogu kończy cały program działający w tle.
 import { LOCKED_EVENT, get, postJson } from "./api.js";
 import { addView } from "./add.js";
+import { armourView } from "./armour.js";
 import { detailsView } from "./details.js";
 import { editorView } from "./editor.js";
 import { galleryView } from "./gallery.js";
@@ -40,6 +41,7 @@ const routes = [
   [/^#\/sessions$/, "sessions", (root) => sessionsView(root)],
   [/^#\/sessions\/(\d{8}-\d{6})$/, "sessions", (root, id) => reportView(root, id)],
   [/^#\/write$/, "write", (root) => writingView(root)],
+  [/^#\/armour$/, "armour", (root) => armourView(root)],
   [/^#\/help(?:\/([a-z0-9-]+))?$/, "help", (root, topic) => guideView(root, topic, status)],
   [/^/, "gallery", (root) => galleryView(root)],
 ];

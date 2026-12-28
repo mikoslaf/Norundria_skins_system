@@ -202,6 +202,19 @@ def test_files_not_added_by_the_program_are_reported(repo):
     assert repo.read("skins/npc/c--cccccccccccc.png") == b"to nie png"  # ostrzega, niczego nie usuwa
 
 
+def test_armour_builds_have_their_own_names(repo):
+    before = repo.head()
+    build = "skins/.pancerze/0123456789ab-1.json"
+    repo.commit({build: b"{}", "skins/.pancerze/0123456789ab-12.json": b"{}"})
+    assert "Nietypowe" not in run_after_push(repo, before).stdout
+    before = repo.head()
+    repo.commit({build: None, "skins/.pancerze/0123456789ab-0.json": b"{}", "skins/.pancerze/moj zestaw.json": b"{}"})
+    result = run_after_push(repo, before)
+    assert "`skins/.pancerze/0123456789ab-0.json`: nazwa" in result.stdout
+    assert "`skins/.pancerze/moj zestaw.json`: nazwa" in result.stdout
+    assert repo.read(build) == b"{}"  # zestawów też nie da się skasować
+
+
 def test_file_added_and_removed_between_checks_is_still_reported(repo):
     before = repo.head()
     repo.commit({"skins/npc/c--cccccccccccc.png": b"to nie png"})

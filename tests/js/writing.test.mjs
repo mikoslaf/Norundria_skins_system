@@ -263,7 +263,9 @@ test("słowo dłuższe niż wiadomość dzieli się w środku, ale nie w środku
 
 test("cofanie: słowo naraz, a po ponowieniu to samo", () => {
   const history = new History("");
+  assert.equal(history.canUndo, false);
   history.record("k", "1");
+  assert.equal(history.canUndo, true);
   history.record("ktury", "1");
   history.record("ktury ", "2");
   history.record("który ");
@@ -273,7 +275,7 @@ test("cofanie: słowo naraz, a po ponowieniu to samo", () => {
   history.undo();
   assert.equal(history.state, "ktury");
   history.undo();
-  assert.deepEqual([history.state, history.undo()], ["", false]);
+  assert.deepEqual([history.state, history.canUndo, history.undo()], ["", false, false]);
   history.redo();
   history.redo();
   assert.equal(history.state, "ktury ");
