@@ -11,7 +11,7 @@ from pathlib import Path
 
 from . import account, wizard
 from .account import Account, Vault
-from .catalog import Catalog, repo_owner
+from .catalog import Catalog
 from .config import Settings, load_settings, read_env_file
 from .github_store import GitHubStore
 from .grammar import Grammar
@@ -85,7 +85,7 @@ class App:
     # Czy klucz nie ma szerszego dostępu, niż trzeba. Prawdziwe sprawdzanie włącza build_app.
     key_scope: KeyScope = field(default_factory=KeyScope)
     renamed: bool = False  # bez pliku konta (np. testy) pamiętane tylko tutaj
-    sessions: Sessions | None = None  # raporty z sesji (zakładka Sesje); czy ją widać, mówi sessions_on
+    sessions: Sessions | None = None  # raporty z sesji (zakładka Sesje); brak tylko w testach
     spelling: Spelling | None = None  # korektor pisowni (zakładka Pisanie); brak tylko w testach
     grammar: Grammar = field(default_factory=Grammar)  # przecinki i formy słów (zakładka Pisanie)
 
@@ -180,16 +180,6 @@ def forget_account(app: App) -> None:
         app.sessions.store.forget_secrets()
     app.renamed = False
     use_account(app, app.pinned.token, app.pinned.nick)
-
-
-def sessions_on(app: App) -> bool:
-    """Czy pokazywać zakładkę Sesje. Na razie sama pojawia się tylko u właściciela repozytorium ze skinami,
-    a każdy może ją włączyć albo wyłączyć w .env (SESSION_REPORTS)."""
-    if app.sessions is None:
-        return False
-    if app.settings.session_reports is not None:
-        return app.settings.session_reports
-    return app.uploader.settings.uploader_name.casefold() == repo_owner(app.settings.repo).casefold()
 
 
 def nick_renamed(app: App) -> bool:

@@ -1,17 +1,17 @@
 """API zakładki Sesje: jedna sesja, jej raport i ustawienia. Cała logika jest w sessions.service.
 
-Trasy działają tylko tam, gdzie zakładka jest włączona, i jak reszta API wymagają klucza i nicku.
+Trasy, jak reszta API, wymagają klucza i nicku.
 Klucze AI i adres webhooka przychodzą tu tylko przy zapisywaniu ustawień i nigdy nie wracają na stronę.
 """
 
 from datetime import datetime
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, Depends, FastAPI
+from fastapi import APIRouter, FastAPI
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
-from ..app import App, sessions_on
+from ..app import App
 from ..sessions.ai import AIError
 from ..sessions.discord import DiscordError
 from ..sessions.service import Busy, Missing, SessionError
@@ -75,11 +75,7 @@ def add(api: FastAPI, app: App) -> None:
     for error, status in ((Missing, 404), (Busy, 409), (SessionError, 400), (AIError, 400), (DiscordError, 400)):
         api.add_exception_handler(error, failure(status))
 
-    def enabled() -> None:
-        if not sessions_on(app):
-            raise Missing("Zakładka Sesje jest wyłączona.")
-
-    routes = APIRouter(prefix="/api/sessions", dependencies=[Depends(enabled)])
+    routes = APIRouter(prefix="/api/sessions")
     sessions = app.sessions
 
     @routes.get("")

@@ -13,8 +13,7 @@ from conftest import fake_seal, fake_unseal, make_vault
 from fake_logs import NARRATOR, TEAM, Log, moment
 from norundria_skins import background
 from norundria_skins.account import Account, SealedFile
-from norundria_skins.app import App, forget_account, log_error, sessions_on
-from norundria_skins.config import ConfigError, load_settings
+from norundria_skins.app import App, forget_account, log_error
 from norundria_skins.sessions import ai, discord, service
 from norundria_skins.sessions.service import Busy, Missing, SessionError, Sessions
 from norundria_skins.sessions.store import Store
@@ -665,7 +664,6 @@ def test_draft_written_by_itself_only_when_asked_for(tmp_path, logs):
 
 @pytest.fixture
 def app(settings, store, uploader, sessions):
-    settings = replace(settings, session_reports=True)
     return App(settings, store, uploader.catalog, uploader, sessions=sessions)
 
 
@@ -676,7 +674,8 @@ def browser(app) -> TestClient:
 
 def test_whole_way_through_the_page(app, monkeypatch):
     web = browser(app)
-    assert web.get("/api/status").json()["sessions"] is True
+    assert '<a href="#/sessions" data-nav="sessions">Sesje</a>' in web.get("/").text  # dla każdego, nie tylko dla właściciela
+    assert web.get("/api/status").json()["nick"] != app.settings.repo.split("/")[0]
     name = web.get("/api/sessions").json()["sessions"][1]["id"]
     assert web.post("/api/sessions/settings", json={"keys": {"google": "klucz"}}).json()["ai"] is True
     assert web.post("/api/sessions/settings", json={"model": "gemini-3.6-flash"}).json()["model"] == "gemini-3.6-flash"
@@ -709,32 +708,10 @@ def test_whole_way_through_the_page(app, monkeypatch):
         assert answer.status_code == status
 
 
-def test_page_needs_the_key_and_the_tab(app, settings):
+def test_page_needs_the_key(app):
     app.store.can_write = False
     for path in ("", "/settings", "/job", f"/{NAME}"):
         assert browser(app).get(f"/api/sessions{path}").status_code == 403
-    app.store.can_write = True
-    app.settings = replace(app.settings, session_reports=False)
-    web = browser(app)
-    assert web.get("/api/status").json()["sessions"] is False
-    assert web.get("/api/sessions").status_code == 404 and web.post(f"/api/sessions/{NAME}", json={}).status_code == 404
-
-
-def test_tab_shows_by_itself_only_for_the_owner(app):
-    app.settings = replace(app.settings, session_reports=None, repo="Wlasciciel/skiny")
-    for nick, shown in (("wlasciciel", True), ("Kasia", False), ("", False)):
-        app.uploader.settings = replace(app.uploader.settings, uploader_name=nick)
-        assert sessions_on(app) is shown
-    assert not sessions_on(replace(app, sessions=None))
-
-
-def test_env_switch(tmp_path):
-    for text, value in (("", None), ("SESSION_REPORTS=", None), ("SESSION_REPORTS=tak", True), ("SESSION_REPORTS=false", False)):
-        (tmp_path / ".env").write_text(text, encoding="utf-8")
-        assert load_settings(tmp_path, environ={}).session_reports is value
-    (tmp_path / ".env").write_text("SESSION_REPORTS=może", encoding="utf-8")
-    with pytest.raises(ConfigError, match="SESSION_REPORTS"):
-        load_settings(tmp_path, environ={})
 
 
 def test_forgetting_the_account_forgets_ai_and_discord(app, tmp_path, monkeypatch):
@@ -767,8 +744,6 @@ def test_tray_opens_the_report(app, monkeypatch):
     next(item for item in controller.menu() if item.label == "Raporty z sesji").action()
     assert shown == ["Sesja skończona"]
     assert opened == [f"http://localhost:8765/#/sessions/{NAME}", "http://localhost:8765/#/sessions"]
-    app.settings = replace(app.settings, session_reports=False)
-    assert all(item.label != "Raporty z sesji" for item in controller.menu())
 
 
 def test_watching_goes_on_after_an_error(app, monkeypatch):

@@ -24,8 +24,7 @@ from pydantic import BaseModel, Field
 from starlette.concurrency import run_in_threadpool
 
 from .. import __version__, account, factions, history, imaging, integrity, mobs, updates, wizard
-from ..app import (LOCKS, App, forget_account, key_status, lock_reason, log_error, reload_account, save_account,
-                   sessions_on)
+from ..app import (LOCKS, App, forget_account, key_status, lock_reason, log_error, reload_account, save_account)
 from ..catalog import Skin, repo_owner
 from ..config import LINK_STYLES
 from ..drafts import Draft, DraftError, Drafts
@@ -299,7 +298,6 @@ def create_app(app: App) -> FastAPI:
             "key": key, "nick": nick, "folder": settings.skin_folder, "link_style": settings.link_style,
             "problems": problems, "damaged": integrity.damaged(app.store, registry), "update": update,
             "offer_shortcuts": shortcuts, "storage": storage, "can_quit": app.quit is not None,
-            "sessions": sessions_on(app),
         }
 
     @api.post("/api/quit")

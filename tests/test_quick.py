@@ -289,10 +289,11 @@ def test_tray_menu(app, monkeypatch):
     controller = background.TrayApp(app, folder=lambda: "npc", gallery_url="http://localhost:8765")
     labels = [(item.label, item.enabled, item.checked) for item in controller.menu()]
     assert labels == [("Wyślij skin ze schowka\tCtrl+Alt+V", True, False), ("Skopiuj ostatni link", False, False),
-                      ("Otwórz galerię", True, False), ("", True, False),
+                      ("Otwórz galerię", True, False), ("Raporty z sesji", True, False), ("", True, False),
                       ("Uruchamiaj w tle razem z Windows", True, True)]
     quitting = background.TrayApp(app, folder=lambda: "npc", gallery_url="", on_quit=lambda: None).menu()
     assert quitting[-1].label == "Zakończ" and not quitting[2].enabled
+    assert "Raporty z sesji" not in [item.label for item in quitting]  # strona nie ruszyła, więc nie ma czego otworzyć
 
 
 def test_tray_offers_the_update(app, monkeypatch):

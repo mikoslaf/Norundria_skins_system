@@ -3,7 +3,6 @@
 //
 // Znaczniki w tekście: **pogrubienie**, [[Ctrl+V]] klawisz, `:g` polecenie, [Narzędzia](#/tools) link w programie.
 // Bloki: napis (akapit), { steps } (kroki po kolei), { list }, { pairs: [[co, opis]] }, { note } (wskazówka).
-// Dział z polem only: "sessions" widać tylko wtedy, gdy program ma włączoną tę zakładkę (status z serwera).
 
 export const ESSENTIALS = [
   "Program daje skinom **stałe linki**, które wklejasz NPC w CustomNPC. Taki link nigdy nie wygasa.",
@@ -221,7 +220,6 @@ export const GUIDE = [
   },
   {
     id: "sesje",
-    only: "sessions",
     title: "Sesje: raport po sesji RP",
     hint: "Program czyta logi gry i sam układa raport z sesji, którą prowadzisz.",
     topics: [
@@ -380,9 +378,6 @@ export const GUIDE = [
     ],
   },
 ];
-
-/** Działy, które widać: te z polem only tylko wtedy, gdy ta część programu jest włączona. */
-export const visibleGroups = (status = {}) => GUIDE.filter((group) => !group.only || status[group.only]);
 
 const INLINE = /\*\*(.+?)\*\*|\[\[(.+?)\]\]|`([^`]+)`|\[([^\]]+)\]\((#[^)]*)\)/g;
 

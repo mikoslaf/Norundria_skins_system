@@ -6,7 +6,7 @@
 
 Ten dokument opisuje, **co** budujemy, **jak** to działa i **w jakiej kolejności** powstaje. Otwarte pytania są w [rozdziale 18](#18-decyzje-i-otwarte-pytania).
 
-## Co się zmieniło w wersji 1.21 (zestawy pancerzy NPC, wydanie programu 1.2.0)
+## Co się zmieniło w wersji 1.21 (zestawy pancerzy NPC, wydanie programu 1.2.1)
 
 | Temat | Jak jest zbudowane |
 |---|---|
@@ -30,7 +30,7 @@ Ten dokument opisuje, **co** budujemy, **jak** to działa i **w jakiej kolejnoś
 | Strona | `js/armour-set.js` (miejsca, zasady, liczenie, bez DOM) i `js/armour.js` (widok). Niezapisany zestaw jest w `localStorage`, więc przetrwa odświeżenie strony. Zaznaczenie liczb myszą kopiuje same liczby, bo podpisy są w `::before` i `::after` |
 | Strażnik | zna nazwy nowych plików (`VALID`). Szablon trzeba wgrać do repozytorium skinów (`tools/setup_skins_repo.py`): do tego czasu każdy zapisany zestaw dopisuje się do zgłoszenia „Nietypowe pliki w skins/”. Zestawy działają także bez tego |
 | Starsze programy | pomijają te pliki, bo czytają z `skins/` tylko PNG i znaczniki ukrycia |
-| Wydanie | program 1.2.0. Wchodzą w nim też „Sesje” (1.18) i „Pisanie” (1.19 i 1.20), bo powstały po wydaniu 1.1.0 |
+| Wydanie | program 1.2.1. Wchodzą w nim też „Sesje” (1.18) i „Pisanie” (1.19 i 1.20), bo powstały po wydaniu 1.1.0. Wydania 1.2.0 nie ma, jest tylko tag: powstał, zanim właściciel otworzył „Sesje” dla wszystkich |
 | Testy | `tests/test_armour.py`, `tests/test_guard.py`, Node (`tests/js/armour.test.mjs`) i Edge (rozdział 15) |
 
 ## Co się zmieniło w wersji 1.20 (przecinki i formy słów)
@@ -70,7 +70,7 @@ Ten dokument opisuje, **co** budujemy, **jak** to działa i **w jakiej kolejnoś
 | Temat | Jak jest zbudowane |
 |---|---|
 | Cel | po sesji RP narrator dostaje gotowy szkic raportu na Discorda i tylko go sprawdza. Program sam znajduje sesje w logach Minecrafta i wpisuje uczestników, NPC, nagrody i straty, a opis akcji pisze AI. Raport powstaje zawsze dla jednej, otwartej sesji: lista służy tylko do jej wybrania i nie ma działań na wielu naraz |
-| Dla kogo | zakładka „Sesje” sama pojawia się tylko wtedy, gdy nick to właściciel `GITHUB_REPO`; `SESSION_REPORTS` w `.env` włącza ją albo wyłącza u każdego (`app.sessions_on`). Gdy jest wyłączona, trasy `/api/sessions` dają 404, a menu ikonki i Poradnik o niej nie wspominają |
+| Dla kogo | każdy, kto używa programu (decyzja właściciela, 2026-12-28; wcześniej zakładka pojawiała się tylko u niego). Każdy widzi sesje z logów na swoim komputerze, a klucz AI i webhook wpisuje własne |
 | Logi | `sessions/logs.py` czyta `latest.log` i archiwa `RRRR-MM-DD-N.log.gz` ze wszystkich folderów gry (`games.py`: .minecraft, CurseForge, Modrinth, Prism) i składa je w jedną oś czasu według daty zapisanej w każdej linii. Dlatego rozłączenie, awaria gry i północ niczego nie dzielą. Pierwsze czytanie 222 plików trwa ok. 4 s, następne doczytują tylko nowe linie (ok. 16 ms). Plik otwierany jest z pełnym współdzieleniem (`CreateFileW`), żeby gra mogła go w tej samej chwili odłożyć |
 | Co zostaje z czatu | wypowiedzi, akcje, narracje, punkty, przedmioty i walka. Wiadomości prywatne, OOC i komunikaty serwera odpadają już przy odczycie. Język nieznany postaci (skrót zaczynający się od „nz”, potem losowe znaki) to w zapisie „mówi coś w nieznanym języku” |
 | Walka | dziennik walki zmieniał się z wersjami serwera i wygląda inaczej u narratora (widzi liczby) niż u gracza. Program czyta tylko to, co wspólne: nazwy, strzałkę, słowo wyniku i pierwszą liczbę. W zapisie zostają zdania o tym, kto walczył i kto padł, oraz bilans ran |
@@ -1118,7 +1118,6 @@ Pełny, skomentowany wzór jest w [.env.example](.env.example). Program przy sta
 | `COPY_TO_CLIPBOARD` | `true` | kopiowanie nowego linku do schowka (w konsoli; skrót klawiszowy zawsze kopiuje) |
 | `CHECK_UPDATES` | `true` | sprawdzanie, czy jest nowsza wersja programu: przy starcie i w Narzędziach, gdy ostatnie sprawdzenie ma ponad 30 minut; „Sprawdź teraz” działa także przy `false` |
 | `HOTKEY` | `ctrl+alt+v` | globalny skrót „wyślij skin ze schowka”; `brak` wyłącza |
-| `SESSION_REPORTS` | (puste) | zakładka „Sesje”: `true` albo `false`; puste: tylko gdy nick to właściciel `GITHUB_REPO` |
 | `DATA_DIR` | `data` | folder na cache, historię, raporty i kopie |
 
 **Klucza i nicku nie ma w `.env`** (od wersji 1.8). Leżą w pliku konta (rozdział 14), a wpisuje się je na stronie albo w konsoli. Nick trafia do metadanych skina (`uploaded_by`) i jest widoczny publicznie; spacje są skracane, do 40 znaków. Do testów klucz można podać zmienną środowiskową `NORUNDRIA_GITHUB_TOKEN`: wygrywa z plikiem konta i nigdy do niego nie trafia.
@@ -1213,7 +1212,7 @@ Przy kolejnych uruchomieniach konsola jest gotowa po około sekundzie. Nie ma me
   - sesja: przerwy, awaria gry, północ, dwie sesje jednego wieczoru, podział i połączenie ręczne, gracz z kilkoma postaciami i drugi narrator, maski (także z widocznym nickiem), nieznany język, poprawki imion;
   - raport: nagrody, podział na wiadomości, raport bez logów, zmiana granic po napisaniu opisu, autozapis;
   - AI i Discord bez internetu (udawane serwery, a przy Claude prawdziwa biblioteka): odmowy, limity, ponawianie, przechodzenie między darmowymi modelami, zastępca Claude, zły klucz, model, którego już nie ma, dziwne odpowiedzi, przerwana wysyłka, ustawienia zapisane przez starszą wersję; klucz i webhook nie pojawiają się w odpowiedziach API ani w dzienniku;
-  - w Edge (skrypt poza repo, zmyślone logi, udawane AI i Discord): raport od listy do skopiowania, edycja osób, granice i łączenie, ustawienia, klucze dwóch firm i wybór modelu, trwająca sesja, raport bez logów, Poradnik z włączoną i wyłączoną zakładką, kliknięcia i pisanie w chwili, gdy strona się odświeża, szerokości od 420 do 1920 px;
+  - w Edge (skrypt poza repo, zmyślone logi, udawane AI i Discord): raport od listy do skopiowania, edycja osób, granice i łączenie, ustawienia, klucze dwóch firm i wybór modelu, trwająca sesja, raport bez logów, Poradnik, kliknięcia i pisanie w chwili, gdy strona się odświeża, szerokości od 420 do 1920 px;
   - prawdziwe logi właściciela (bez wypisywania treści): 104 sesje, najdłuższy raport 42 ms, bez błędów; prawdziwe odmowy Google, Anthropic i Discorda przy zmyślonym kluczu i adresie; prawdziwe opisy od Gemini i wiadomości przez webhook (opis wersji 1.18 na początku planu).
 - **Pisanie na czat:**
   - pisownia z udawanym korektorem: odmiana imion, kolejność podpowiedzi, słowa pisane razem, imiona doczytane później, nazwy, które padają często i rzadko, słownik (powtórzenia, plik poprawiony w Notatniku, błąd zapisu i odczytu niczego nie kasuje), trasy. Prawdziwy korektor Windows w osobnym procesie, z kilku wątków, aż do końca programu (pomijany, gdy w systemie nie ma polskiego);
@@ -1373,7 +1372,7 @@ Przy kolejnych uruchomieniach konsola jest gotowa po około sekundzie. Nie ma me
 | Aktualizacja programu | przyciskiem w galerii, z najnowszego wydania na GitHubie (ta sama paczka co do ręcznego pobrania); podmiana tylko zmienionych plików, z kopią, i ponowne uruchomienie programu (wersja 1.10) |
 | Skiny mobów | model rozpoznaje program albo wybiera osoba; tekstury 2:1 zapisane jako kwadrat; edytor bez osobnych narzędzi dla mobów (wersja 1.17) |
 | Moby z innych modów | na razie płaski obrazek w galerii; model zapisany taki, jaki jest |
-| Raporty z sesji | w tym programie, a nie w osobnym; na razie tylko dla właściciela i tylko z sesji, które prowadzi; jeden raport na raz (wersja 1.18) |
+| Raporty z sesji | w tym programie, a nie w osobnym; dla wszystkich, a na liście najpierw tylko sesje, które dana osoba prowadzi; jeden raport na raz (wersja 1.18) |
 | Tytuł sesji | z opisu w „punkty dodaj…”, od AI albo wpisany ręcznie; w rozmowach OOC program go nie szuka |
 | Wysyłanie raportu | kopiowanie na zwykły kanał; webhook opcjonalny, gdyby kiedyś powstał |
 | Model AI do opisów | wybierany przez prowadzącego; od Google tylko darmowe, domyślnie Gemini Helium; Claude płatny, z własnym kluczem |
@@ -1395,7 +1394,7 @@ Przy kolejnych uruchomieniach konsola jest gotowa po około sekundzie. Nie ma me
 
 | # | Pytanie | Przyjęte |
 |---|---|---|
-| Q6 | Zakładka „Sesje” dla innych prowadzących? Regulamin Google wymaga płatnego planu, gdy program udostępnia się innym w EOG | **później:** każdy może włączyć zakładkę w `.env`, a opis zrobić przez „Kopiuj polecenie”; pisanie z AI u innych po decyzji o płatnym planie |
+| Q6 | Zakładka „Sesje” dla innych prowadzących? Regulamin Google wymaga płatnego planu, gdy program udostępnia się innym w EOG | **tak, dla wszystkich** (właściciel, 2026-12-28); każdy z własnym kluczem AI, a bez klucza opis robi „Kopiuj polecenie” |
 | Q5 | Poprawianie modelu skinów, które już są w repo (np. zły wynik zgadywania)? Pliku zmienić nie wolno, ale mógłby to zrobić osobny znacznik, np. `skins/.model/<id>-<n>.json` | **później:** na razie strona skina pokazuje go na innym modelu („Pokaż na modelu”), a nowy skin z poprawionym modelem da się dodać z edytora |
 | Q4 | Domyślny styl linku: `raw` (~103 znaki) czy niezniszczalny `commit` (~139)? | **rozstrzygnięte (2026-12-16):** `commit`, bo podmiana pliku w repo nie zmienia wtedy skinów NPC. Faza 0 sprawdzi jeszcze, czy pole w CustomNPC przyjmuje 139 znaków; jeśli nie, `LINK_STYLE=raw` |
 

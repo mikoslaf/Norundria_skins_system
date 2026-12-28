@@ -42,7 +42,7 @@ const routes = [
   [/^#\/sessions\/(\d{8}-\d{6})$/, "sessions", (root, id) => reportView(root, id)],
   [/^#\/write$/, "write", (root) => writingView(root)],
   [/^#\/armour$/, "armour", (root) => armourView(root)],
-  [/^#\/help(?:\/([a-z0-9-]+))?$/, "help", (root, topic) => guideView(root, topic, status)],
+  [/^#\/help(?:\/([a-z0-9-]+))?$/, "help", (root, topic) => guideView(root, topic)],
   [/^/, "gallery", (root) => galleryView(root)],
 ];
 const setupRoute = [/^/, "", (root) => setupView(root, status, refreshStatus)];
@@ -92,7 +92,6 @@ async function loadStatus() {
     status = { can_write: false, problems: [error.message], locked: before };
   }
   quitButton.hidden = !status.can_quit;
-  document.querySelector('[data-nav="sessions"]').hidden = !status.sessions; // na razie tylko u właściciela
   showAlerts();
   return (status.locked || "") !== before;
 }

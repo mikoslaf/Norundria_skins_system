@@ -99,7 +99,6 @@ Pozostałe ustawienia są w pliku `.env` w folderze programu. Otworzysz go w Not
 | `NPC_FOLDER=` | (opcjonalnie) folder z plikami NPC do zamiany starych linków (rozdział 7). |
 | `HOTKEY=` | skrót klawiszowy, domyślnie `ctrl+alt+v`. Np. `ctrl+shift+f9`. Wpisz `brak`, żeby go wyłączyć (rozdział 5). |
 | `LINK_STYLE=` | rodzaj linków. Domyślnie `commit`: link „stały”, który działa nawet wtedy, gdy ktoś usunie albo podmieni plik. `raw` daje krótszy link, gdyby pole w grze ucinało długi (rozdział 6). |
-| `SESSION_REPORTS=` | zakładka **Sesje** z raportami z sesji RP (rozdział 18): `true` ją włącza, `false` wyłącza. Puste: widać ją tylko u właściciela repozytorium ze skinami. |
 
 Po zmianach zapisz plik (**Ctrl+S**), zamknij Notatnik i uruchom program ponownie.
 
@@ -699,7 +698,7 @@ Uwaga: plik zostaje w historii repozytorium, a link „stały” do niego nadal 
 
 Ten rozdział jest dla osób, które prowadzą sesje. Minecraft zapisuje czat w plikach na Twoim komputerze. Program je czyta, znajduje sesje, które prowadzisz, i układa raport z tej, którą wybierzesz: uczestników, NPC, nagrody i straty. Opis akcji pisze AI albo Ty. Zostaje sprawdzić całość i wkleić ją na Discordzie.
 
-> **Nie widzisz zakładki „Sesje”?** Na razie sama pojawia się tylko u właściciela repozytorium ze skinami. Żeby ją włączyć u siebie, wpisz w pliku `.env` linię `SESSION_REPORTS=true` (rozdział 3) i uruchom program ponownie.
+Tylko grasz, a nie prowadzisz? Swoje sesje zobaczysz na liście po zaznaczeniu **Pokaż też sesje, których nie prowadzę, i ukryte**.
 
 ### Raport krok po kroku
 
@@ -772,8 +771,6 @@ Na Discorda nic nie trafia bez Twojego kliknięcia.
 Raporty i poprawki są w folderze `data\sesje`. Klucze AI, adres webhooka i ustawienia sesji są w pliku `data\sesje.bin`, zaszyfrowanym tak samo jak klucz do skinów (rozdział 3). **Usuń klucz z tego komputera** w Narzędziach usuwa też klucze AI i adres webhooka.
 
 Logów gry program nie zmienia i nie kopiuje. Gdy stare logi znikną z komputera, zaczęte i gotowe raporty zostają: znajdziesz je na dole listy sesji.
-
-> **Zanim włączysz tę zakładkę innym osobom:** regulamin Google wymaga płatnego planu Gemini, gdy program z niego korzystający udostępnia się innym w Unii Europejskiej. Bez klucza wszystko poza pisaniem opisu działa tak samo, a opis przygotuje **Kopiuj polecenie**.
 
 ---
 

@@ -21,7 +21,7 @@ from pathlib import Path
 import pyperclip
 
 from . import __version__, selfupdate, tray, updates, wizard
-from .app import LOCKS, App, build_app, lock_reason, log_error, sessions_on
+from .app import LOCKS, App, build_app, lock_reason, log_error
 from .config import ConfigError, Settings, load_settings
 from .quick import Outcome, QuickSender
 from .sessions.service import Notice
@@ -139,7 +139,7 @@ class TrayApp:
             tray.Item("Skopiuj ostatni link", self.copy_last, enabled=bool(self.sender.last_link)),
             tray.Item("Otwórz galerię", lambda: webbrowser.open(self.gallery_url), enabled=bool(self.gallery_url)),
         ]
-        if self.gallery_url and sessions_on(self.app):
+        if self.gallery_url:
             items.append(tray.Item("Raporty z sesji", lambda: webbrowser.open(f"{self.gallery_url}/#/sessions")))
         items += [
             tray.Item(),
@@ -161,7 +161,7 @@ def watch_sessions(app: App, controller: TrayApp) -> None:
         while True:
             time.sleep(SESSION_CHECK)
             try:
-                if controller.gallery_url and sessions_on(app) and (notice := app.sessions.finished()):
+                if controller.gallery_url and (notice := app.sessions.finished()):
                     controller.notify_session(notice)
                 last = ""
             except Exception as error:  # następna próba za minutę; ten sam błąd zapisujemy raz
