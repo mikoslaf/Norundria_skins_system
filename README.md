@@ -16,6 +16,7 @@ zasada **tylko dodawanie**: niczego nie da się podmienić, a usunięte pliki s�
 - **Konsola:** link albo plik → link z GitHuba w schowku; narzędzia z galerii (poza naprawą klonów), w tym migracja NPC.
 - **Raporty z sesji RP** (zakładka „Sesje”; widać ją u właściciela repozytorium albo po wpisaniu `SESSION_REPORTS=true` w `.env`): program znajduje sesje w logach Minecrafta, także rozbite na kilka plików i dni, i układa raport na Discorda: uczestników, NPC, nagrody i straty. Opis akcji pisze AI z własnym kluczem (darmowe Gemini albo płatny Claude, model do wyboru) albo dowolny czat przez „Kopiuj polecenie”. Raport się kopiuje albo wysyła przez webhook.
 - **Pisanie na czat** (zakładka „Pisanie”): pole na kwestie i narrację, które podkreśla literówki, brakujące przecinki i źle odmienione słowa i podpowiada poprawne. Działa bez internetu: słowa sprawdza korektor Windows, a zdania małe modele dołączone do programu. Zna też własny słownik oraz imiona i częste nazwy z logów gry. Tekst sam dzieli się na wiadomości do 256 znaków, z powtórzoną komendą i gwiazdkami, i nigdzie się nie zapisuje.
+- **Zestawy pancerzy NPC** (zakładka „Pancerze”): na postaci wybiera się przedmioty i ich jakość z „Cennika 3.0”, a program na bieżąco liczy sześć trójek punktów do wklejenia w grze (także ze specjalizacją „Chodząca twierdza”) oraz cenę i wagę zestawu. Na początek jest osiem szablonów, od bandyty po rycerza. Zapisane zestawy są wspólne: leżą jako pliki JSON w repozytorium skinów, autor może je zmieniać, a inni klonować. Listę można przeszukiwać i filtrować etykietami, a do każdego zapisu zestawu da się wrócić.
 - **Skrót klawiszowy (Windows):** skopiuj adres obrazka, naciśnij Ctrl+Alt+V → link w schowku. Także w tle, z ikonką przy zegarze.
 - **Pilnowanie zasady „nic nie znika”:** strażnik w repozytorium, rejestr skinów, przywracanie, kopie zapasowe.
 - **Aktualizacja jednym przyciskiem:** w galerii (Narzędzia → Aktualizacja programu) program sprawdza najnowsze wydanie na GitHubie, podmienia tylko zmienione pliki (z kopią i wycofaniem po błędzie) i sam uruchamia się ponownie. Klucz, nick, ustawienia i dane zostają.
@@ -45,5 +46,7 @@ Wydanie paczki dla użytkowników: podnieś wersję (`__version__` w `norundria_
 Ikona: `uv run python tools/make_icon.py` (tworzy `ikona.ico` z logo w `web/static/logo.png`).
 
 Podpowiedzi do zdań w zakładce „Pisanie”: `uv run tools/train_grammar.py KATALOG` liczy modele od nowa. Skąd wziąć teksty, mówi początek skryptu, a skąd są gotowe pliki, `norundria_skins/grammar/files/LICENCJE.txt`.
+
+Przedmioty, punkty, ceny, wagi i szablony w zakładce „Pancerze”: `norundria_skins/web/static/armour.json`. Gdy zmieni się cennik, wystarczy poprawić ten plik i wydać nową wersję: zapisane zestawy pamiętają tylko części i jakość.
 
 Architektura i etapy prac: [PLAN.md](PLAN.md). Szablon strażnika: [skins_repo/](skins_repo/).

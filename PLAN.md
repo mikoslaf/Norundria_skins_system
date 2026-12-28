@@ -1,10 +1,37 @@
 # Norundria Skins — plan projektu
 
-> **Status:** Fazy 1–7, skrót klawiszowy, migracja świata, edytor HD z autozapisem, grupy osób w galerii, konto na komputerze, migracja w galerii, aktualizacja programu z galerii, naprawa klonów, przebarwianie w edytorze, zamykanie programu z galerii, zakładka „Poradnik”, zabezpieczenia z przeglądu bezpieczeństwa, nick wpisywany raz, skiny mobów, raporty z sesji RP i pisanie na czat (z podpowiedziami do całych zdań) zbudowane; pierwsze wydanie (1.0.0) opublikowane; test w grze (Faza 0) i pierwszy opis od prawdziwego Claude czekają na właściciela · **Wersja planu:** 1.20 · **Data:** 2026-12-24
+> **Status:** Fazy 1–7, skrót klawiszowy, migracja świata, edytor HD z autozapisem, grupy osób w galerii, konto na komputerze, migracja w galerii, aktualizacja programu z galerii, naprawa klonów, przebarwianie w edytorze, zamykanie programu z galerii, zakładka „Poradnik”, zabezpieczenia z przeglądu bezpieczeństwa, nick wpisywany raz, skiny mobów, raporty z sesji RP, pisanie na czat (z podpowiedziami do całych zdań) i zestawy pancerzy NPC zbudowane; pierwsze wydanie (1.0.0) opublikowane; test w grze (Faza 0) i pierwszy opis od prawdziwego Claude czekają na właściciela · **Wersja planu:** 1.21 · **Data:** 2026-12-28
 > **Repozytorium skinów:** [mikoslaf/Norundria_skins](https://github.com/mikoslaf/Norundria_skins)
 > **Powiązane pliki:** [PORADNIK.md](PORADNIK.md) (dla użytkowników) · [.env.example](.env.example) (wzór ustawień)
 
 Ten dokument opisuje, **co** budujemy, **jak** to działa i **w jakiej kolejności** powstaje. Otwarte pytania są w [rozdziale 18](#18-decyzje-i-otwarte-pytania).
+
+## Co się zmieniło w wersji 1.21 (zestawy pancerzy NPC, wydanie programu 1.2.0)
+
+| Temat | Jak jest zbudowane |
+|---|---|
+| Cel | zakładka „Pancerze”: na postaci wybiera się przedmioty i ich jakość, a program na bieżąco liczy linijkę do gry, np. `34/26/32 27/18/13 30/20/16 30/20/16 18/12/18 18/12/18`, oraz cenę i wagę zestawu. Kolejność stref: głowa, tułów, lewa ręka, prawa ręka, lewa noga, prawa noga, a w każdej punkty cięte/kolne/obuchowe. Zapisane zestawy widzą wszyscy |
+| Dane | `web/static/armour.json`: 35 przedmiotów z „Cennika 3.0” (zakładka „Pancerze”) w 6 jakościach, a przy każdej punkty, cena i waga. Przepisane skryptem z pliku właściciela i porównane z nim liczba po liczbie. Zastąpiły przedmioty z dokumentu „NorundiaRP: System Walki” (decyzja właściciela, 2026-12-28). Przy każdym jest, gdzie się go zakłada (`fits`) i co chroni (`covers`). Gdy zmienią się wartości w systemie, zmienia się tylko ten plik |
+| Miejsca | 14. Trzynaście jest ze zrzutu ekranu właściciela z gry i stoi w tym samym układzie: głowa G. i D., tors G., Ś. i D., a po obu stronach dłoń, ręka, noga i stopa. Czternaste to spodnie: na zrzucie ich nie ma, ale cennik ma dwie rzeczy „Chroni: Spodnie”, więc dostały wolne pole między stopami. W oknie węższym niż ok. 620 px dłonie schodzą pod ręce |
+| Zasady | punkty wszystkich warstw się dodają. Ubranie z rękawami albo nogawkami daje pełne punkty każdej stronie, a spodnie obu nogom. Rękawica liczy się do ręki, a trzewik do nogi, bo gra ma tylko sześć stref |
+| Obie strony naraz | pole wyboru nad listą przy rękach, dłoniach, nogach i stopach (prośba właściciela, 2026-12-28). Zakładanie i zdejmowanie działa wtedy po obu stronach, a drugie miejsce ma przerywaną ramkę. Włączone od początku, bo zwykle obie strony są takie same; ostatni wybór pamięta przeglądarka |
+| Jakość całego zestawu | „▲ Wyższa” i „▼ Niższa” obok głowy zmieniają jakość każdej części o jeden stopień (prośba właściciela, 2026-12-28), także tych, których ta wersja programu nie zna. Część ze skrajną jakością przy niej zostaje, więc po dojściu do końca skali różnice między częściami się zmniejszają |
+| Cofanie | „↶ Cofnij”, Ctrl+Z i Ctrl+Y (prośba właściciela, 2026-12-28), do 500 kroków: ta sama klasa `History`, co w zakładce „Pisanie”. Cofa się nazwę, etykiety i części, a nie sam zapis: poprzedni stan trzeba zapisać jako następną wersję. Litery wpisane po kolei w jednym polu to jeden krok, a gdy kursor jest w polu tekstowym, Ctrl+Z zostaje przeglądarce. Cofnięte „Klonuj” wraca do oryginału z jego numerem wersji, więc pomyłka nie kończy się duplikatem na wspólnej liście. Kroki przetrwają zmianę zakładki, ale nie odświeżenie strony ani otwarcie innego zestawu |
+| Szukanie i etykiety | pole nad listą i przyciski z etykietami (prośba właściciela, 2026-12-28). Każde wpisane słowo musi być w nazwie, nicku albo etykietach; wielkość liter i polskie znaki nie mają znaczenia, więc „Straż” i „straz” to jedna etykieta. Najwyżej 8 etykiet po 30 znaków, w pliku zestawu, więc nadaje je autor. Gdy zapisany zestaw nie pasuje do filtra, filtr znika, żeby było go widać |
+| Starsze wersje | daty zapisów otwartego zestawu, najwyżej 50 (prośba właściciela, 2026-12-28). Treść starszych plików program pobiera dopiero po kliknięciu. Wybrana wersja pokazuje się na postaci jak zwykła zmiana: można ją cofnąć, a wraca dopiero po „Zapisz”, jako następna wersja w nowym pliku. Cudze wersje można obejrzeć i sklonować |
+| Cena i waga | sumy wszystkich części zestawu obok linijki do gry (prośby właściciela, 2026-12-28); nie kopiują się razem z nią. Cena w arjonach (₳) stoi też przy każdej jakości na liście i przy każdej rzeczy na postaci. Naręczaki, rękawice, bigwanty i trzewiki są w cenniku na sztuki (naręczak waży 4 kg, a w poprzednim dokumencie para ważyła 8), więc para liczy się podwójnie. Spodnie i ubrania liczą się raz |
+| Szablony | osiem gotowych zestawów na liście, w całości w jakości standardowej (prośba właściciela, 2026-12-28): Bandyta, Zwiadowca, Łucznik, Piechur, Strażnik miejski, Najemnik, Rycerz, Rycerz zakonny. Są w programie, a nie w repozytorium skinów, więc nikt ich nie zmieni ani nie usunie; własna wersja powstaje przez „Klonuj”, tak jak z cudzego zestawu. Każdy chroni wszystkie sześć stref, tak jak większość NPC w logach. Waga i cena rosną razem, od 12 kg i 300 ₳ do 56 kg i 2217 ₳, a po drodze są wszystkie typy opancerzenia z „Systemu Walki” (lekki, średni, ciężki i bardzo ciężki), jeśli liczyć kilogram jako punkt obciążenia. W `armour.json` szablon to nazwa i lista przedmiotów: miejsce wynika z przedmiotu, a rzeczy na ręce i nogi trafiają na obie strony |
+| Zaokrąglanie | punkty, ceny i wagi dodają się dokładnie (tysięczne jako liczby całkowite). W dół zaokrągla się tylko punkty, dopiero sumę strefy, bo gra przyjmuje całe liczby. Dokładna suma stoi pod spodem |
+| Chodząca twierdza | przełącznik 0–4 na dolnym pasku, przed „Kopiuj” (prośba właściciela, 2026-12-28): każdy poziom tej specjalizacji dodaje 15% do punktów pancerza, więc czwarty 60%. Powiększa dokładną sumę strefy, a w dół zaokrągla się dopiero wynik. Pod spodem zostaje suma bez specjalizacji, a cena i waga się nie zmieniają. To cecha postaci, a nie zestawu: nie trafia do pliku, do kroków cofania ani do pamięci przeglądarki. Każdy otwarty zestaw zaczyna od 0, żeby nikt nie skopiował powiększonych liczb przez pomyłkę |
+| Zapis | `armour.py`: plik JSON w repozytorium skinów (5.6). Są w nim tylko części i jakość, nigdy liczby, więc po zmianie wartości w systemie stare zestawy policzą się po nowemu |
+| Zmiana i usunięcie | repozytorium pozwala tylko dodawać, więc każdy zapis to następna wersja w nowym pliku i liczy się najwyższa, a usunięcie to wersja z polem `removed`. Numer wersji zajęty przez kogoś szybszego odrzuca GitHub (422), więc nic się nie nadpisze: strona proponuje wtedy „Klonuj” |
+| Kto co może | widzą i klonują wszyscy, zmienia i usuwa autor. Autora rozpoznaje nick, więc to porządek w programie, a nie zabezpieczenie: poprzednie wersje i tak zostają w repozytorium |
+| Nieznane części | z zestawu sprzed cennika albo z nowszej wersji programu: strona wypisuje to, czego nie ma w cenniku albo co nie ma już swojego miejsca, i tego nie liczy. Przy zapisie takie części zostają, dopóki ktoś nie kliknie „Usuń je z zestawu”. Rzecz, która zmieniła tylko nazwę (np. Naręczaki na Naręczak), ma ten sam identyfikator, więc w starym zestawie jest dalej na swoim miejscu |
+| Strona | `js/armour-set.js` (miejsca, zasady, liczenie, bez DOM) i `js/armour.js` (widok). Niezapisany zestaw jest w `localStorage`, więc przetrwa odświeżenie strony. Zaznaczenie liczb myszą kopiuje same liczby, bo podpisy są w `::before` i `::after` |
+| Strażnik | zna nazwy nowych plików (`VALID`). Szablon trzeba wgrać do repozytorium skinów (`tools/setup_skins_repo.py`): do tego czasu każdy zapisany zestaw dopisuje się do zgłoszenia „Nietypowe pliki w skins/”. Zestawy działają także bez tego |
+| Starsze programy | pomijają te pliki, bo czytają z `skins/` tylko PNG i znaczniki ukrycia |
+| Wydanie | program 1.2.0. Wchodzą w nim też „Sesje” (1.18) i „Pisanie” (1.19 i 1.20), bo powstały po wydaniu 1.1.0 |
+| Testy | `tests/test_armour.py`, `tests/test_guard.py`, Node (`tests/js/armour.test.mjs`) i Edge (rozdział 15) |
 
 ## Co się zmieniło w wersji 1.20 (przecinki i formy słów)
 
@@ -437,7 +464,8 @@ Norundria_skins/
 ├── skins/
 │   ├── <SKIN_FOLDER>/                         # np. npc, npc/miasto, gracze
 │   │   └── kowal-jozek--a3f9c1e07b42.png      # obraz z wbudowanymi metadanymi
-│   └── .hidden/                               # (Faza 7) znaczniki ukrycia: <id>.json
+│   ├── .hidden/                               # (Faza 7) znaczniki ukrycia: <id>.json
+│   └── .pancerze/                             # zestawy pancerzy NPC: <id>-<wersja>.json (5.6)
 └── .github/workflows/
     └── append-only-guard.yml                  # strażnik; cały kod w pliku YAML (6, W4)
 ```
@@ -509,6 +537,25 @@ Metadane zapisujemy w bloku `iTXt` o kluczu `norundria` jako JSON w UTF-8. Zwyk�
 - W stylu `commit` nowy skin dostaje commit swojej wysyłki, bez dodatkowego zapytania. Przy duplikacie program ustala commit, który dodał plik (`GET /commits?path=…`), i pamięta go do końca działania.
 - Styl `commit` jest domyślny od wersji 1.15 (decyzja właściciela po przeglądzie bezpieczeństwa). `.env` z wcześniejszej instalacji ma wpisane `LINK_STYLE=raw` i tak zostaje, dopóki ktoś go nie zmieni. W galerii przycisk „Kopiuj link stały” jest tylko przy `raw`, bo przy `commit` zwykły link już jest stały.
 - Długość akceptowaną przez pole URL w CustomNPC sprawdzamy w Fazie 0 (pytanie Q4). Gdyby pole ucinało 139 znaków, wystarczy `LINK_STYLE=raw`.
+
+### 5.6 Zestawy pancerzy: `skins/.pancerze/<id>-<wersja>.json`
+
+```json
+{
+  "schema": 1,
+  "name": "Straż bramy",
+  "labels": ["Straż", "Brama"],
+  "author": "Kasia",
+  "created_at": "2026-12-28T12:00:00Z",
+  "slots": {
+    "head2": { "item": "armet", "quality": "dobra" },
+    "right-arm2": { "item": "nareczaki", "quality": "slaba" }
+  }
+}
+```
+
+- **id** to 12 losowych znaków hex nadanych przy pierwszym zapisie, a **wersja** to 1, 2, 3… Zestaw to jego plik z najwyższym numerem. Usunięty ma w nim `"removed": true`.
+- Miejsca (`slots`), przedmioty i jakości to stałe identyfikatory z `armour-set.js` i `armour.json`. **Raz użytego nie zmieniamy**, bo zapisane zestawy przestałyby go rozpoznawać. Nazwy, punkty, ceny i wagi można zmieniać dowolnie. Przedmiot wycofany z systemu znika z `armour.json` razem z identyfikatorem.
 
 ---
 
@@ -648,6 +695,7 @@ Norundria_skins_system/
 │   ├── uploader.py                     # wysyłanie: wspólne dla konsoli, migracji i strony
 │   ├── drafts.py                       # szkice edytora na dysku (data/szkice, PNG)
 │   ├── factions.py                     # kolory frakcji edytora (data/kolory_frakcji.json)
+│   ├── armour.py                       # wspólne zestawy pancerzy NPC w repo skinów (wersja 1.21)
 │   ├── migrate.py                      # migracja plików NPC i świata (rozdział 9)
 │   ├── clones.py                       # naprawa klonów: wycięcie obrysu BoundingBox (9.3)
 │   ├── nbt.py                          # binarny NBT i pliki regionów, zapis bajt w bajt
@@ -688,6 +736,7 @@ Norundria_skins_system/
 │       ├── repair.py                   # naprawa klonów z galerii: foldery, podsumowanie, wynik (9.3)
 │       ├── session_routes.py           # API zakładki „Sesje”
 │       ├── writing_routes.py           # API zakładki „Pisanie”
+│       ├── armour_routes.py            # API zakładki „Pancerze”
 │       └── static/
 │           ├── index.html · app.css
 │           ├── js/ app.js · gallery.js · details.js · add.js · tools.js · migrate.js · clones.js · viewer.js
@@ -696,6 +745,8 @@ Norundria_skins_system/
 │           │       guide.js (zakładka „Poradnik”) · guide-text.js (jej treść)
 │           │       sessions.js · session-report.js · session-log.js · session-settings.js · session-text.js
 │           │       writing.js (zakładka „Pisanie”) · chat-text.js (podział na wiadomości)
+│           │       armour.js (zakładka „Pancerze”) · armour-set.js (miejsca, zasady i liczenie)
+│           ├── armour.json             # przedmioty, punkty, ceny i wagi z „Cennika 3.0”
 │           ├── skin-layout.json        # układ tekstury (edytor i miniatury)
 │           └── vendor/ skinview3d.bundle.js + LICENSE (MIT)
 ├── skins_repo/                         # szablon repo skinów: README + strażnik
@@ -972,6 +1023,10 @@ Panel „Naprawa klonów” naprawia klony, po których postawieniu NPC znika (t
 | POST | `/api/writing/check` | `chunks`: słowa z interpunkcją, najwyżej 2000 naraz; zwraca `mistakes` (dla każdego kawałka lista `at`, `length`, `hints`) i `complete` (`false`, dopóki program czyta imiona i nazwy z logów) |
 | POST | `/api/writing/sentences` | `sentences`: najwyżej 100 zdań naraz; zwraca `hints` (dla każdego zdania lista `at`, `length`, `comma`, `hints`; `comma` mówi, że za słowem brakuje przecinka) |
 | POST | `/api/writing/words` · `/words/remove` | słowo `word` do słownika albo ze słownika; zwraca `words` |
+| GET | `/api/armour` | zakładka „Pancerze”: `builds`, czyli najnowsze wersje zestawów wszystkich osób (`id`, `version`, `name`, `labels`, `author`, `mine`, `created_at`, `slots`), i `warning`. Bez GitHuba oddaje te, które już są na komputerze |
+| GET | `/api/armour/{id}` | `versions`: najwyżej 50 najnowszych wersji jednego zestawu, od najnowszej, w tej samej postaci; 404, gdy zestaw usunięto |
+| POST | `/api/armour/save` | `name`, `labels`, `slots` (miejsce → `item`, `quality`), a przy zmianie także `id` i `version`, którą ktoś zmieniał; zwraca `build`. 409, gdy jest już nowsza wersja, 404, gdy zestaw usunięto, 400, gdy jest cudzy |
+| POST | `/api/armour/remove` | `id`, `version`: dopisuje wersję z `removed`; te same błędy |
 | GET | `/api/drafts` | szkice edytora z dysku, bez pikseli, najnowszy pierwszy |
 | GET | `/api/drafts/{id}` | szkic z pikselami (base64); 404, gdy go nie ma |
 | POST | `/api/drafts/{id}?width=&height=&at=&model=&name=&folder=` | zapis szkicu: surowe bajty RGBA (`application/octet-stream`, bez narzutu base64); `{"saved": false}`, gdy na dysku jest nowszy |
@@ -1128,7 +1183,8 @@ Przy kolejnych uruchomieniach konsola jest gotowa po około sekundzie. Nie ma me
   - regulamin Gemini API (sprawdzony 2026-12-23): dane osób z Europejskiego Obszaru Gospodarczego nie służą do ulepszania produktów także przy darmowym limicie, API jest od 18 lat, a program udostępniany innym w EOG wymaga płatnego planu;
   - zasady API Anthropic (sprawdzone 2026-12-23): teksty nie służą do uczenia modeli i są usuwane w ciągu 30 dni (oznaczone jako naruszenie zasad: do 2 lat). Claude Opus 5.6 działa tylko na kontach, które mają to przechowywanie przez 30 dni, czyli na wszystkich zwykłych.
 - **Pisanie na czat:** tekst idzie tylko do programu na tym komputerze, po kawałku i w treści zapytania, więc nie ma go na dysku, w dzienniku błędów ani w historii przeglądarki. Korektor Windows i modele zdań działają bez internetu, a w plikach modeli są tylko liczby i pojedyncze słowa z publicznych tekstów. Na dysku zostają tylko słowa dodane do słownika (`data\slownik.txt`).
-- **Prywatność:** do publicznego repo trafiają tylko obraz, nazwa, nick, link źródłowy i nazwa pliku NPC. Nie trafiają tam adresy IP, e-maile ani nazwy kont systemowych.
+- **Zestawy pancerzy:** plik w `skins/.pancerze/` mógł dodać każdy z kluczem, więc program pobiera najwyżej 20 KB, sprawdza sumę git, przyjmuje tylko znane pola o ustalonym wyglądzie i wstawia je na stronę jako tekst. Uszkodzony plik po prostu nie pojawia się na liście.
+- **Prywatność:** do publicznego repo trafiają tylko obraz, nazwa, nick, link źródłowy i nazwa pliku NPC, a z zestawów pancerzy nazwa, etykiety, nick i części. Nie trafiają tam adresy IP, e-maile ani nazwy kont systemowych.
 
 ---
 
@@ -1165,6 +1221,11 @@ Przy kolejnych uruchomieniach konsola jest gotowa po około sekundzie. Nie ma me
   - bloczki w Node: podział z komendą i czynnością, łączenie, Enter, wklejanie, puste bloczki, cofanie i 60 losowych ciągów pisania po 120 kroków, w których nic nie może zginąć, każdy bloczek musi mieścić się w wiadomości, a każde słowo zdania leżeć tam, gdzie pokaże je podkreślenie;
   - w Edge (skrypt poza repo, prawdziwe klawisze i schowek przeglądarki, zmyślone logi): polskie litery z prawym Altem, podkreślanie i poprawianie myszą i z klawiatury, słownik, imiona wczytane z opóźnieniem, strzałki między bloczkami, wklejanie i kopiowanie, zmiana zakładki, odświeżenie, wyłączony program, Windows bez korektora, szerokości od 420 do 1920 px, żółte podpowiedzi (przecinek, forma, zdanie przez dwa bloczki, brak migania, 30 wiadomości naraz); litera przy 10 bloczkach zajmuje ok. 1 ms, a przy 150 ok. 14 ms;
   - prawdziwe logi właściciela (bez wypisywania treści): z 45 tys. słów napisanych w grze podkreślone jest 2,7% (przed nazwami z logów 3,3%). Podpowiedzi do zdań: na każde 1000 słów 27 brakujących przecinków, 6 pomylonych ogonków i 2 inne formy, a 65% wiadomości nie ma żadnej.
+- **Zestawy pancerzy:**
+  - zapis na udawanym GitHubie, z osobnym folderem danych i połączeniem dla każdej „osoby”: plik bez liczb, następne wersje w nowych plikach, zmiana z drugiego komputera, cudzy zestaw, usunięcie, drzewo GitHuba spóźnione po zapisie, brak internetu, uszkodzone i za duże pliki, podmieniona treść, etykiety, starsze wersje;
+  - liczenie w Node: pełna tabela przedmiotów, niezmienione identyfikatory, wybrane wartości z cennika, pełny zestaw przeliczony ręcznie (punkty, cena i waga), ułamki, pary i rzeczy liczone raz, obie strony naraz, jakość całego zestawu, Chodząca twierdza, szablony, zestaw sprzed cennika, nieznane części, zmienione wartości w tabeli, etykiety, szukanie;
+  - strażnik: dobre nazwy zestawów nie są zgłaszane, złe są, a skasowany zestaw wraca;
+  - w Edge (skrypt poza repo, udawany GitHub, prawdziwe kliknięcia i schowek): układanie, miejsca ustawione jak na zrzucie z gry, obie strony naraz, jakość całego zestawu, cena i waga, Chodząca twierdza, szablony, zestaw sprzed cennika, zapis, zmiana w trakcie zapisu, klonowanie, usuwanie, konflikt, porzucanie zmian, odświeżenie strony, kopiowanie przyciskiem i zaznaczeniem, cofanie przyciskiem i skrótami (także „Klonuj” i w trakcie zapisu), szukanie, etykiety, starsze wersje, klawiatura, szerokości od 360 do 1920 px.
 - **Migracja:**
   - przygotowane pliki klonów w formacie NBT-tekst: próba na sucho niczego nie zmienia;
   - kopia powstaje przed zmianami;
@@ -1239,6 +1300,7 @@ Przy kolejnych uruchomieniach konsola jest gotowa po około sekundzie. Nie ma me
 | **Dodatek: raporty z sesji** | zakładka „Sesje”, `sessions/`, `games.py`, `web/session_routes.py`, `js/session*.js` | po sesji powiadomienie, gotowy szkic do poprawienia i raport skopiowany na Discorda | ✔ testy, Edge, prawdziwe logi, Gemini i webhook; opis od prawdziwego Claude czeka na Twój klucz |
 | **Dodatek: pisanie na czat** | zakładka „Pisanie”, `spelling.py`, `web/writing_routes.py`, `js/writing.js`, `js/chat-text.js` | tekst bez literówek, podzielony na wiadomości, skopiowany do gry | ✔ testy, Edge i prawdziwe logi |
 | **Dodatek: przecinki i formy słów** | `grammar/`, `tools/train_grammar.py`, `/api/writing/sentences`, żółte podpowiedzi w `js/writing.js` | „Wiem że” i „ruszą” zamiast „rusza” podkreślone, dobry tekst zostaje w spokoju | ✔ testy, Edge i prawdziwe logi |
+| **Dodatek: zestawy pancerzy** | zakładka „Pancerze”, `armour.py`, `web/armour_routes.py`, `js/armour.js`, `js/armour-set.js`, `armour.json`, nowe nazwy w strażniku | liczby pancerza NPC skopiowane do gry; zestaw jednej osoby widzi i klonuje druga | ✔ testy, Edge na udawanym GitHubie i pierwszy prawdziwy zapis (2026-12-28); wgranie strażnika czeka na właściciela |
 | **8. Opcje** | tryb pancerny, `.exe`, malowanie po modelu 3D, pędzel w 64×64 | według potrzeb | — |
 
 - **MVP to Fazy 0–3.** Wersja 1.0 to Fazy 0–7.
@@ -1275,6 +1337,7 @@ Przy kolejnych uruchomieniach konsola jest gotowa po około sekundzie. Nie ma me
 | AI coś zmyśli albo przekręci | nieprawda w raporcie | polecenie zabrania dopisywania, rozmowa stoi obok opisu, nagrody od AI wymagają kliknięcia, a raport wychodzi dopiero po kliknięciu |
 | Windows bez polskiego korektora | zakładka „Pisanie” nie podkreśla błędów | podkreśla je wtedy przeglądarka, a strona mówi, gdzie szukać podpowiedzi i jak dodać słownik w Windows; podział na wiadomości działa bez zmian |
 | Żółta podpowiedź jest zła | ktoś zepsuje dobre zdanie | progi ustawione na rzadkie pomyłki, podpis „Chyba…”, nic nie zmienia się bez kliknięcia, a Ctrl+Z cofa poprawkę |
+| Zmienią się wartości, przedmioty albo zasady w systemie walki | stare zestawy pokazywałyby złe liczby | zestawy pamiętają tylko części i jakość, a punkty, ceny i wagi są w jednym pliku (`armour.json`). Zmiana wymaga wydania programu: kto go nie zaktualizuje, liczy po staremu |
 | Nowy komputer, reinstalacja Windows albo inne konto | zapisany klucz się nie odczyta | program usuwa plik, wyjaśnia dlaczego i prosi o klucz; ten sam klucz od administratora można wpisać ponownie |
 
 ---
@@ -1319,6 +1382,13 @@ Przy kolejnych uruchomieniach konsola jest gotowa po około sekundzie. Nie ma me
 | Słowa znane przy pisaniu | własny słownik, imiona postaci i często padające nazwy z logów |
 | Przecinki i formy słów | małe modele w programie, uczone tylko na publicznych tekstach; bez serwera, bez AI i bez Javy (wersja 1.20) |
 | Komenda przy pisaniu | wpisywana w polu razem z tekstem; dalszy ciąg w następnym bloczku program zaczyna od niej sam |
+| Zestawy pancerzy | wspólne, w repozytorium skinów, a nie lokalnie; w pliku tylko części i jakość (decyzje właściciela, 2026-12-28) |
+| Cudzy zestaw pancerza | zmienia i usuwa tylko autor, inni go klonują (decyzja właściciela, 2026-12-28) |
+| Zaokrąglanie punktów pancerza | w dół, dopiero suma strefy (decyzja właściciela, 2026-12-28) |
+| Pancerze w programie | tylko z „Cennika 3.0”; przedmioty z „Systemu Walki” usunięte, a miejsca zgodne ze zrzutem ekranu z gry (decyzja właściciela, 2026-12-28) |
+| Cena i waga zestawu | suma wszystkich części: cena w arjonach, waga w kilogramach (decyzje właściciela, 2026-12-28) |
+| Chodząca twierdza | +15% punktów pancerza za każdy z 4 poziomów, tylko w wyniku, a nigdy w zapisanym zestawie (decyzja właściciela, 2026-12-28); poziomy się dodają, a nie mnożą |
+| Szablony pancerzy | kilka gotowych zestawów, wszystkie w jakości standardowej (decyzja właściciela, 2026-12-28); w programie, nie w repozytorium skinów |
 | Tekst po wklejeniu do gry | zostaje w bloczkach aż do „Wyczyść”, a Ctrl+Z go przywraca |
 
 **Otwarte** (program jest zbudowany według rekomendacji; każdą można jeszcze zmienić)
